@@ -1,86 +1,72 @@
-<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Volvo 850 — прототип</title><style>body{background:#17212a;color:#eee;font:16px system-ui;margin:16px}canvas{width:100%;max-width:680px;background:#353e43;border-radius:12px}label{display:block;margin:12px 0}input[type=range]{width:65%}</style><h2>Volvo 850 — прототип 03</h2><canvas id="view" width="720" height="480"></canvas><label>Поворот <input id="angle" type="range" min="0" max="360" value="25"></label><label>Крен <input id="roll" type="range" min="-100" max="100" value="45"></label><label>Наклон <input id="pitch" type="range" min="-100" max="100" value="25"></label><label>Цвет <input id="paint" type="color" value="#527e69"></label><input id="open" type="checkbox" hidden><p id="status"></p><script>const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));</script><script src="physics.js"></script><script src="damage.js"></script><script src="vehicles.js"></script><script src="extra-vehicles.js"></script><script src="blueprints.js"></script><script src="engine-bays.js"></script><script src="door-layouts.js"></script><script src="panels.js"></script><script src="body3d.js"></script><script>
-
-// Coordinates traced from the supplied side view: x=19..1120, ground y=868.
-// Cross sections use the top and front views to set the width at each height.
-const cv=document.getElementById('view'),g=cv.getContext('2d'),el=id=>document.getElementById(id);
-const spec={...VEHICLES.wagon,width:36.2,wheelbase:.565};
-const X=x=>(x-569.5)*94/1101,Z=y=>(868-y)*94/1101;
-function render(){try{
-const color=el('paint').value,damaged=el('open').checked;
-const c={spec,color,alive:true,roll:+el('roll').value/100,pitch:+el('pitch').value/100};
-const d=sprungGeometry(c),faces=[];
-const P=(x,y,z)=>[X(x),y*spec.width/2,Z(z)];
-const shade=(v)=>tint(color,v>0?'white':'black',Math.abs(v));
-function face(v,col,edge='#18232b',w=.25){faces.push({v,col,edge,w});}
-function side(s){
- const V=(x,y,w=1)=>P(x,s*w,y);
- // Rocker and wheel arch are a continuous silhouette traced from the side.
- const lower=[[25,778],[170,800],[185,751],[203,723],[231,711],[270,710],[302,723],[325,751],[342,813],[785,813],[799,759],[820,726],[850,710],[890,710],[927,725],[949,753],[969,809],[1090,809],[1110,780]];
- const belt=[[25,725],[70,720],[310,650],[500,653],[740,655],[795,648],[940,661],[1080,688],[1092,740],[1110,748]];
- // Lower body with wheel openings, continuous door panels above.
- face([...belt.map(([x,y])=>V(x,y)),...lower.slice().reverse().map(([x,y])=>V(x,y))],shade(-.12));
- face([[40,725],[185,725],[205,742],[40,747]].map(([x,y])=>V(x,y,1.015)),'#39444a');
- face([[330,730],[800,735],[810,750],[340,749]].map(([x,y])=>V(x,y,1.015)),'#39444a');
- face([[950,738],[1100,744],[1100,763],[965,757]].map(([x,y])=>V(x,y,1.015)),'#39444a');
- // Upper rear quarter and three individual windows, including sloped A pillar.
- face([[40,720,1],[78,550,.80],[130,540,.80],[610,550,.80],[755,650,1],[740,655,1],[310,650,1],[70,720,1]].map(a=>V(...a)),shade(-.05));
- const glass='#314b5b';
- for(const a of [[[105,565,.81],[315,565,.81],[293,645,.99],[98,645,.99]],[[340,565,.81],[480,565,.81],[488,648,.99],[320,648,.99]],[[500,565,.81],[610,570,.81],[725,648,.99],[518,648,.99]]])face(a.map(v=>V(...v)),glass,'#101b22',.55);
- for(const x of [310,507,745])face([V(x,653,1.003),V(x+3,653,1.003),V(x+3,790,1.003),V(x,790,1.003)],'#23343b',null);
- for(const x of [335,535])face([V(x,670,1.01),V(x+34,670,1.01),V(x+34,678,1.01),V(x,678,1.01)],'#a5b0b3');
- face([V(45,710,1.01),V(57,610,.94),V(76,551,.81),V(88,552,.81),V(72,610,.94),V(63,710,1.01)],'#b82e30');
- face([V(1040,694,1.002),V(1080,699,1.002),V(1085,730,1.002),V(1040,730,1.002)],'#e6e4cf');
- // Four physical tyres: tread and two sidewalls, no extra ground sprites.
- for(const axle of [259,880]){
- const rings=[.70,.98].map(w=>Array.from({length:32},(_,i)=>{let a=i*Math.PI/16;return V(axle+Math.cos(a)*74,793+Math.sin(a)*74,w)}));
- for(let i=0;i<32;i++){let j=(i+1)%32;face([rings[0][i],rings[0][j],rings[1][j],rings[1][i]],i%2?'#171d21':'#22292d',null);}
- face(rings[1],'#11171b','#465057');
- const ring=(radius,w)=>Array.from({length:24},(_,i)=>{let a=i*Math.PI/12;return V(axle+Math.cos(a)*radius,793+Math.sin(a)*radius,w)});
- face(ring(49,.985),'#a5adb0','#48545b');face(ring(35,.99),'#38444b',null);
- for(let i=0;i<5;i++){let a=i*Math.PI*2/5;face([V(axle,793,1.001),V(axle+Math.cos(a-.19)*44,793+Math.sin(a-.19)*44,1.001),V(axle+Math.cos(a+.19)*44,793+Math.sin(a+.19)*44,1.001)],'#c1c8ca',null);}
- face(ring(12,1.005),'#69767c',null);
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101b22"><title>Volvo 850 — Impact Arena</title>
+<style>
+:root{color-scheme:dark;--bg:#101b22;--panel:#17262f;--line:#304451;--accent:#7ed8e7;--text:#ebf4f6;--muted:#a3b6bf}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px system-ui,sans-serif;min-height:100dvh}main{max-width:960px;margin:0 auto;padding:14px 16px 32px}header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:4px 0 15px}h1{margin:0;font-size:24px;letter-spacing:-.6px;font-weight:680}header small{color:var(--muted);font-size:12px}a{color:var(--accent);text-decoration:none}#viewport{position:relative;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#19232a;touch-action:none;min-height:220px}canvas{width:100%;height:auto;display:block;aspect-ratio:1.8}#viewName{position:absolute;bottom:9px;left:12px;font-size:12px;color:#afc4cf;pointer-events:none}#error{color:#ffc19b;white-space:pre-line;padding:10px;display:none}.views{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}button{padding:9px 14px;border:1px solid var(--line);background:var(--panel);color:var(--text);font:inherit;border-radius:9px;cursor:pointer}button[aria-pressed=true]{color:var(--accent);border-color:var(--accent);background:#203f48}button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:3px}.settings{background:var(--panel);border:1px solid var(--line);border-radius:12px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;padding:14px}label{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0;color:var(--muted);font-size:13px}input[type=range]{width:58%;min-width:50px;accent-color:var(--accent);margin:0}input[type=color]{width:46px;height:34px;border:none;background:none}output{font-size:12px;color:var(--text);min-width:35px;text-align:right}.actions{display:flex;justify-content:space-between;align-items:center;margin:13px 0;gap:15px}.actions p{margin:0;font-size:12px;color:var(--muted)}@media(max-width:550px){main{padding:10px 10px 24px}h1{font-size:22px}header small{font-size:11px}canvas{aspect-ratio:1.38}.settings{grid-template-columns:1fr;padding:12px;gap:12px}.views{gap:5px}button{padding:8px 11px;font-size:13px}}
+</style></head>
+<body><main>
+<header><div><h1>Volvo 850</h1><small>Impact Arena · новый кузов по чертежу</small></div><a href="./">В игру</a></header>
+<div id="viewport"><canvas id="canvas" aria-label="Трёхмерная модель Volvo 850"></canvas><span id="viewName"></span><div id="error" role="alert"></div></div>
+<div class="views" aria-label="Ракурс">
+<button data-view="front3" aria-pressed="true">3/4 спереди</button><button data-view="rear3">3/4 сзади</button><button data-view="side">Сбоку</button><button data-view="front">Спереди</button><button data-view="rear">Сзади</button><button data-view="top">Сверху</button><button data-view="game">Как в игре</button>
+</div>
+<div class="settings">
+<label>Цвет кузова <input type="color" id="paint" value="#64ad8e"></label>
+<label>Масштаб <input type="range" id="zoom" min="65" max="140" value="100"><output for="zoom" id="zoomOut">100%</output></label>
+<label>Крен <input type="range" id="roll" min="-100" max="100" value="0"><output id="rollOut">0°</output></label>
+<label>Клевок <input type="range" id="pitch" min="-100" max="100" value="0"><output id="pitchOut">0°</output></label>
+<label>Фары <input type="checkbox" id="lights"></label>
+<label>Поворот колёс <input type="range" id="steer" min="-36" max="36" value="0"><output id="steerOut">0°</output></label>
+</div>
+<div class="actions"><p>Перетаскивай модель для поворота камеры.</p><button id="reset">Сбросить</button></div>
+</main>
+<script src="volvo850-mesh.js?v=4"></script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const canvas=$('canvas'),viewport=$('viewport'),params=new URLSearchParams(location.search);
+const presets={front3:{yaw:-38,elevation:25,label:'3/4 спереди'},rear3:{yaw:-143,elevation:25,label:'3/4 сзади'},side:{yaw:-90,elevation:0,label:'Вид сбоку'},front:{yaw:0,elevation:0,label:'Вид спереди'},rear:{yaw:180,elevation:0,label:'Вид сзади'},top:{view:'top',label:'Вид сверху'},game:{view:'game',label:'Игровая проекция 33.1.1'}};
+let active='front3',camera={...presets.front3},renderer,scheduled=false;
+function select(key){
+ active=key;camera={...presets[key]};for(let b of document.querySelectorAll('[data-view]'))b.setAttribute('aria-pressed',String(b.dataset.view===key));requestRender();
+}
+function render(){
+ scheduled=false;if(!renderer)return;
+ const rect=canvas.getBoundingClientRect(),ratio=Math.min(devicePixelRatio||1,1.75);
+ const w=Math.max(2,Math.round(rect.width*ratio)),h=Math.max(2,Math.round(rect.height*ratio));
+ if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
+ const roll=+$('roll').value/100,pitch=+$('pitch').value/100,steer=+$('steer').value;
+ $('zoomOut').value=$('zoom').value+'%';$('rollOut').value=Math.round(-roll*.43*180/Math.PI)+'°';$('pitchOut').value=Math.round(pitch*.4*180/Math.PI)+'°';$('steerOut').value=steer+'°';
+ const c=Volvo850.camera(camera),aspect=canvas.width/canvas.height;
+ let span=0;
+ // Orthographic framing, including mirrors and roof rails, at any aspect ratio.
+ for(const x of [-48,48])for(const y of [-22,22])for(const z of [0,30]){
+   const p=[x-c.center[0],y-c.center[1],z-c.center[2]];
+   const r=Math.abs(p.reduce((sum,v,i)=>sum+v*c.R[i],0)),u=Math.abs(p.reduce((sum,v,i)=>sum+v*c.U[i],0))*aspect;
+   span=Math.max(span,r,u);
  }
+ span*=1.12+Math.abs(roll)*.07+Math.abs(pitch)*.08;
+ span*=100/+$('zoom').value;
+ renderer.render({...camera,span,roll,pitch,steer,lights:$('lights').checked,paint:$('paint').value});
+ $('viewName').textContent=camera.label;window.__VOLVO_READY=true;
 }
-side(-1);side(1);
-for(const s of [-1,1]){
- const M=(x,w,y)=>P(x,s*w,y);
- face([M(700,.93,650),M(716,1.12,647),M(730,1.12,655),M(711,.96,660)],shade(-.3));
- face([M(690,1.08,633),M(726,1.08,633),M(735,1.30,640),M(701,1.30,640)],shade(.1));
- face([M(701,1.30,640),M(735,1.30,640),M(735,1.30,658),M(701,1.30,658)],shade(-.15));
- face([M(690,1.08,633),M(701,1.30,640),M(701,1.30,658),M(690,1.08,651)],'#455e68');
-}
-const Q=(x,y,w)=>P(x,w,y);
-function strip(a,b,col,edge){face([Q(a[0],a[1],-a[2]),Q(b[0],b[1],-b[2]),Q(b[0],b[1],b[2]),Q(a[0],a[1],a[2])],col,edge);}
-strip([78,550,.80],[130,540,.80],shade(.13));
-strip([130,540,.80],[580,540,.80],shade(.19));
-strip([580,540,.80],[610,550,.80],shade(.12));
-strip([610,550,.80],[755,650,1],'#344e60');
-strip([755,650,1],[1080,688,.91],shade(.10));
-strip([40,720,.94],[78,550,.80],shade(-.10));
-// Rear glass inset between vertical lamp towers.
-face([Q(76,557,-.69),Q(76,557,.69),Q(51,650,.77),Q(51,650,-.77)],'#344d5d');
-strip([40,720,.94],[25,778,.94],shade(-.18));
-strip([1080,688,.91],[1092,740,.94],shade(-.13));
-strip([1092,740,.94],[1110,780,.94],'#414b50');
-strip([25,778,.94],[170,800,.94],shade(-.20));
-for(const sign of [-1,1]){
- face([Q(1082,698,sign*.42),Q(1082,698,sign*.88),Q(1090,733,sign*.88),Q(1090,733,sign*.42)],'#e7e8d7');
- face([Q(75,555,sign*.71),Q(75,555,sign*.82),Q(42,712,sign*.95),Q(42,712,sign*.81)],'#c53636');
-}
-face([Q(1084,696,-.39),Q(1084,696,.39),Q(1093,737,.39),Q(1093,737,-.39)],'#202b31','#a0adb2');
-for(let i=-6;i<=6;i++)face([Q(1085,699,i*.055),Q(1085,699,i*.055+.014),Q(1094,734,i*.055+.014),Q(1094,734,i*.055)],'#a5b0b4',null);
-face([Q(1086,700,-.35),Q(1086,700,-.29),Q(1095,733,.35),Q(1095,733,.29)],'#c6cdd0',null);
-// Close lower shell and wrap bumper corners.
-strip([25,778,.94],[25,725,.94],shade(-.22));
-strip([1110,780,.94],[1090,809,.94],shade(-.22));
-for(const s of [-1,1]){
- face([Q(1080,688,s*.91),Q(1092,740,s*.94),Q(1110,780,s*.94),Q(1090,809,s*.94),Q(1090,809,s),Q(1110,780,s),Q(1092,740,s),Q(1080,688,s)],shade(-.15));
-}
-const depth=([x,y,z])=>(x*d.sp+(z-d.lift)*d.cp)*d.cr+y*d.sr;
-faces.sort((a,b)=>a.v.reduce((s,v)=>s+depth(v),0)/a.v.length-b.v.reduce((s,v)=>s+depth(v),0)/b.v.length);
-g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,720,480);g.save();g.translate(360,240);g.scale(4.5,4.5);g.rotate(+el('angle').value*Math.PI/180);
-for(const f of faces){g.beginPath();f.v.forEach((v,i)=>{const p=d.project(...v);i?g.lineTo(...p):g.moveTo(...p)});g.closePath();g.fillStyle=f.col;g.fill();if(f.edge){g.strokeStyle=f.edge;g.lineWidth=f.w;g.stroke();}}
-g.restore();el('status').textContent='Контуры по чертежу • единая проекция кузова и колёс • геометрический тест';
-}catch(e){g.setTransform(1,0,0,1,0,0);el('status').textContent=e.message;}}
-document.querySelectorAll('input').forEach(i=>i.addEventListener('input',render));render();
-</script></html>
+function requestRender(){if(!scheduled){scheduled=true;requestAnimationFrame(render)}}
+for(let b of document.querySelectorAll('[data-view]'))b.addEventListener('click',()=>select(b.dataset.view));
+for(let input of document.querySelectorAll('input')) input.addEventListener('input',requestRender);
+$('reset').addEventListener('click',()=>{$('roll').value=0;$('pitch').value=0;$('steer').value=0;$('zoom').value=100;$('lights').checked=false;select('front3')});
+let pointer;
+canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);pointer=[e.clientX,e.clientY];if(camera.view){camera={yaw:-90,elevation:75,label:'Свободный ракурс'};active='free'}});
+canvas.addEventListener('pointermove',e=>{if(!pointer)return;camera.yaw=(camera.yaw||0)+(e.clientX-pointer[0])*.7;camera.elevation=Math.max(-10,Math.min(89,(camera.elevation||0)+(e.clientY-pointer[1])*.5));camera.label='Свободный ракурс';active='free';pointer=[e.clientX,e.clientY];for(let b of document.querySelectorAll('[data-view]'))b.setAttribute('aria-pressed','false');requestRender()});
+for(let ev of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(ev,()=>pointer=null);
+try{
+ renderer=Volvo850.createRenderer(canvas);
+ window.volvoRenderer=renderer;
+ for(let id of ['roll','pitch','steer','zoom','paint'])if(params.has(id))$(id).value=params.get(id);
+ if(params.get('lights')==='1')$('lights').checked=true;
+ select(presets[params.get('view')]?params.get('view'):'front3');
+ new ResizeObserver(requestRender).observe(viewport);
+ canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();$('error').style.display='block';$('error').textContent='Контекст WebGL потерян. Обнови страницу.'});
+}catch(e){$('error').style.display='block';$('error').textContent=e.message;console.error(e)}
+</script></body></html>
