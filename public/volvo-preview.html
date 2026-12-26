@@ -22,7 +22,7 @@
 </div>
 <div class="actions"><p>Перетаскивай модель для поворота камеры.</p><button id="reset">Сбросить</button></div>
 </main>
-<script src="volvo850-mesh.js?v=4"></script>
+<script src="volvo850-mesh.js?v=5"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -34,7 +34,7 @@ function select(key){
 }
 function render(){
  scheduled=false;if(!renderer)return;
- const rect=canvas.getBoundingClientRect(),ratio=Math.min(devicePixelRatio||1,1.75);
+ const rect=canvas.getBoundingClientRect(),ratio=renderer.software?Math.min(devicePixelRatio||1,1.4,780/Math.max(1,rect.width)):Math.min(devicePixelRatio||1,1.75);
  const w=Math.max(2,Math.round(rect.width*ratio)),h=Math.max(2,Math.round(rect.height*ratio));
  if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
  const roll=+$('roll').value/100,pitch=+$('pitch').value/100,steer=+$('steer').value;

@@ -30,9 +30,16 @@ const M={
  rail:[.16,.19,.20,0,.4,0], line:[.06,.093,.101,0,.18,0],
  defrost:[.38,.42,.38,0,.31,0], brake:[.32,.33,.32,0,.23,0]
 };
-function makeBuilder(){
- let data=[];
- function emit(p,n,m){data.push(...p,...n,...m)}
+function makeBuilder(indexed=false){
+ let data=[],indices=[],cache=indexed?new WeakMap():null;
+ function emit(p,n,m){
+  if(cache){
+   let key=cache.get(p);
+   if(key&&key.n===n&&key.m===m){indices.push(key.i);return}
+   let i=data.length/12;cache.set(p,{n,m,i});indices.push(i)
+  }
+  data.push(...p,...n,...m)
+ }
  function quad(p,n,m,flip=false) {const ids=flip?[0,2,1,0,3,2]:[0,1,2,0,2,3];for(let i of ids)emit(p[i],n[i],m)}
  function tri(a,b,c,m,desired){let n=norm(cross(sub(b,a),sub(c,a)));if(desired&&dot(n,desired)<0)n=mul(n,-1);for(let p of [a,b,c])emit(p,n,m)}
  function surface(nu,nv,fn,m,want){
@@ -57,7 +64,7 @@ function makeBuilder(){
    surface(1,sides,(u,v)=>add(add(mix3(a,b,u),mul(e,r*Math.cos(v*2*PI))),mul(f,r*Math.sin(v*2*PI))),m,(u,v)=>add(mul(e,Math.cos(v*2*PI)),mul(f,Math.sin(v*2*PI))));
   }
  }
- function finish(){return new Float32Array(data)}
+ function finish(){let vertices=new Float32Array(data);return indexed?{vertices,indices:new Uint32Array(indices)}:vertices}
  return {surface,polygon,tri,tube,finish};
 }
 const mix3=(a,b,t)=>a.map((x,i)=>mix(x,b[i],t));
@@ -402,8 +409,8 @@ function rearDetail(b,bumperP){
  b.surface(10,24,(u,v)=>[mix(rearX+8.0,rearX-1.2,u),exY+.55*Math.cos(v*2*PI),exZ+.38*Math.sin(v*2*PI)+.40*(1-u)],M.chromeDark,(u,v)=>[0,Math.cos(v*2*PI),Math.sin(v*2*PI)]);
  b.surface(1,24,(u,v)=>[rearX-1.21,exY+.44*u*Math.cos(v*2*PI),exZ+.28*u*Math.sin(v*2*PI)],M.dark,[-1,0,0]);
 }
-function wheelMesh(){
- const b=makeBuilder();
+function wheelMesh(indexed=false){
+ const b=makeBuilder(indexed);
  // A single actual wheel consists of rounded tyre, tread, rim, brake and hub.
  // Axis along local +Y (both wheel faces modeled); front wheels steer as a unit.
  const profile=[[-2.12,.70],[-2.16,.82],[-2.04,.91],[-1.78,.975],[-1.28,1],[-.75,1.006],[0,1.008],[.75,1.006],[1.28,1],[1.78,.975],[2.04,.91],[2.16,.82],[2.12,.70]];
@@ -439,9 +446,9 @@ function wheelMesh(){
  }
  return b.finish()
 }
-function build(){
- const b=makeBuilder();paintShell(b);cabinDetails(b);bodyDetails(b);const f=bumper(b,true),r=bumper(b,false);frontDetail(b,f);rearDetail(b,r);
- return {body:b.finish(),wheel:wheelMesh(),axles:axles.slice(),wheelY,tireR,dimensions:{length:94.2,width:35.2,height:Z(613),wheelbase:axles[1]-axles[0]}};
+function build(indexed=false){
+ const b=makeBuilder(indexed);paintShell(b);cabinDetails(b);bodyDetails(b);const f=bumper(b,true),r=bumper(b,false);frontDetail(b,f);rearDetail(b,r);
+ return {body:b.finish(),wheel:wheelMesh(indexed),axles:axles.slice(),wheelY,tireR,dimensions:{length:94.2,width:35.2,height:Z(613),wheelbase:axles[1]-axles[0]}};
 }
 const VERT=`precision highp float;attribute vec3 aPos;attribute vec3 aNormal;attribute vec4 aColor;attribute vec2 aMat;
 uniform vec3 uR,uU,uD,uCenter,uOffset;uniform vec2 uScale;uniform mat3 uRotate;
@@ -473,9 +480,26 @@ function camera(opts){
  R=[-Math.sin(yaw),Math.cos(yaw),0],U=cross(D,R);
  return {R,U,D,center:[0,0,14]}
 }
+function sceneTransforms(opts={}){
+ let roll=clamp(-(opts.roll||0)*.43,-.60,.60),pitch=clamp((opts.pitch||0)*.40,-.53,.53);
+ let cr=Math.cos(roll),sr=Math.sin(roll),cp=Math.cos(pitch),sp=Math.sin(pitch);
+ const wheelPositions=[];
+ for(let [i,x] of axles.entries())for(let s of [-1,1]){
+   const wy=s*wheelY,dz=tireR-lift;
+   wheelPositions.push({i,x,s,px:x*cp-dz*sp,py:wy*cr-(x*sp+dz*cp)*sr,pz:lift+wy*sr+(x*sp+dz*cp)*cr})
+ }
+ let travel=1.4,raise=Math.max(0,tireR-travel-Math.min(...wheelPositions.map(w=>w.pz)));
+ const body={rot:[cp,-sp*sr,sp*cr,0,cr,sr,-sp,-cp*sr,cp*cr],offset:[0,0,raise],pivot:[0,0,lift]};
+ const wheels=wheelPositions.map(({i,px,py,pz})=>{
+  let steer=i===1?(opts.steer||0)*PI/180:0,cs=Math.cos(steer),ss=Math.sin(steer),spin=(opts.spin||0),ct=Math.cos(spin),st=Math.sin(spin);
+  return {rot:[cs*ct,ss*ct,-st,-ss,cs,0,cs*st,ss*st,ct],offset:[px,py,Math.max(tireR,pz+raise-travel)],pivot:[0,0,0]}
+ });
+ return {raise,body,wheels};
+}
+
 function createRenderer(canvas){
  const gl=canvas.getContext('webgl',{alpha:false,antialias:true,preserveDrawingBuffer:true,depth:true});
- if(!gl)throw new Error('WebGL недоступен в этом браузере');
+ if(!gl)return createSoftwareRenderer(canvas);
  function compile(type,src){let s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s}
  const prog=gl.createProgram();gl.attachShader(prog,compile(gl.VERTEX_SHADER,VERT));gl.attachShader(prog,compile(gl.FRAGMENT_SHADER,FRAG));gl.linkProgram(prog);if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog));
  gl.useProgram(prog);
@@ -496,31 +520,89 @@ function createRenderer(canvas){
   const bg=opts.background||[.10,.137,.159];gl.clearColor(...bg,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(prog);
   for(let [key,value] of [['uR',c.R],['uU',c.U],['uD',c.D],['uCenter',c.center],['uPaint',parse(opts.paint||'#64ad8e')]])gl.uniform3fv(uni[key],value);
   gl.uniform2fv(uni.uScale,[2/viewW,2/viewH]);gl.uniform1f(uni.uLights,opts.lights?1:0);
-  // Same suspension transform as baseline, but only the body rotates:
-  // sprungGeometry() projects x*cp-(z-lift)*sp, y*cr-(x*sp+(z-lift)*cp)*sr.
-  let roll=clamp(-(opts.roll||0)*.43,-.60,.60),pitch=clamp((opts.pitch||0)*.40,-.53,.53);
-  let cr=Math.cos(roll),sr=Math.sin(roll),cp=Math.cos(pitch),sp=Math.sin(pitch);
-  const wheelPositions=[];
-  for(let [i,x] of axles.entries())for(let s of [-1,1]){
-   const wy=s*wheelY,dz=tireR-lift;
-   wheelPositions.push({i,x,s,px:x*cp-dz*sp,py:wy*cr-(x*sp+dz*cp)*sr,pz:lift+wy*sr+(x*sp+dz*cp)*cr})
-  }
-  // Body can roll and pitch at the original angles. Suspension extends by
-  // at most 1.4 units (about 7 cm), then a heavily unloaded wheel can lift.
-  // The vertical displacement does not change the top-down game projection.
-  let travel=1.4, raise=Math.max(0,tireR-travel-Math.min(...wheelPositions.map(w=>w.pz)));
-  if(opts.view!=='game'&&opts.view!=='top')gl.uniform3fv(uni.uCenter,[c.center[0],c.center[1],c.center[2]+raise*.70]);
-  draw(body,[cp,-sp*sr,sp*cr,0,cr,sr,-sp,-cp*sr,cp*cr],[0,0,raise],[0,0,lift]);
-  for(let {i,x,s,px,py,pz} of wheelPositions){
-   let steer=i===1?(opts.steer||0)*PI/180:0,cs=Math.cos(steer),ss=Math.sin(steer),spin=(opts.spin||0),ct=Math.cos(spin),st=Math.sin(spin);
-   // rotation about axle then steering about the kingpin; both wheels use same physical mesh.
-   const wheelZ=Math.max(tireR,pz+raise-travel);
-   draw(wheel,[cs*ct,ss*ct,-st,-ss,cs,0,cs*st,ss*st,ct],[px,py,wheelZ])
-  }
+  const pose=sceneTransforms(opts);
+  if(opts.view!=='game'&&opts.view!=='top')gl.uniform3fv(uni.uCenter,[c.center[0],c.center[1],c.center[2]+pose.raise*.70]);
+  draw(body,pose.body.rot,pose.body.offset,pose.body.pivot);
+  for(let w of pose.wheels)draw(wheel,w.rot,w.offset,w.pivot);
   return {triangles:(body.count+4*wheel.count)/3,dimensions:mesh.dimensions}
  }
  return {render,mesh,gl};
 }
-root.Volvo850={build,createRenderer,camera,dimensions:{length:94.2,width:35.2,height:Z(613),axles}};
+/* Identical mesh, material palette and pose on devices without WebGL.
+ * Per-pixel depth buffer; no ordering heuristics and no sprite fallback.
+ */
+function createSoftwareRenderer(canvas){
+ const ctx=canvas.getContext('2d',{alpha:false});
+ if(!ctx)throw Error('Нет доступного графического контекста');
+ const mesh=build(true), L=norm([.3,-.48,.95]), L2=norm([-.56,.55,.35]);
+ let image=null,depth=null,bodyOut=null,wheelOut=null;
+ function render(opts={}){
+  const width=canvas.width,height=canvas.height;if(!width||!height)return;
+  if(!image||image.width!==width||image.height!==height){
+   image=ctx.createImageData(width,height);depth=new Float32Array(width*height);
+  }
+  const out=image.data, bg=opts.background||[.10,.137,.159],br=Math.round(bg[0]*255),bgc=Math.round(bg[1]*255),bb=Math.round(bg[2]*255);
+  for(let k=0;k<out.length;k+=4){out[k]=br;out[k+1]=bgc;out[k+2]=bb;out[k+3]=255}depth.fill(-Infinity);
+  const c=camera(opts),pose=sceneTransforms(opts),paint=parse(opts.paint||'#64ad8e');
+  if(opts.view!=='game'&&opts.view!=='top')c.center[2]+=pose.raise*.70;
+  const span=opts.span??57,scale=width/(span*2),D=c.D,R=c.R,U=c.U,C=c.center,
+    H1=norm(add(L,D)),H2=norm(add(L2,D)),cx=width*.5,cy=height*.5;
+  const lighting=opts.lights?1:0;
+  function draw(part,t,isWheel){
+   const vertices=part.vertices,indices=part.indices,N=vertices.length/12;
+   let values=isWheel?wheelOut:bodyOut;if(!values||values.length!==N*6)values=new Float32Array(N*6);
+   if(isWheel)wheelOut=values;else bodyOut=values;
+   const A=t.rot,o=t.offset,p=t.pivot;
+   for(let v=0,j=0,k=0;v<N;v++,j+=12,k+=6){
+    const x=vertices[j]-p[0],y=vertices[j+1]-p[1],z=vertices[j+2]-p[2];
+    const tx=A[0]*x+A[3]*y+A[6]*z+p[0]+o[0]-C[0],ty=A[1]*x+A[4]*y+A[7]*z+p[1]+o[1]-C[1],tz=A[2]*x+A[5]*y+A[8]*z+p[2]+o[2]-C[2];
+    values[k]=cx+scale*(tx*R[0]+ty*R[1]+tz*R[2]);
+    values[k+1]=cy-scale*(tx*U[0]+ty*U[1]+tz*U[2]);
+    values[k+2]=tx*D[0]+ty*D[1]+tz*D[2];
+    const nx0=vertices[j+3],ny0=vertices[j+4],nz0=vertices[j+5],
+      nx=A[0]*nx0+A[3]*ny0+A[6]*nz0,ny=A[1]*nx0+A[4]*ny0+A[7]*nz0,nz=A[2]*nx0+A[5]*ny0+A[8]*nz0;
+    const g=vertices[j+10],em=vertices[j+11],flag=vertices[j+9],r=vertices[j+6]*(flag?paint[0]:1),gg=vertices[j+7]*(flag?paint[1]:1),b=vertices[j+8]*(flag?paint[2]:1),
+      d=nx*D[0]+ny*D[1]+nz*D[2],lam=Math.max(0,nx*L[0]+ny*L[1]+nz*L[2])*.39+Math.max(0,nx*L2[0]+ny*L2[1]+nz*L2[2])*.16,
+      shade=.48+.23*Math.max(nz,0)+.07*Math.max(-nz,0)+lam+em*.12,
+      spec=Math.pow(Math.max(0,nx*H1[0]+ny*H1[1]+nz*H1[2]),10+44*g)*g*.40+Math.pow(Math.max(0,nx*H2[0]+ny*H2[1]+nz*H2[2]),26)*g*.13+
+       Math.pow(1-clamp(d,0,1),3)*g*.10,
+      glass=(g>=.8&&r<=.3&&b>=gg+.015)?1:0,sky=glass*Math.pow(Math.max(0,2*d*nz-D[2]),.8),
+      light=clamp(em*6.7,0,1)*lighting*.88,red=r>gg*1.7;
+    values[k+3]=255*clamp(mix(r*shade+.80*spec+glass*.014+.059*sky,red?1:.93,light),0,1);
+    values[k+4]=255*clamp(mix(gg*shade+.91*spec+glass*.022+.088*sky,red?.115:.97,light),0,1);
+    values[k+5]=255*clamp(mix(b*shade+spec+glass*.029+.105*sky,red?.065:1,light),0,1)
+   }
+   for(let i=0;i<indices.length;i+=3){
+    const ia=indices[i]*6,ib=indices[i+1]*6,ic=indices[i+2]*6;
+    const ax=values[ia],ay=values[ia+1],bx=values[ib],by=values[ib+1],cx0=values[ic],cy0=values[ic+1];
+    const ux=bx-ax,uy=by-ay,vx=cx0-ax,vy=cy0-ay,area=ux*vy-uy*vx;
+    if(Math.abs(area)<.0001)continue;
+    const x0=Math.max(0,Math.ceil(Math.min(ax,bx,cx0)-.5)),x1=Math.min(width-1,Math.floor(Math.max(ax,bx,cx0)-.5)),y0=Math.max(0,Math.ceil(Math.min(ay,by,cy0)-.5)),y1=Math.min(height-1,Math.floor(Math.max(ay,by,cy0)-.5));
+    if(x0>x1||y0>y1)continue;
+    const inv=1/area,za=values[ia+2],zb=values[ib+2]-za,zc=values[ic+2]-za,
+      ra=values[ia+3],rb=values[ib+3]-ra,rc=values[ic+3]-ra,
+      ga=values[ia+4],gb=values[ib+4]-ga,gc=values[ic+4]-ga,
+      ba=values[ia+5],bb0=values[ib+5]-ba,bc=values[ic+5]-ba;
+    const dbx=vy*inv,dcx=-uy*inv,dby=-vx*inv,dcy=ux*inv;
+    let bstart=((x0+.5-ax)*vy-(y0+.5-ay)*vx)*inv,cstart=(ux*(y0+.5-ay)-uy*(x0+.5-ax))*inv;
+    for(let y=y0;y<=y1;y++,bstart+=dby,cstart+=dcy){
+     let u=bstart,v=cstart,idx=y*width+x0;
+     for(let x=x0;x<=x1;x++,idx++,u+=dbx,v+=dcx){
+      if(u<-.000001||v<-.000001||u+v>1.000001)continue;
+      let z=za+u*zb+v*zc;if(z<depth[idx])continue;
+      depth[idx]=z;let k=idx*4;
+      out[k]=ra+u*rb+v*rc;out[k+1]=ga+u*gb+v*gc;out[k+2]=ba+u*bb0+v*bc
+     }
+    }
+   }
+  }
+  draw(mesh.body,pose.body,false);
+  for(let w of pose.wheels)draw(mesh.wheel,w,true);
+  ctx.putImageData(image,0,0);
+  return {triangles:(mesh.body.indices.length+4*mesh.wheel.indices.length)/3,dimensions:mesh.dimensions}
+ }
+ return {render,mesh,software:true}
+}
+root.Volvo850={build,createRenderer,createSoftwareRenderer,camera,dimensions:{length:94.2,width:35.2,height:Z(613),axles}};
 if(typeof module!=='undefined'&&module.exports)module.exports=root.Volvo850;
 })(typeof window!=='undefined'?window:globalThis);
