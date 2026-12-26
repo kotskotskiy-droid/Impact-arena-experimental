@@ -1,4 +1,4 @@
-<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Volvo 850 — прототип</title><style>body{background:#17212a;color:#eee;font:16px system-ui;margin:16px}canvas{width:100%;max-width:680px;background:#353e43;border-radius:12px}label{display:block;margin:12px 0}input[type=range]{width:65%}</style><h2>Volvo 850 — прототип 02</h2><canvas id="view" width="720" height="480"></canvas><label>Поворот <input id="angle" type="range" min="0" max="360" value="25"></label><label>Крен <input id="roll" type="range" min="-100" max="100" value="45"></label><label>Наклон <input id="pitch" type="range" min="-100" max="100" value="25"></label><label>Цвет <input id="paint" type="color" value="#527e69"></label><input id="open" type="checkbox" hidden><p id="status"></p><script>const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));</script><script src="physics.js"></script><script src="damage.js"></script><script src="vehicles.js"></script><script src="extra-vehicles.js"></script><script src="blueprints.js"></script><script src="engine-bays.js"></script><script src="door-layouts.js"></script><script src="panels.js"></script><script src="body3d.js"></script><script>
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Volvo 850 — прототип</title><style>body{background:#17212a;color:#eee;font:16px system-ui;margin:16px}canvas{width:100%;max-width:680px;background:#353e43;border-radius:12px}label{display:block;margin:12px 0}input[type=range]{width:65%}</style><h2>Volvo 850 — прототип 03</h2><canvas id="view" width="720" height="480"></canvas><label>Поворот <input id="angle" type="range" min="0" max="360" value="25"></label><label>Крен <input id="roll" type="range" min="-100" max="100" value="45"></label><label>Наклон <input id="pitch" type="range" min="-100" max="100" value="25"></label><label>Цвет <input id="paint" type="color" value="#527e69"></label><input id="open" type="checkbox" hidden><p id="status"></p><script>const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));</script><script src="physics.js"></script><script src="damage.js"></script><script src="vehicles.js"></script><script src="extra-vehicles.js"></script><script src="blueprints.js"></script><script src="engine-bays.js"></script><script src="door-layouts.js"></script><script src="panels.js"></script><script src="body3d.js"></script><script>
 
 // Coordinates traced from the supplied side view: x=19..1120, ground y=868.
 // Cross sections use the top and front views to set the width at each height.
@@ -32,7 +32,7 @@ function side(s){
  face([V(1040,694,1.002),V(1080,699,1.002),V(1085,730,1.002),V(1040,730,1.002)],'#e6e4cf');
  // Four physical tyres: tread and two sidewalls, no extra ground sprites.
  for(const axle of [259,880]){
- const rings=[s*.70,s*.98].map(w=>Array.from({length:32},(_,i)=>{let a=i*Math.PI/16;return V(axle+Math.cos(a)*74,793+Math.sin(a)*74,w)}));
+ const rings=[.70,.98].map(w=>Array.from({length:32},(_,i)=>{let a=i*Math.PI/16;return V(axle+Math.cos(a)*74,793+Math.sin(a)*74,w)}));
  for(let i=0;i<32;i++){let j=(i+1)%32;face([rings[0][i],rings[0][j],rings[1][j],rings[1][i]],i%2?'#171d21':'#22292d',null);}
  face(rings[1],'#11171b','#465057');
  const ring=(radius,w)=>Array.from({length:24},(_,i)=>{let a=i*Math.PI/12;return V(axle+Math.cos(a)*radius,793+Math.sin(a)*radius,w)});
@@ -42,11 +42,20 @@ function side(s){
  }
 }
 side(-1);side(1);
+for(const s of [-1,1]){
+ const M=(x,w,y)=>P(x,s*w,y);
+ face([M(700,.93,650),M(716,1.12,647),M(730,1.12,655),M(711,.96,660)],shade(-.3));
+ face([M(690,1.08,633),M(726,1.08,633),M(735,1.30,640),M(701,1.30,640)],shade(.1));
+ face([M(701,1.30,640),M(735,1.30,640),M(735,1.30,658),M(701,1.30,658)],shade(-.15));
+ face([M(690,1.08,633),M(701,1.30,640),M(701,1.30,658),M(690,1.08,651)],'#455e68');
+}
 const Q=(x,y,w)=>P(x,w,y);
 function strip(a,b,col,edge){face([Q(a[0],a[1],-a[2]),Q(b[0],b[1],-b[2]),Q(b[0],b[1],b[2]),Q(a[0],a[1],a[2])],col,edge);}
-strip([78,550,.80],[610,550,.80],shade(.19));
-strip([610,550,.80],[755,650,.94],'#344e60');
-strip([755,650,.94],[1080,688,.91],shade(.10));
+strip([78,550,.80],[130,540,.80],shade(.13));
+strip([130,540,.80],[580,540,.80],shade(.19));
+strip([580,540,.80],[610,550,.80],shade(.12));
+strip([610,550,.80],[755,650,1],'#344e60');
+strip([755,650,1],[1080,688,.91],shade(.10));
 strip([40,720,.94],[78,550,.80],shade(-.10));
 // Rear glass inset between vertical lamp towers.
 face([Q(76,557,-.69),Q(76,557,.69),Q(51,650,.77),Q(51,650,-.77)],'#344d5d');
@@ -61,6 +70,12 @@ for(const sign of [-1,1]){
 face([Q(1084,696,-.39),Q(1084,696,.39),Q(1093,737,.39),Q(1093,737,-.39)],'#202b31','#a0adb2');
 for(let i=-6;i<=6;i++)face([Q(1085,699,i*.055),Q(1085,699,i*.055+.014),Q(1094,734,i*.055+.014),Q(1094,734,i*.055)],'#a5b0b4',null);
 face([Q(1086,700,-.35),Q(1086,700,-.29),Q(1095,733,.35),Q(1095,733,.29)],'#c6cdd0',null);
+// Close lower shell and wrap bumper corners.
+strip([25,778,.94],[25,725,.94],shade(-.22));
+strip([1110,780,.94],[1090,809,.94],shade(-.22));
+for(const s of [-1,1]){
+ face([Q(1080,688,s*.91),Q(1092,740,s*.94),Q(1110,780,s*.94),Q(1090,809,s*.94),Q(1090,809,s),Q(1110,780,s),Q(1092,740,s),Q(1080,688,s)],shade(-.15));
+}
 const depth=([x,y,z])=>(x*d.sp+(z-d.lift)*d.cp)*d.cr+y*d.sr;
 faces.sort((a,b)=>a.v.reduce((s,v)=>s+depth(v),0)/a.v.length-b.v.reduce((s,v)=>s+depth(v),0)/b.v.length);
 g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,720,480);g.save();g.translate(360,240);g.scale(4.5,4.5);g.rotate(+el('angle').value*Math.PI/180);
