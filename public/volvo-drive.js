@@ -113,16 +113,54 @@ selectVehicle=function(key){return originalSelect('wagon');};
 const start=()=>{settings.vehicle='wagon';beginTest();};
 $('play').onclick=()=>{if(state==='pause')begin(false);else start();};$('testDrive').onclick=start;$('testReset').onclick=start;
 $('testInfo').querySelector('b').textContent='VOLVO 850 · ТЕСТ';
-const lightBtn=document.createElement('button');lightBtn.id='volvoLight';lightBtn.type='button';lightBtn.className='small-btn';lightBtn.textContent='Фары: вкл.';
-lightBtn.style.cssText='font-size:10px;padding:3px 5px;min-height:0';
-lightBtn.onclick=()=>{player.lightsOff=!player.lightsOff;lightBtn.textContent=player.lightsOff?'Фары: выкл.':'Фары: вкл.';};
-$('testInfo').append(lightBtn);
+// The stock light/beam controls already work. Keep test telemetry beneath
+// their row and add a hands-free demonstration to the genuine practice circuit.
+$('testInfo').style.setProperty('margin-top','34px');
+let autoDrive=false,autoStart=0;
+const autoBtn=document.createElement('button');autoBtn.type='button';autoBtn.id='volvoAuto';
+autoBtn.textContent='Автозаезд';autoBtn.style.cssText='background:#264854;color:#e9fcff;border:1px solid #638c9e;border-radius:5px;font-size:10px;padding:3px 5px';
+const stopAuto=()=>{autoDrive=false;autoBtn.textContent='Автозаезд';};
+autoBtn.onclick=()=>{
+ if(autoDrive){stopAuto();clearInput();return;}
+ start();autoDrive=true;autoStart=clock;autoBtn.textContent='Стоп автозаезд';
+};
+$('testInfo').append(autoBtn);
+const oldMerged=mergedInput;
+mergedInput=function(){
+ const manual=oldMerged();
+ if(!autoDrive||state!=='playing')return manual;
+ if(manual.gas||manual.brake||manual.handbrake||manual.boost||Math.abs(manual.steer)>.05){stopAuto();return manual;}
+ const t=clock-autoStart;
+ if(t<2.5)return {gas:1,brake:0,steer:0};
+ if(t<3.25)return {gas:.8,brake:0,steer:-.85};
+ if(t<4.25)return {gas:.65,brake:0,steer:.45};
+ if(t<5.5)return {gas:0,brake:1,steer:0};
+ stopAuto();return manual;
+};
 const fps=document.createElement('span');fps.textContent='';$('testInfo').append(fps);
 let frames=0,last=performance.now(),avg=0;
 function measure(now){frames++;if(now-last>=1000){avg=Math.round(frames*1000/(now-last));fps.textContent=avg+' FPS · '+(renderer.software?'CPU':'GPU');frames=0;last=now;}requestAnimationFrame(measure);}
 requestAnimationFrame(measure);
 const oldNewRound=newRound;
-newRound=function(practice=false){oldNewRound(practice);lightBtn.textContent='Фары: вкл.';};
+newRound=function(practice=false){stopAuto();oldNewRound(practice);};
 applySettings();newRound(true);openMenu('menu');
 window.VOLVO_DRIVE_TEST={get renderer(){return renderer.software?'CPU':'GPU'},get fps(){return avg},get status(){return {state,mode:matchMode,car:player.spec.key,hp:player.hp,speed:Math.hypot(player.vx,player.vy),roll:player.roll,pitch:player.pitch,steer:player.steerAngle,marks:player.marks.length}},get mesh(){return renderer.mesh.dimensions}};
+const qa=new URLSearchParams(location.search).get('qa');
+if(qa==='turn'||qa==='impact'){
+ start();
+ input.gas=true;
+ const advance=n=>{for(let i=0;i<n&&player.alive;i++)update(1/60);};
+ if(qa==='turn'){
+   advance(130);input.right=true;advance(35);
+ }else{
+   for(let i=0;i<900&&player.alive&&player.hp>99;i++)update(1/60);
+ }
+ const snapshot={speed:Math.round(Math.hypot(player.vx,player.vy)*SPEED_KMH),roll:player.roll,pitch:player.pitch,steer:player.steerAngle,hp:player.hp,marks:player.marks.length};
+ clearInput();
+ // Frozen QA pose uses the exact same drawCar and projection as the live test.
+ state='qa';updateCamera(1,true);render(performance.now());
+ const status=document.createElement('div');status.style.cssText='position:fixed;left:50%;top:65px;transform:translateX(-50%);z-index:30;background:#142631ee;padding:8px 12px;color:#b7f5ff;border-radius:6px;white-space:nowrap';
+ status.textContent='QA '+qa+' · '+snapshot.speed+' км/ч · крен '+(snapshot.roll*.43*180/Math.PI).toFixed(1)+'° · '+snapshot.hp.toFixed(1)+' HP · '+snapshot.marks+' отметок';
+ document.body.append(status);
+}
 })();
