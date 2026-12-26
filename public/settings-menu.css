@@ -1,0 +1,22 @@
+/* Category tabs remain accessible while the selected page scrolls. */
+#settingsOverlay{padding:8px}
+.settings-panel{width:min(94vw,660px);max-height:calc(100dvh - 16px);display:flex;flex-direction:column;overflow:hidden;padding:16px}
+.settings-head{flex:none;margin-bottom:12px}
+#settingsTabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;flex:none;padding-bottom:10px;border-bottom:1px solid #385264}
+#settingsTabs button{min-width:0;min-height:42px;padding:8px 5px;background:#132330;border:1px solid #3c5667;border-radius:8px;color:#a9c0cd;font-size:14px;font-weight:750;cursor:pointer;touch-action:manipulation}
+#settingsTabs button[aria-selected="true"]{background:#214b58;border-color:#69dcef;color:#e9fcff;box-shadow:inset 0 -2px #69dcef}
+#settingsContent{min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin;padding:14px 3px 3px;flex:1 1 auto}
+.settings-page[hidden]{display:none!important}
+.settings-page>.setting-section:first-child{margin-top:0}
+.settings-page .field label,.settings-page .toggle{font-size:14px;line-height:1.35}
+.settings-page .field{margin-bottom:9px}
+.settings-page .settings-grid>.field{margin-bottom:0}
+.settings-page .settings-grid{gap:13px 15px}
+.settings-buttons{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0}
+.settings-foot{flex:none;margin:12px 0 0;padding-top:10px;border-top:1px solid #385264}
+#survivalShortcuts{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:8px 0 12px}
+#survivalShortcuts button{border-color:#5caeaa;background:#173b3e;color:#bdf4e7;font-size:14px;line-height:1.2;min-height:44px;margin:0;padding:9px 8px;touch-action:manipulation}
+#survivalShortcuts button:active{background:#27635f}
+#overlay[data-screen=play] #descr{margin-bottom:7px}
+@media(max-width:470px){#settingsTabs{grid-template-columns:repeat(6,minmax(0,1fr))}#settingsTabs button{grid-column:span 2}#settingsTabs button:nth-child(n+4){grid-column:span 3}.settings-panel{padding:12px}#settingsTabs button{font-size:14px}.settings-page .settings-grid{grid-template-columns:1fr}.settings-buttons{grid-template-columns:1fr}.bindings{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-height:480px) and (orientation:landscape){.settings-panel{padding:10px 14px}.settings-head{margin-bottom:7px}#settingsTabs{padding-bottom:6px}#settingsTabs button{min-height:34px;padding:6px 5px}#settingsContent{padding-top:8px}.settings-foot{margin-top:5px;padding-top:5px}#survivalShortcuts{margin:5px 0}#survivalShortcuts button{min-height:34px;padding:6px;font-size:13px}}
