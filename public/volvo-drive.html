@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#0b1017">
+<title>Volvo 850 · тестовый полигон</title>
+<style>
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#0b1017;color:#eaf2f8;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;touch-action:manipulation;overscroll-behavior:none}
+#game{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#hud{position:absolute;top:0;left:0;right:0;padding:max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 6px max(12px,env(safe-area-inset-left));display:flex;align-items:flex-start;justify-content:space-between;gap:8px;pointer-events:none}
+.gauge{width:min(25vw,230px);background:#111b25e8;border:1px solid #43516070;border-radius:10px;padding:7px 10px;box-shadow:0 3px 10px #0007}
+.row{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:12px;letter-spacing:.05em;color:#aebacb;font-weight:700}
+.row b{color:#f7fbff;font-variant-numeric:tabular-nums}
+.track{height:7px;border-radius:2px;background:#303e48;overflow:hidden;margin:5px 0 0}
+.track>i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#2dc9ed,#a2f4f9);transition:width .12s}
+#boostBar{background:linear-gradient(90deg,#f99d25,#ffd486)}
+#scoreBar{display:flex;align-items:center;gap:13px;padding:8px 15px;background:#101923ed;border:1px solid #43516070;border-radius:10px;text-align:center}
+.stat small{display:block;color:#96a9ba;font-size:10px;font-weight:750;text-transform:uppercase;letter-spacing:.05em}
+.stat strong{font-size:20px;line-height:1.2;font-variant-numeric:tabular-nums}
+#pause,#full,#settingsBtn{pointer-events:auto;background:#17222e;border:1px solid #4b5c6a;color:#fff;border-radius:9px;width:42px;height:42px;font-weight:bold;font-size:20px;touch-action:none}
+#tools{display:flex;gap:6px}
+#controls{position:fixed;inset:0;pointer-events:none;display:flex;justify-content:space-between;align-items:flex-end;padding:0 max(14px,env(safe-area-inset-right)) max(13px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+.pad{display:flex;align-items:flex-end;gap:9px;pointer-events:auto}
+.ctrl{width:var(--control-size);height:var(--control-size);color:#e7f1fa;background:#162433d9;border:1px solid #758b9e88;border-radius:17px;box-shadow:0 4px 0 #0b131c,0 7px 12px #0005;display:grid;place-content:center;text-align:center;font-size:26px;font-weight:800;touch-action:none}
+.ctrl span{font-size:10px;font-weight:750;color:#a9c1d0;letter-spacing:.03em;display:block;margin-top:1px}
+.ctrl.active{background:#376889e8;border-color:#8fe3ff;box-shadow:0 1px 0 #0b131c,0 0 18px #51cdf766;transform:translateY(3px)}
+.ctrl.gas{border-color:#55d0e4aa;background:#14758cdb}
+.ctrl.gas.active{background:#21bedb;color:#081723}
+.ctrl.nitro{border-color:#e09b4eaa;background:#a45b20df}
+.ctrl.nitro.active{background:#fbb455;color:#27170a}
+.overlay{position:fixed;inset:0;display:grid;place-items:center;background:#071018b9;backdrop-filter:blur(3px);padding:20px;z-index:3}
+.overlay[hidden]{display:none}
+.panel{width:min(94vw,480px);padding:clamp(18px,4vh,30px);border:1px solid #537082;background:linear-gradient(145deg,#172432f2,#0b121cf7);border-radius:22px;box-shadow:0 15px 70px #0009;text-align:center;position:relative}
+.eyebrow{font-size:12px;letter-spacing:.2em;color:#80b9cf;font-weight:800}
+h1{margin:6px 0 3px;line-height:.95;font-size:clamp(36px,10vh,72px);font-weight:950;letter-spacing:-.06em;font-style:italic}
+h1 em{color:#5fe1f6;font-style:inherit}
+p{color:#b5c6d4;font-size:14px;line-height:1.4;margin:12px 0 18px}
+.primary{width:100%;padding:14px 20px;border:0;border-radius:10px;color:#061b21;background:linear-gradient(110deg,#76f1ff,#2eb9df);font-weight:900;font-size:18px;cursor:pointer;box-shadow:0 3px 16px #32c9e533}
+.secondary{background:none;border:1px solid #547083;font-size:15px;border-radius:9px;color:#cce3ed;font-weight:700;padding:11px 17px;margin-top:10px;width:100%}
+.note{color:#879bac;font-size:12px;margin:10px 0 0}
+#toast{position:fixed;left:50%;top:22%;transform:translateX(-50%);padding:8px 16px;border-radius:10px;background:#101a27e8;border:1px solid #69d7e5;color:#b7f4ff;font-weight:800;font-size:15px;pointer-events:none;opacity:0;transition:opacity .2s}
+@media (orientation:portrait){#hud{gap:5px;padding:9px 7px}.gauge{width:28vw;padding:7px 6px}.row{font-size:10px}#scoreBar{gap:8px;padding:8px}.stat strong{font-size:16px}#tools{gap:4px}#pause,#full,#settingsBtn{width:33px;height:36px}.ctrl{width:var(--control-size);height:var(--control-size)}.pad{gap:6px}#controls{padding:0 8px max(16px,env(safe-area-inset-bottom))}.ctrl span{font-size:9px}.row{letter-spacing:0}#scoreBar{gap:5px}#tools{gap:3px}#pause,#full,#settingsBtn{width:30px;font-size:17px}.gauge{width:25vw}}
+@media(max-height:400px) and (orientation:landscape){.gauge{padding:5px 7px}.track{height:5px;margin-top:3px}.row{font-size:10px}#scoreBar{padding:5px 12px}.stat strong{font-size:17px}#pause,#full,#settingsBtn{width:35px;height:36px}.panel{padding:15px 22px}.panel p{margin:8px 0 12px}.primary{padding:10px}.note{margin-top:7px}}
+
+:root{--control-scale:1;--control-opacity:1;--control-size:clamp(40px,calc(13.5vh * var(--control-scale)),116px)}
+button[hidden],div[hidden]{display:none!important}
+#controls{opacity:var(--control-opacity);transition:opacity .12s}
+#controls.mirrored{flex-direction:row-reverse}
+#controls.controller-mode{opacity:0;pointer-events:none}
+#controls.controller-mode *{pointer-events:none}
+#joystick{position:relative;width:calc(var(--control-size)*1.56);height:calc(var(--control-size)*1.56);border-radius:50%;border:1px solid #7caccf;background:#172637c9;display:grid;place-items:center;touch-action:none;box-shadow:0 4px 0 #0b131c}
+#joyKnob{width:45%;height:45%;border-radius:50%;background:radial-gradient(circle at 36% 28%,#91e2f6,#2c7c9b);border:2px solid #a9e9fb;box-shadow:0 3px 12px #0008;pointer-events:none}
+#joyKnob.active{background:#74e7ff}
+#joyLabel{position:absolute;bottom:6%;font-size:10px;color:#bed9e8;font-weight:800;pointer-events:none}
+#settingsOverlay{z-index:5;backdrop-filter:blur(2px);padding:10px;touch-action:pan-y}
+.settings-panel{width:min(94vw,660px);max-height:calc(100dvh - 20px);overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;background:linear-gradient(140deg,#182735,#0e1823);border:1px solid #49677a;border-radius:18px;padding:18px;box-shadow:0 15px 45px #0009}
+.settings-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:13px;gap:12px}
+.settings-head h2{font-size:22px;line-height:1.2;margin:0;color:#f3f8fd}
+.small-btn{border:1px solid #4e7085;border-radius:9px;background:#243849;color:#e3eff7;padding:9px 13px;font-weight:750;font-size:14px;cursor:pointer}
+.settings-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px 20px}
+.field{display:flex;flex-direction:column;gap:5px;min-width:0}
+.field label,.field-title{font-weight:750;font-size:13px;color:#e6eff7;display:flex;justify-content:space-between;gap:8px}
+.field output{color:#77e2f5;font-variant-numeric:tabular-nums}
+.field input[type=range]{width:100%;accent-color:#5edcf3;touch-action:pan-y;min-height:25px;margin:0}
+.field select{width:100%;background:#101f2c;border:1px solid #537184;color:#eaf2fa;border-radius:8px;font-size:14px;padding:9px;min-height:35px}
+.setting-section{font-size:14px;color:#7fe2f4;letter-spacing:.06em;font-weight:800;border-bottom:1px solid #3a5265;margin:16px 0 10px;padding-bottom:6px}
+#padStatus{font-size:12px;color:#a4b6c7;line-height:1.4}
+#padStatus.connected{color:#76e4a5}
+.toggle{display:flex;align-items:center;gap:9px;font-size:13px;line-height:1.3;color:#dae8f1}
+.toggle input{width:19px;height:19px;accent-color:#55d7ed}
+.bindings{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-top:11px}
+.bindings button{min-width:0;background:#142938;color:#d6edf5;border:1px solid #4c6b80;border-radius:8px;padding:8px 5px;line-height:1.3;font-size:12px;cursor:pointer}
+.bindings button b{display:block;font-size:13px;color:#85e8f9}
+.bindings button.listening{border-color:#f8c167;color:#ffe0a1}
+.settings-foot{display:flex;gap:9px;margin-top:16px}
+.settings-foot .primary{flex:1;padding:10px 14px;font-size:16px}
+.settings-foot .small-btn{flex:0 0 auto}
+#colorPicker{display:flex;flex-direction:column;gap:8px;margin:12px 0 16px;text-align:left}
+.color-label{font-size:13px;color:#d2e4ee;display:flex;justify-content:space-between;font-weight:750;align-items:center}
+#colorName{font-weight:600;color:#93bbd0}
+#swatches{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:6px}
+.swatch{height:32px;border-radius:7px;border:1px solid #ffffff50;background:var(--swatch);cursor:pointer;position:relative}
+.swatch.selected{outline:2px solid #e9f9ff;outline-offset:2px;border-color:#101923}
+.swatch.selected:after{content:"✓";color:#fff;text-shadow:0 1px 4px #000,0 0 3px #000;position:absolute;inset:0;display:grid;place-items:center;font-weight:900}
+#menuSettings{margin-top:9px}
+#menuPadStatus{font-size:12px;color:#76e4a5;margin-top:6px}
+@media(orientation:portrait){:root{--control-size:min(13.8vw,calc(64px * var(--control-scale)))}#swatches{grid-template-columns:repeat(5,1fr)}.settings-panel{padding:14px}.settings-grid{gap:10px 12px}#joystick{width:calc(var(--control-size)*1.4);height:calc(var(--control-size)*1.4)}}
+@media(max-height:480px) and (orientation:landscape){.panel{padding:10px 20px;max-height:calc(100dvh - 12px);overflow-y:auto;touch-action:pan-y}h1{font-size:clamp(31px,9.7vh,46px)}.panel p{margin:6px 0 9px;font-size:13px}.eyebrow{font-size:10px}#colorPicker{margin:9px 0 10px;gap:5px}.swatch{height:27px}.secondary{padding:8px 12px;margin-top:6px}.note{font-size:11px}.settings-panel{padding:12px 16px}.settings-head{margin-bottom:9px}.settings-grid{gap:8px 20px}.setting-section{margin-top:10px}}
+
+/* Garage and HUD editing */
+.panel{width:min(94vw,680px);max-height:calc(100dvh - 16px);overflow-y:auto;touch-action:pan-y}
+#carPicker{text-align:left;margin:12px 0 0}
+.car-head{display:flex;justify-content:space-between;align-items:center;gap:8px;color:#dfebf2;font-weight:750;font-size:13px;margin-bottom:6px}
+#carCards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px}
+.carcard{border:1px solid #4a6373;background:#12202b;color:#d6e7f1;border-radius:9px;padding:6px 3px 7px;min-width:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;font-weight:700;font-size:12px;white-space:nowrap}
+.carcard.selected{background:#244957;border-color:#85e9fa;box-shadow:0 0 0 1px #85e9fa77;color:#fff}
+.carcard small{font-weight:600;color:#a5c6d3;font-size:10px;line-height:1.1}.carcard canvas{width:100%;height:45px;display:block;pointer-events:none;object-fit:contain}
+#carStats{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:8px}
+.car-stat{display:flex;flex-direction:column;gap:3px;color:#a5becb;font-size:11px}
+.car-stat b{color:#e2f3f9;font-size:11px;font-weight:750;display:flex;justify-content:space-between;gap:3px}
+.car-stat i{height:5px;background:#314957;display:block;border-radius:3px;overflow:hidden}
+.car-stat i span{height:100%;display:block;background:#68dbef;border-radius:3px;transition:width .16s}
+#menuActions{display:flex;align-items:stretch;gap:8px}
+#menuActions .primary{flex:1}
+#menuActions #menuSettings{width:auto;white-space:nowrap;margin:0;padding:10px 20px}
+#editorOpen{width:100%;margin-top:10px;background:#234655;color:#e1faff;border-color:#5da8bd}
+#minimap{position:fixed;right:max(12px,env(safe-area-inset-right));top:max(62px,calc(env(safe-area-inset-top) + 55px));width:clamp(105px,15vw,185px);aspect-ratio:1.91;background:#101b23dd;border:1px solid #536d80;border-radius:7px;pointer-events:none;box-shadow:0 2px 8px #0005}
+#hudEditor{position:fixed;inset:0;z-index:10;pointer-events:none;background:#0b10172e}
+#editorBar{position:absolute;top:max(8px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);max-width:calc(100% - 16px);width:max-content;background:#122431ed;box-shadow:0 3px 14px #0009;border:1px solid #6c9bb1;border-radius:12px;color:#eefaff;padding:9px 12px;display:flex;align-items:center;gap:12px;pointer-events:auto;z-index:12}
+#editorBar strong{font-size:14px;display:block}#editorBar small{font-size:10px;color:#b1ccda;display:block;margin-top:2px}
+#editorBar .editor-buttons{display:flex;gap:5px}
+#editorBar button{padding:8px 10px;font-size:12px;white-space:nowrap;border-radius:7px}
+#editorSave{background:#65dfed;color:#0b2431;border:1px solid #93f1f7;font-weight:900}
+#editorCancel,#editorReset{background:#263e4e;color:#dbf0f8;border:1px solid #55788a;font-weight:750}
+#controls{z-index:2}
+#controls.editing{z-index:9;opacity:1!important;pointer-events:none!important}
+#controls.editing [data-control]{pointer-events:auto!important;outline:2px dashed #99eafa;outline-offset:1px;cursor:move;transform:none!important;position:absolute!important;touch-action:none;overflow:visible}
+#controls.editing .ctrl{background:#234760e8}
+#controls.editing .ctrl.gas{background:#14758ce8}#controls.editing .ctrl.nitro{background:#a45b20e8}
+#controls.editing [data-control].dragging{outline:2px solid #fff;z-index:3}
+.resize-handle{position:absolute;right:-5px;bottom:-5px;width:23px;height:23px;display:none;background:#77e7fa;border:2px solid #16394a;border-radius:6px;color:#0a2e40;font-size:15px!important;line-height:17px;cursor:nwse-resize;touch-action:none}
+#controls .ctrl .resize-handle,#controls #joystick .resize-handle{display:none}
+#controls.editing .ctrl .resize-handle,#controls.editing #joystick .resize-handle{display:block}
+#controls .ctrl.custom-control{font-size:var(--custom-icon,26px)}
+#controls .ctrl.custom-control span:not(.resize-handle){font-size:var(--custom-label,10px)}
+#controls:not(.editing) .ctrl.custom-control{overflow:hidden}
+#controls.editing #joystick{border-radius:20px}
+#controls.editing #joyKnob{pointer-events:none}
+#controls.editing .custom-control{position:absolute}
+#controls.controller-mode.editing{opacity:1}
+#controls.controller-mode.editing *{pointer-events:auto}
+#controls [data-control].custom-control{position:absolute}
+#controls.controller-mode:not(.editing) [data-control]{pointer-events:none}
+@media(orientation:portrait){#carCards{grid-template-columns:repeat(3,1fr)}.carcard canvas{height:34px}#minimap{right:8px;top:62px;width:105px}#editorBar{flex-direction:column;gap:7px;text-align:center;width:max-content}#editorBar small{font-size:10px}}
+@media(max-height:480px) and (orientation:landscape){.panel{padding:9px 18px}#carPicker{margin-top:7px}.car-head{margin-bottom:4px;font-size:12px}.carcard{padding:3px 2px;font-size:11px}.carcard canvas{height:30px}.carcard small{font-size:9px}#carStats{margin-top:4px}.car-stat{font-size:10px;gap:2px}.car-stat b{font-size:10px}#colorPicker{margin:6px 0 8px}#swatches{gap:6px}.swatch{height:23px}#menuActions .primary,#menuActions #menuSettings{padding:8px 16px;font-size:15px}.note{margin:5px 0 0}#minimap{top:48px}}
+.ctrl.handbrake{background:#693e52dc;border-color:#e8a3b4aa}.ctrl.handbrake.active{background:#e97393;color:#21121c}.ctrl.handbrake span{color:#f3c8d6}#controls.editing .ctrl.handbrake{background:#693e52e8}#mainMenu{border-color:#8297a4;color:#eef5fc}@media(orientation:portrait){.bindings{grid-template-columns:repeat(2,1fr)}.ctrl{border-radius:12px;font-size:22px}.ctrl span{font-size:8px;letter-spacing:0}}
+#classCards{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;margin:0 0 7px}
+ .classcard{min-width:0;padding:8px 2px;border:1px solid #496476;border-radius:7px;background:#182a37;color:#cbe1ec;font-size:12px;font-weight:750;cursor:pointer}
+ .classcard.selected{border-color:#8eeafb;background:#27566b;color:#fff}
+ #carCards{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .carcard{font-size:12px;white-space:normal;line-height:1.15;min-height:68px}
+ .carcard canvas{height:68px}
+ .garage-drive{color:#83d8e9;font-size:12px;margin:6px 0 0}
+ .susp-tune{margin-top:8px;display:grid;gap:2px}.susp-tune label{display:flex;justify-content:space-between;font-size:13px;font-weight:750;color:#d9edf6}.susp-tune output{color:#78e2f3}.susp-tune input{accent-color:#64dbef;width:100%;margin:2px 0;touch-action:pan-y}.susp-hint{font-size:11px;color:#a8c2cf}
+ #testDrive{width:auto;white-space:nowrap;margin:0;color:#b8f4ce;border-color:#6baf91;padding:10px 16px}
+ #testInfo{position:fixed;left:12px;top:95px;z-index:1;display:flex;flex-direction:column;gap:4px;background:#11232cea;border:1px solid #5493a3;border-radius:9px;color:#ace8f5;font-size:11px;padding:8px 10px;max-width:190px;pointer-events:auto}
+ #testInfo span{line-height:1.35}#testReset{background:#264854;color:#e9fcff;border:1px solid #638c9e;border-radius:5px;font-size:12px;padding:5px 6px;font-weight:750;cursor:pointer}
+ .tire-audition{display:grid;grid-template-columns:1fr auto;align-items:end;gap:8px;margin-top:11px}.tire-audition button{height:37px}
+ @media(orientation:portrait){#classCards{grid-template-columns:repeat(3,1fr)}#menuActions{gap:5px;flex-wrap:wrap}#menuActions #menuSettings{padding:8px 10px}#testDrive{padding:8px 10px;font-size:13px}.carcard canvas{height:49px}#testInfo{top:84px;left:8px;max-width:145px}#testInfo span{font-size:10px}}
+ @media(max-height:480px) and (orientation:landscape){.carcard{min-height:44px;font-size:11px}.carcard canvas{height:36px}.classcard{padding:5px 2px;font-size:11px}.susp-tune{margin-top:4px}.susp-tune input{height:16px}.susp-hint{font-size:10px}.garage-drive{margin-top:3px;font-size:10px}#testDrive{padding:8px 12px;font-size:14px}.panel{max-height:calc(100dvh - 12px)}#testInfo{top:63px}}
+ #tachometer{position:fixed;top:75px;left:50%;transform:translateX(-50%);width:clamp(100px,16vw,150px);height:auto;pointer-events:none;z-index:1}
+@media(max-height:480px) and (orientation:landscape){#tachometer{top:53px;width:105px}}@media(orientation:portrait){#tachometer{top:77px;width:110px}}
+#onlineOverlay{z-index:6}#onlineOverlay .panel{max-width:410px}#onlineOverlay input,#nick{width:100%;font:inherit;color:#ecf7ff;background:#101d28;border:1px solid #536a7a;border-radius:7px;padding:10px 12px;user-select:text;touch-action:manipulation}#onlineOverlay .field{margin:10px 0;text-align:left}#onlineActions{display:flex;gap:8px}#onlineActions button{flex:1}#onlineHud{position:fixed;top:76px;right:12px;z-index:2;display:flex;align-items:center;gap:6px;padding:6px 9px;background:#122432e8;border:1px solid #557581;border-radius:7px;font-size:11px;color:#a7ecf3}#onlineHud button{background:transparent;color:#bdf8ff;border:0;font:inherit;font-weight:800;cursor:pointer}#profileStatus,#onlineStatus{font-size:11px;color:#a4c7d3;min-height:1.4em;margin:7px 0}.profile-actions{display:flex;gap:6px;margin-top:8px}.profile-actions button{flex:1}#onlinePlay{padding:8px 10px;font-size:13px}
+@media(max-height:480px) and (orientation:landscape){#onlineHud{top:52px;right:5px}#onlineOverlay .panel{padding:14px}}@media(orientation:portrait){#onlineHud{top:77px;right:6px}}
+
+/* HUD v9: one instrument cluster at left; map beside the only game-menu button. */
+:root{--hud-top:max(8px,env(safe-area-inset-top));--hud-left:max(9px,env(safe-area-inset-left));--hud-right:max(9px,env(safe-area-inset-right));--dial-size:clamp(120px,19vh,172px);--map-size:clamp(105px,15vw,185px);--pause-size:42px}
+#hud{z-index:2;padding:var(--hud-top) var(--hud-right) 0 var(--hud-left);justify-content:flex-end}
+#scoreBar{position:absolute;left:50%;transform:translateX(-50%);top:var(--hud-top);white-space:nowrap}
+#tools{margin-left:auto;gap:0}#pause{width:var(--pause-size);height:var(--pause-size)}
+#tachometer{position:fixed;top:var(--hud-top);left:var(--hud-left);transform:none;width:var(--dial-size);height:var(--dial-size);z-index:2}
+#minimap{top:var(--hud-top);right:calc(var(--hud-right) + var(--pause-size) + 7px);width:var(--map-size);z-index:1}
+#testInfo{top:calc(var(--hud-top) + var(--dial-size) + 3px);left:var(--hud-left);max-width:calc(var(--dial-size) + 12px);padding:5px 7px;font-size:10px;gap:3px}
+#testInfo b{font-size:10px}#testReset{font-size:10px;padding:3px 5px}
+#onlineHud{top:calc(var(--hud-top) + max(var(--pause-size),var(--map-size) / 1.91) + 7px);right:var(--hud-right)}
+#full{width:auto;height:auto;padding:9px 12px;touch-action:manipulation;font-size:14px;font-weight:750;text-align:left}
+@media(max-height:480px) and (orientation:landscape){:root{--dial-size:clamp(100px,29vh,133px);--map-size:clamp(96px,15vw,145px);--pause-size:36px}#scoreBar{padding:5px 11px}#testInfo{max-width:145px}#testInfo span{font-size:10px}}
+@media(orientation:portrait){:root{--dial-size:clamp(102px,29vw,135px);--map-size:clamp(96px,28vw,122px);--pause-size:32px;--hud-left:max(5px,env(safe-area-inset-left));--hud-right:max(5px,env(safe-area-inset-right))}#scoreBar{left:auto;right:calc(var(--hud-right) + var(--pause-size) + 4px);transform:none;gap:6px;padding:5px 6px;min-height:32px}.stat small{font-size:8px}.stat strong{font-size:14px}#minimap{top:calc(var(--hud-top) + 49px);right:var(--hud-right)}#onlineHud{top:calc(var(--hud-top) + 54px + var(--map-size) / 1.91);right:var(--hud-right)}}
+@media(max-height:335px) and (orientation:landscape){:root{--dial-size:92px}#testInfo{max-width:150px;top:calc(var(--hud-top) + 54px);left:calc(var(--hud-left) + var(--dial-size) + 3px)}}
+/* Spectator phase before the result. Keep the camera and the simulation visible. */
+.wreck-view #controls,.wreck-view #pause,.wreck-view #testInfo{visibility:hidden!important;pointer-events:none!important}
+#wasted{position:fixed;inset:0;display:grid;place-items:center;z-index:4;background:linear-gradient(transparent 25%,#0b080ad9 46%,#0b080ad9 54%,transparent 76%);pointer-events:none}
+#wasted strong{font-size:clamp(40px,10vw,110px);letter-spacing:.04em;font-style:italic;color:#f14742;text-shadow:0 4px 2px #150406,0 0 25px #c225244f;font-weight:1000;animation:wasted-in .35s ease-out}
+@keyframes wasted-in{from{opacity:0;transform:scale(1.12)}to{opacity:1;transform:none}}
+#matchSetup{display:grid;grid-template-columns:1.65fr 1fr;gap:8px;margin:9px 0;text-align:left}
+#matchSetup label{font-size:11px;font-weight:800;color:#a9c8d4;display:block;margin:0 0 3px}
+#matchSetup select,#matchSetup input{width:100%;font:700 13px system-ui;border:1px solid #507183;border-radius:7px;background:#10202b;color:#ecf5f7;padding:7px 8px;touch-action:manipulation;user-select:auto}
+#matchSetup small{grid-column:1/-1;color:#a0b6c0;font-size:11px;line-height:1.15}
+#damageScore{color:#ffe174}#roundTime{color:#b9f6ff}#roundTime.urgent{color:#ff6b60}
+#resultsHeading{font-size:13px;color:#a0bfcf}#resultTable{margin:9px 0 12px;overflow:auto;max-height:42vh;text-align:left}
+#resultTable table{width:100%;border-collapse:collapse;font-size:12px;line-height:1.2}
+#resultTable th{font-size:10px;font-weight:800;color:#b1cedb;padding:7px 4px;text-align:right;border-bottom:1px solid #45616d}
+#resultTable th:nth-child(2),#resultTable td:nth-child(2){text-align:left}
+#resultTable td{text-align:right;padding:7px 4px;border-bottom:1px solid #354a5377;font-variant-numeric:tabular-nums}
+#resultTable td:nth-child(3){color:#ffe078;font-weight:800}#resultTable tr.player-result{background:#1f4958;color:#e5fcff}
+#respawnBanner{position:fixed;top:43%;left:50%;transform:translate(-50%,-50%);padding:12px 20px;background:#102029e8;border:1px solid #73c8d9;border-radius:12px;text-align:center;z-index:3;color:#e5faff;pointer-events:none;font-weight:800}#respawnTime{display:block;font-size:28px;color:#72e4f0;font-variant-numeric:tabular-nums}
+.spectating #controls,.respawning #controls{visibility:hidden!important;pointer-events:none!important}
+#spectateBanner{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);padding:8px 13px;border-radius:8px;background:#12202be8;color:#c5dce4;font-size:12px;font-weight:800;z-index:3;pointer-events:none}#overlay{overflow-y:auto;align-items:center}#overlay .panel{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
+@media(max-height:480px) and (orientation:landscape){#matchSetup{margin:6px 0;gap:4px 8px}#matchSetup select,#matchSetup input{padding:4px 6px;font-size:12px}#matchSetup small{font-size:10px}#scoreBar{gap:8px}#scoreBar .stat small{font-size:8px}#scoreBar .stat strong{font-size:15px}#resultTable{max-height:48vh}#resultTable td{padding:5px 3px}}
+@media(orientation:portrait){#scoreBar{gap:5px;flex-wrap:wrap;max-width:calc(100vw - var(--dial-size) - var(--pause-size) - 18px);justify-content:center}#scoreBar .stat strong{font-size:12px}#scoreBar .stat small{font-size:7px}#minimap{top:calc(var(--hud-top) + 77px)}#onlineHud{top:calc(var(--hud-top) + 80px + var(--map-size)/1.91)}#resultTable td{font-size:11px}}
+
+/* Main menu has three entry points. The garage and mode selection are separate screens. */
+#overlay[data-screen=home] .panel{max-width:450px;padding:clamp(18px,4vh,35px) clamp(20px,5vw,40px);background:linear-gradient(155deg,#152938f8,#0a151df9);border-color:#4e6e82}
+#overlay[data-screen=home] h1{font-size:clamp(38px,11vh,72px);margin:0 0 clamp(18px,4vh,33px)}
+#overlay[data-screen=home] #menuActions{display:grid;gap:10px}
+#overlay[data-screen=home] #menuActions button{width:100%;margin:0;padding:clamp(11px,2.5vh,18px) 18px;text-align:left;font-size:clamp(17px,2.6vw,20px);font-weight:800;letter-spacing:.01em}
+#overlay[data-screen=home] #menuActions .secondary{background:#1a2d3a;border-color:#547485}
+#overlay[data-screen=home] #menuActions .pad-selected{outline:2px solid #83eafa;outline-offset:3px}
+#overlay[data-screen=home] .note{margin:16px 0 0;font-size:13px}
+#overlay[data-screen=play] .panel{max-width:480px}
+#overlay[data-screen=play] h1,#overlay[data-screen=garage] h1{font-size:clamp(29px,8vh,48px);letter-spacing:-.045em;margin:0 0 10px}
+#overlay[data-screen=play] #menuActions,#overlay[data-screen=garage] #menuActions{display:grid;grid-template-columns:1.5fr 1fr;gap:8px;margin-top:12px}
+#overlay[data-screen=garage] #menuActions{grid-template-columns:1fr}
+#overlay[data-screen=play] #menuActions .secondary{margin:0}
+#overlay[data-screen=garage] #carPicker{margin-top:7px}
+.in-front-menu #hud,.in-front-menu #tachometer,.in-front-menu #minimap,.in-front-menu #controls:not(.editing){visibility:hidden}
+.camera-field{margin:7px 0 14px;max-width:100%}.camera-range{display:flex;justify-content:space-between;color:#a2bdcc;font-size:12px;margin-top:0}
+@media(max-height:480px) and (orientation:landscape){#overlay[data-screen=home] .panel{padding:16px 25px}#overlay[data-screen=home] h1{margin-bottom:16px}#overlay[data-screen=home] #menuActions{gap:7px}#overlay[data-screen=home] .note{margin-top:10px}#overlay[data-screen=garage] .panel{max-height:calc(100dvh - 10px)}}
+#sportNotice.bomb-alert{border-color:#ff725f;background:#612b26ed;color:#fff1d7;box-shadow:0 0 18px #ff4f4b70}#sportNotice{max-width:88vw;text-align:center;overflow-wrap:anywhere;position:fixed;top:25%;left:50%;transform:translateX(-50%);z-index:3;padding:8px 14px;border:1px solid #8fc9d5;border-radius:9px;background:#101c28e8;color:#e5f5fa;font-weight:900;font-size:clamp(12px,2vw,20px);pointer-events:none}#homePreview{display:flex;flex-direction:column;align-items:center;float:right;width:46%;color:#b7e3ec}#homePreview canvas{width:100%;max-height:145px;object-fit:contain}#overlay[data-screen="home"] #menuActions{width:49%;display:flex;flex-direction:column}#overlay[data-screen="home"] .note{clear:both}#hudLayoutEditor{position:fixed;inset:0;z-index:50;touch-action:none;pointer-events:none}.hud-box{position:absolute;border:2px dashed #67e6fc;touch-action:none;pointer-events:auto;background:#33ddff12}.hud-resize{position:absolute;bottom:-5px;right:-5px;background:#65e7ff;width:23px;height:23px;border-radius:4px;touch-action:none}.hud-layout-bar{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);display:flex;gap:6px;background:#101c28;padding:8px;border-radius:9px;pointer-events:auto}.hud-layout-active #hud,.hud-layout-active #tachometer,.hud-layout-active #minimap{visibility:visible!important}.hud-layout-active #controls{visibility:hidden!important}
+:root{--control-size:clamp(56px,calc(27vh * var(--control-scale)),232px);--control-gap:clamp(5px,1vw,12px)}
+#controls{touch-action:none;padding-bottom:max(16px,env(safe-area-inset-bottom));}
+.pad{gap:var(--control-gap);touch-action:none;pointer-events:none}
+.pad>[data-control]{pointer-events:auto;touch-action:none}
+.ctrl{position:relative;border-radius:clamp(12px,2.8vh,25px);font-size:clamp(23px,5.8vh,52px);flex-shrink:0}
+.ctrl span{font-size:clamp(9px,2.1vh,14px);pointer-events:none;white-space:normal}
+.ctrl.active{transform:none;box-shadow:inset 0 0 0 2px #89eafa88,0 0 15px #51cdf755}
+#controls:not(.editing) .pad:not(.steer-pad){display:grid;grid-template-columns:repeat(2,var(--control-size));grid-template-rows:repeat(2,var(--control-size));gap:var(--control-gap)}
+#controls:not(.editing) .handbrake{grid-column:1;grid-row:1}
+#controls:not(.editing) .nitro{grid-column:2;grid-row:1}
+#controls:not(.editing) [data-key="brake"]{grid-column:1;grid-row:2}
+#controls:not(.editing) .gas{grid-column:2;grid-row:2}
+#controls:not(.editing) .custom-control{grid-column:auto;grid-row:auto}
+@media(orientation:portrait){:root{--control-size:clamp(49px,min(calc(27.6vw * var(--control-scale)),calc(18vh * var(--control-scale)),calc((100vw - 44px)/4)),128px)}#controls{padding-left:7px;padding-right:7px}#controls .ctrl{font-size:clamp(23px,7vw,42px)}}
+@media(orientation:landscape){:root{--control-size:clamp(44px,min(calc(27vh * var(--control-scale)),calc((100vw - 60px)/4),232px),232px)}}
+#controls.controller-mode:not(.editing) [data-control]{pointer-events:none}
+</style>
+<link rel="stylesheet" href="map-editor.css?v=33.1.1"><link rel="stylesheet" href="highway-hud.css?v=33.1.1">
+<link rel="stylesheet" href="survival.css?v=33.1.1"><link rel="stylesheet" href="settings-menu.css?v=33.1.1"><link rel="stylesheet" href="v25.css?v=33.1.1"><link rel="stylesheet" href="v29.css?v=33.1.1"><link rel="stylesheet" href="v32.css?v=33.1.1"><link rel="stylesheet" href="stage33.css?v=33.1.1"></head>
+<body>
+<canvas id="game" aria-label="Автомобильная боевая арена"></canvas>
+<div id="hud">
+
+  <div id="scoreBar"><div class="stat"><small id="countLabel">В строю</small><strong id="left">6/6</strong></div><div class="stat"><small id="killLabel">Выбито</small><strong id="kills">0</strong></div><div class="stat"><small>Скорость</small><strong id="speed">0</strong></div><div class="stat" id="damageStat"><small>Урон</small><strong id="damageScore">0</strong></div><div class="stat" id="roundTimeStat"><small>Время</small><strong id="roundTime">2:00</strong></div></div>
+  <div id="tools"><button id="pause" aria-label="Пауза">Ⅱ</button></div>
+</div>
+<canvas id="tachometer" width="260" height="260" role="img" aria-label="Тахометр, передача, здоровье и нитро"></canvas><canvas id="minimap" width="280" height="147" aria-label="Мини-карта арены"></canvas>
+<div id="miniZoom" hidden aria-label="Масштаб мини-карты"><button id="miniPlus" aria-label="Приблизить мини-карту" title="Приблизить"><span class="magnifier">+</span></button><button id="miniMinus" aria-label="Отдалить мини-карту" title="Отдалить"><span class="magnifier">−</span></button></div>
+<div id="cassettePlayer" hidden aria-label="Музыкальный плеер"><div class="cassette-icon" aria-hidden="true"><i></i><i></i><b></b></div><div id="cassetteName">ROCK</div><div class="cassette-buttons"><button id="racePrevious" aria-label="Предыдущий трек">|◀</button><button id="racePause" aria-label="Пауза музыки">Ⅱ</button><button id="raceNext" aria-label="Следующий трек">▶|</button></div></div>
+<div id="controls">
+  <div class="pad steer-pad"><div id="joystick" data-control="joystick" role="slider" aria-label="Рулевой джойстик" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0" hidden><div id="joyKnob"></div><span id="joyLabel">РУЛЬ</span></div><button class="ctrl" data-key="left" data-control="left" aria-label="Налево">◀<span>ВЛЕВО</span></button><button class="ctrl" data-key="right" data-control="right" aria-label="Направо">▶<span>ВПРАВО</span></button></div>
+  <div class="pad"><button class="ctrl handbrake" data-key="handbrake" data-control="handbrake" aria-label="Ручник">Ⓟ<span>РУЧНИК</span></button><button class="ctrl nitro" data-key="boost" data-control="boost" aria-label="Нитро">⚡<span>НИТРО</span></button><button class="ctrl" data-key="brake" data-control="brake" aria-label="Тормоз и задний ход">■<span>ТОРМОЗ / R</span></button><button class="ctrl gas" data-key="gas" data-control="gas" aria-label="Газ">▲<span>ГАЗ</span></button></div>
+</div>
+<div id="sportNotice" hidden></div><div id="onlineHud" hidden><span id="roomNetwork">●</span><span>Комната</span><button id="copyRoom" title="Копировать код"><span id="roomCode"></span> ⧉</button><span id="roomPlayers">1/6</span></div><div id="toast" aria-live="polite"></div><div id="testInfo" hidden><b>ПОЛИГОН</b><span id="testTelemetry"></span><button id="testReset">Сбросить тест</button></div>
+<div id="spectateBanner" hidden role="status">ТЫ ВЫБЫЛ · НАБЛЮДЕНИЕ</div><div id="respawnBanner" hidden role="status">ВОЗРОЖДЕНИЕ<span id="respawnTime">2.0 с</span></div><div id="wasted" hidden role="status"><strong>ПОТРАЧЕНО</strong></div>
+<div id="overlay" class="overlay"><div class="panel">
+  <div class="eyebrow" id="eyebrow">АВТОМОБИЛЬНАЯ АРЕНА</div>
+  <h1 id="heading">IMPACT <em>ARENA</em></h1>
+  <p id="descr">Тарань соперников, используй нитро и подбирай ремонт. Последняя машина на ходу побеждает.</p>
+  <div id="carPicker"><div class="car-head"><span>ГАРАЖ</span><span id="carName">BMW E30</span></div><div id="classCards" role="group" aria-label="Класс автомобиля"></div><div id="carCards" role="group" aria-label="Модель автомобиля"></div><div class="garage-drive"><b id="driveName">RWD · Задний</b></div><div id="carStats"><div class="car-stat"><b>Скорость <span id="statSpeed"></span></b><i><span id="statSpeedBar"></span></i></div><div class="car-stat"><b>Управление <span id="statTurn"></span></b><i><span id="statTurnBar"></span></i></div><div class="car-stat"><b>Прочность <span id="statArmor"></span></b><i><span id="statArmorBar"></span></i></div></div><div class="susp-tune"><label for="suspension">Жёсткость подвески <output id="suspValue">50%</output></label><input id="suspension" type="range" min="0" max="100" step="5" value="50"><div class="susp-hint" id="suspDesc"></div></div></div>
+  <div id="colorPicker"><div class="color-label">Цвет машины <span id="colorName">Голубой</span></div><div id="swatches" role="group" aria-label="Цвет машины"></div></div>
+  <div id="survivalShortcuts" hidden><button class="secondary" type="button" id="launchSurvival">Выживание · Посёлок</button><button type="button" class="secondary" id="launchSurvivalRange">Полигон выживания</button></div><div id="matchSetup"><div><label for="matchMode">Режим заезда</label><select id="matchMode"><option value="annihilation">Annihilation</option><option value="deathmatch">Deathmatch</option><option value="football">Футбол</option><option value="race">Гонка</option><option value="drift">Дрифт</option><option value="bomb">Бомба</option><option value="highway">Шоссе на выживание</option><option value="survival">Выживание</option></select></div><div id="timeField"><label for="matchSeconds">Время (сек.)</label><input id="matchSeconds" type="number" inputmode="numeric" min="15" max="1800" step="1" value="120"></div><div><label for="arenaSelect">Карта</label><select id="arenaSelect"></select></div><div id="playerField"><label for="players">Участники (включая тебя)</label><input id="players" type="number" min="2" max="12" value="6"></div><div id="bombVariantField" hidden><label for="bombVariant">Вариант бомбы</label><select id="bombVariant"><option value="last">Кто последний?</option><option value="timer">Таймер</option></select></div><div id="bombTimeField" hidden><label for="bombSeconds">Общий таймер (сек.)</label><input id="bombSeconds" type="number" min="10" max="600" step="1" value="60"></div><div id="lapField" hidden><label for="laps">Круги</label><input id="laps" type="number" min="1" max="30" value="3"></div><small id="matchHint">Последний выживший. При истечении времени — наибольшее HP.</small></div>
+  <div id="resultTable" hidden><table aria-label="Результаты матча"><thead><tr><th>№</th><th>Машина</th><th>Урон</th><th>Выб.</th><th>Смерти</th><th>HP</th></tr></thead><tbody id="resultBody"></tbody></table></div>
+  <div id="homePreview" hidden><canvas id="homeCar" width="240" height="140"></canvas><b id="homeCarName"></b></div><div id="menuActions"><button class="primary" id="play">Играть</button><button class="secondary" id="chooseCar">Выбрать машину</button><button class="secondary" id="onlinePlay" hidden>ОНЛАЙН</button><button class="primary" id="testDrive" hidden>ТЕСТ-ДРАЙВ</button><button class="secondary" id="menuSettings">Настройки</button></div>
+  <div id="menuPadStatus" hidden></div>
+  <button class="secondary" id="restart" hidden>Начать заново</button>
+  <button class="secondary" id="menuBack" hidden>Назад</button><button class="secondary" id="mainMenu" hidden>В главное меню</button>
+  <div class="note" id="note">Лучше играть горизонтально · 5 соперников</div>
+</div></div>
+<div id="onlineOverlay" class="overlay" hidden><div class="panel"><h1>ОНЛАЙН</h1><div class="field"><label for="onlineNick">Ник</label><input id="onlineNick" maxlength="24" autocomplete="off" placeholder="Ваш ник"></div><div class="field"><label for="roomInput">Код комнаты</label><input id="roomInput" maxlength="6" autocomplete="off" autocapitalize="characters" placeholder="ABC123"></div><div id="onlineActions"><button id="createRoom" class="primary">Создать</button><button id="joinRoom" class="secondary">Войти</button></div><p id="onlineStatus"></p><button class="secondary" id="onlineBack">Назад</button></div></div>
+<div id="settingsOverlay" class="overlay" hidden>
+  <div class="settings-panel" role="dialog" aria-modal="true" aria-label="Настройки игры">
+    <div class="settings-head"><h2>Настройки</h2><button class="small-btn" id="closeSettings" aria-label="Закрыть настройки">✕</button></div>
+<div id="settingsTabs" role="tablist" aria-label="Разделы настроек"><button type="button" id="tab-controls" data-settings-tab="controls" role="tab" aria-controls="settings-controls" aria-selected="true" tabindex="0">Управление</button><button type="button" id="tab-camera" data-settings-tab="camera" role="tab" aria-controls="settings-camera" aria-selected="false" tabindex="-1">Камера</button><button type="button" id="tab-sound" data-settings-tab="sound" role="tab" aria-controls="settings-sound" aria-selected="false" tabindex="-1">Звук</button><button type="button" id="tab-game" data-settings-tab="game" role="tab" aria-controls="settings-game" aria-selected="false" tabindex="-1">Игра</button><button type="button" id="tab-physics" data-settings-tab="physics" role="tab" aria-controls="settings-physics" aria-selected="false" tabindex="-1">Физика</button></div><div id="settingsContent"><div class="settings-page" id="settings-controls" data-settings-page="controls" role="tabpanel" aria-labelledby="tab-controls"><div class="setting-section">СЕНСОРНОЕ УПРАВЛЕНИЕ</div>    <div class="settings-grid">
+      <div class="field"><label for="buttonSize">Размер кнопок <output id="sizeValue">100%</output></label><input id="buttonSize" type="range" min="70" max="150" value="100" step="5"></div>
+      <div class="field"><label for="buttonOpacity">Видимость кнопок <output id="opacityValue">100%</output></label><input id="buttonOpacity" type="range" min="30" max="100" value="100" step="5"></div>
+      <div class="field"><label for="steeringMode">Рулевое управление</label><select id="steeringMode"><option value="buttons">Кнопки ← →</option><option value="joystick">Джойстик</option></select></div>
+      <div class="field"><label for="controlLayout">Расположение</label><select id="controlLayout"><option value="normal">Руль слева</option><option value="mirror">Руль справа</option></select></div>
+      <div class="field"><label for="sensitivity">Чувствительность <output id="sensitivityValue">100%</output></label><input id="sensitivity" type="range" min="50" max="150" value="100" step="5"></div>
+      <label class="toggle"><input type="checkbox" id="hideTouch"> Скрывать сенсорные кнопки при подключении геймпада</label>
+    </div>
+<div class="settings-buttons"><button class="small-btn" id="hudLayoutOpen">Переместить и растянуть HUD</button><button class="small-btn" id="editorOpen">Настроить каждую кнопку</button></div>    <div class="setting-section">ГЕЙМПАД</div>
+    <div id="padStatus">Подключи геймпад по Bluetooth или USB и нажми любую кнопку.</div>
+    <div class="settings-grid" style="margin-top:10px">
+      <div class="field"><label for="padStick">Руль</label><select id="padStick"><option value="0">Левый стик / крестовина</option><option value="2">Правый стик / крестовина</option></select></div>
+      <div class="field"><label for="deadzone">Мёртвая зона <output id="deadzoneValue">15%</output></label><input id="deadzone" type="range" min="5" max="35" value="15" step="5"></div>
+    </div>
+    <div class="bindings" id="bindings"><button data-bind="gas">Газ<b>RT / A</b></button><button data-bind="brake">Тормоз / назад<b>LT / B</b></button><button data-bind="boost">Нитро<b>RB / X</b></button><button data-bind="handbrake">Ручник<b>LB / Y</b></button></div>
+    <div style="font-size:11px;color:#8faabc;margin-top:7px">Для переназначения нажми нужное действие, затем кнопку геймпада. START — пауза; BACK по умолчанию — взаимодействие.</div>
+</div><div class="settings-page" id="settings-camera" data-settings-page="camera" role="tabpanel" aria-labelledby="tab-camera" hidden><div class="field"><label for="cameraMode">Режим камеры</label><select id="cameraMode"><option value="world">Обычная — мир неподвижен</option><option value="follow">За машиной — мир вращается</option></select></div><div class="field camera-field"><label for="cameraZoom">Приближение камеры <output id="cameraZoomValue">100%</output></label><input id="cameraZoom" type="range" min="60" max="150" value="100" step="5"><div class="camera-range"><span>Дальше</span><span>Ближе</span></div></div><div class="setting-section">ГРАФИКА</div><div class="field"><label for="renderScale">Разрешение игры <output id="renderScaleValue">100%</output></label><input id="renderScale" type="range" min="40" max="150" step="10" value="100"></div><div class="field"><label for="serviceScale">Размер интерфейса инвентаря <output id="serviceScaleValue">85%</output></label><input id="serviceScale" type="range" min="60" max="110" step="5" value="85"></div><button class="small-btn" id="full" type="button">⛶ Полноэкранный режим</button><div id="fullStatus" role="status" style="font-size:12px;color:#9bb8c7;margin-top:5px"></div>
+</div><div class="settings-page" id="settings-sound" data-settings-page="sound" role="tabpanel" aria-labelledby="tab-sound" hidden><div class="settings-grid"><label class="toggle"><input type="checkbox" id="soundEnabled"> Звуки моторов и шин</label><div class="field"><label for="soundVolume">Громкость <output id="volumeValue">75%</output></label><input id="soundVolume" type="range" min="0" max="100" step="5" value="75"></div></div>
+    <div class="tire-audition"><div class="field"><label for="skidSound">Звук скольжения шин</label><select id="skidSound"><option value="skidDry">1 · Сухой асфальт</option><option value="skidScrub">2 · Грубое шуршание</option><option value="skidSharp">3 · Резкий визг</option><option value="tires">4 · Предыдущая версия</option></select></div><button class="small-btn" id="previewSkid">▶ Прослушать</button></div></div><div class="settings-page" id="settings-game" data-settings-page="game" role="tabpanel" aria-labelledby="tab-game" hidden><div class="field"><label for="gameSpeed">Скорость игры <output id="gameSpeedValue">×1.2</output></label><input id="gameSpeed" type="range" min="1" max="4" step="0.2" value="1.2"><div class="camera-range"><span>×1</span><span>×4</span></div></div><div class="setting-section">ВЫЖИВАНИЕ</div><label class="toggle"><input type="checkbox" id="survAutoFire"> Автоогонь по цели в секторе оружия</label><label class="toggle"><input type="checkbox" id="survNight"> Принудительная ночь (тест)</label><div class="field"><label for="survWeather">Погода в выживании</label><select id="survWeather"><option value="clear">Ясно</option><option value="rain">Дождь</option><option value="storm">Ливень и гроза</option><option value="snow">Снег</option><option value="fog">Туман</option><option value="heat">Жара</option><option value="auto">Случайная / переменная</option></select></div><div class="setting-section">СОПЕРНИКИ</div><div class="settings-grid"><div class="field"><label for="botIQ">Интеллект <output id="botIQValue">65%</output></label><input id="botIQ" type="range" min="0" max="100" step="5" value="65"></div><div class="field"><label for="botAggression">Агрессивность <output id="botAggressionValue">65%</output></label><input id="botAggression" type="range" min="0" max="100" step="5" value="65"></div><label class="toggle"><input type="checkbox" id="botLearning" checked> Адаптация и обучение тактике</label><label class="toggle"><input type="checkbox" id="botSpecial"> Разрешить ботам спецтранспорт</label></div><div class="setting-section">КАРТЫ</div><button class="small-btn" id="mapEditorOpen">Редактор карт</button>
+<div class="setting-section">ПРОФИЛЬ</div><div class="field"><label for="nick">Ник (не виден над машиной)</label><input id="nick" maxlength="24" autocomplete="off" placeholder="Ваш ник"></div><div class="profile-actions"><button class="small-btn" id="saveProfile">Сохранить по нику</button><button class="small-btn" id="loadProfile">Загрузить по нику</button></div><p id="profileStatus">Без пароля: ник доступен другим, не используйте личные данные.</p></div><div class="settings-page" id="settings-physics" data-settings-page="physics" role="tabpanel" aria-labelledby="tab-physics" hidden><div class="field"><label for="damageScale">Режим разрушения</label><select id="damageScale"><option value="0.5">Младенец · ×0.5</option><option value="0.8">Драйвер · ×0.8</option><option value="1">Как надо · ×1</option><option value="1.3">Веселье · ×1.3</option><option value="2">Мясо! · ×2</option><option value="4">#@! · ×4</option></select></div>    <div class="setting-section">ПОДВЕСКА ВЫБРАННОЙ МАШИНЫ</div><div class="field"><label for="suspensionSettings">Жёсткость <output id="suspSettingValue">50%</output></label><input id="suspensionSettings" type="range" min="0" max="100" step="5" value="50"></div></div></div><div class="settings-foot"><button class="small-btn" id="resetSettings">Сбросить</button><button class="primary" id="saveSettings">ГОТОВО</button></div>
+  </div>
+</div>
+<div id="hudEditor" hidden><div id="editorBar"><div><strong>Редактор кнопок</strong><small>Перетащи кнопку · потяни за угол, чтобы растянуть</small></div><div class="editor-buttons"><button id="editorReset">Сброс</button><button id="editorCancel">Отмена</button><button id="editorSave">Готово</button></div></div></div>
+<script src="physics.js?v=33.1.1"></script>
+<script src="damage.js?v=33.1.1"></script>
+<script src="vehicles.js?v=33.1.1"></script>
+<script src="extra-vehicles.js?v=33.1.1"></script><script src="blueprints.js?v=33.1.1"></script>
+<script src="engine-bays.js?v=33.1.1"></script>
+<script src="door-layouts.js?v=33.1.1"></script><script src="panels.js?v=33.1.1"></script>
+<script src="body3d.js?v=33.1.1"></script>
+<script src="arenas.js?v=33.1.1"></script><script src="soccer-ball.js?v=33.1.1"></script><script src="sports.js?v=33.1.1"></script><script src="controls.js?v=33.1.1"></script><script src="mode-ui.js?v=33.1.1"></script>
+<script src="hud-editor.js?v=33.1.1"></script>
+<script src="audio.js?v=33.1.1"></script>
+<script src="online.js?v=33.1.1"></script>
+<script src="match.js?v=33.1.1"></script>
+<script src="hit-effects.js?v=33.1.1"></script>
+<script src="hud-layout.js?v=33.1.1"></script><script src="extra-audio.js?v=33.1.1"></script><script src="bot-ai.js?v=33.1.1"></script><script src="football-ai.js?v=33.1.1"></script><script src="bomb-mode.js?v=33.1.1"></script><script src="highway-traffic.js?v=33.1.1"></script><script src="highway-world.js?v=33.1.1"></script><script src="highway.js?v=33.1.1"></script><script src="highway-events.js?v=33.1.1"></script><script src="highway-hud.js?v=33.1.1"></script><script src="game.js?v=33.1.1"></script><script src="map-editor.js?v=33.1.1"></script><script src="map-runtime.js?v=33.1.1"></script><script src="survival-data.js?v=33.1.1"></script><script src="survival-maps.js?v=33.1.1"></script><script src="survival-art.js?v=33.1.1"></script><script src="survival-combat.js?v=33.1.1"></script><script src="survival-ui.js?v=33.1.1"></script><script src="survival-world.js?v=33.1.1"></script><script src="survival-upgrade.js?v=33.1.1"></script><script src="survival-v25.js?v=33.1.1"></script><script src="survival-v27.js?v=33.1.1"></script><script src="survival-v29.js?v=33.1.1"></script><script src="survival-v32.js?v=33.1.1"></script><script src="stage33.js?v=33.1.1"></script><script src="stage34.js?v=33.1.1"></script><script src="settings-menu.js?v=33.1.1"></script>
+<script src="volvo850-drive-mesh.js?v=1"></script>
+<script src="volvo-drive.js?v=1"></script>
+</body></html>
