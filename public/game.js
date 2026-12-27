@@ -192,13 +192,149 @@ function contactWall(c){
   if(c.x<=M+dx+.3||c.x>=W-M-dx-.3||c.y<=M+dy+.3||c.y>=H-M-dy-.3)c.wallAt=clock;
   if(v>30&&c.cool<=0){if(c===player&&testMode)lastTestSpeed=v*SPEED_KMH;damage(c,impactDamage(v)*.80,null,impact);c.cool=.22;spark(impact.x,impact.y,8);}
 }
+const OBS_GRID_SIZE=160,CAR_GRID_SIZE=128,OBS_GRID_THRESHOLD=16,CAR_GRID_THRESHOLD=8,OBS_GRID_PAD=24,CAR_GRID_PAD=24;
+const _obsGrid=new Map(),_carGrid=new Map(),_obsBuckets=[],_carBuckets=[],_obsCandidates=[],_carCandidates=[],_capsuleCache=new Map();
+let _obsGridRef=null,_obsGridLen=-1,_obsSnapX=new Float64Array(0),_obsSnapY=new Float64Array(0),_obsSnapR=new Float64Array(0),_obsSnapNC=new Uint8Array(0);
+let _obsStamp=new Int32Array(0),_obsStampId=0,_carStamp=new Int32Array(0),_carStampId=0,_obsBucketUsed=0,_carBucketUsed=0;
+let _carMinX=new Int32Array(0),_carMaxX=new Int32Array(0),_carMinY=new Int32Array(0),_carMaxY=new Int32Array(0),_carRad=new Float64Array(0);
+function _gridKey(cx,cy){return ((cx+0x20000)&0x3ffff)*0x40000+((cy+0x20000)&0x3ffff);}
+function _cmpNum(a,b){return a-b;}
+function invalidateObstacleGrid(){_obsGridRef=null;_obsGridLen=-1;}
+function _clearGrid(grid){grid.clear();return 0;}
+function _insertGrid(grid,buckets,used,key,idx){
+  let b=grid.get(key);
+  if(!b){
+    if(used<buckets.length){b=buckets[used];b.length=0;}
+    else{b=[];buckets.push(b);}
+    used++;
+    grid.set(key,b);
+  }
+  b.push(idx);
+  return used;
+}
+function _ensureObstacleSnapshots(len){
+  if(_obsStamp.length<len){
+    const cap=Math.max(len,_obsStamp.length*2||64);
+    _obsStamp=new Int32Array(cap);
+    _obsSnapX=new Float64Array(cap);
+    _obsSnapY=new Float64Array(cap);
+    _obsSnapR=new Float64Array(cap);
+    _obsSnapNC=new Uint8Array(cap);
+  }
+}
+function _rebuildObstacleGrid(){
+  const len=obstacles.length;
+  _obsGridRef=obstacles;_obsGridLen=len;
+  _obsBucketUsed=_clearGrid(_obsGrid);
+  _ensureObstacleSnapshots(len);
+  for(let i=0;i<len;i++){
+    const o=obstacles[i],nc=o&&o.noCollision?1:0,x=o?o.x:0,y=o?o.y:0,r=o&&o.r>0?o.r:0;
+    _obsSnapX[i]=x;_obsSnapY[i]=y;_obsSnapR[i]=r;_obsSnapNC[i]=nc;
+    if(!o||nc)continue;
+    const minX=Math.floor((x-r)/OBS_GRID_SIZE),maxX=Math.floor((x+r)/OBS_GRID_SIZE);
+    const minY=Math.floor((y-r)/OBS_GRID_SIZE),maxY=Math.floor((y+r)/OBS_GRID_SIZE);
+    for(let cy=minY;cy<=maxY;cy++)for(let cx=minX;cx<=maxX;cx++)_obsBucketUsed=_insertGrid(_obsGrid,_obsBuckets,_obsBucketUsed,_gridKey(cx,cy),i);
+  }
+}
+function syncObstacleGrid(){
+  const len=obstacles.length;
+  if(len<OBS_GRID_THRESHOLD)return;
+  if(_obsGridRef!==obstacles||_obsGridLen!==len){_rebuildObstacleGrid();return;}
+  for(let i=0;i<len;i++){
+    const o=obstacles[i],nc=o&&o.noCollision?1:0,x=o?o.x:0,y=o?o.y:0,r=o&&o.r>0?o.r:0;
+    if(x!==_obsSnapX[i]||y!==_obsSnapY[i]||r!==_obsSnapR[i]||nc!==_obsSnapNC[i]){_rebuildObstacleGrid();return;}
+  }
+}
+function resolveObstacleCollisions(c){
+  const len=obstacles.length;
+  if(len<OBS_GRID_THRESHOLD){for(let i=0;i<len;i++)collideObstacle(c,obstacles[i]);return;}
+  if(_obsGridRef!==obstacles||_obsGridLen!==len)_rebuildObstacleGrid();
+  const startX=c.x,startY=c.y,r=Math.max(c.spec.length*.48+4,c.spec.width*.5+9)+OBS_GRID_PAD;
+  const minX=Math.floor((startX-r)/OBS_GRID_SIZE),maxX=Math.floor((startX+r)/OBS_GRID_SIZE);
+  const minY=Math.floor((startY-r)/OBS_GRID_SIZE),maxY=Math.floor((startY+r)/OBS_GRID_SIZE);
+  if(++_obsStampId===0x7fffffff){_obsStamp.fill(0);_obsStampId=1;}
+  const stamp=_obsStampId;_obsCandidates.length=0;
+  for(let cy=minY;cy<=maxY;cy++)for(let cx=minX;cx<=maxX;cx++){
+    const b=_obsGrid.get(_gridKey(cx,cy));if(!b)continue;
+    for(let k=0;k<b.length;k++){const idx=b[k];if(_obsStamp[idx]!==stamp){_obsStamp[idx]=stamp;_obsCandidates.push(idx);}}
+  }
+  if(_obsCandidates.length>1)_obsCandidates.sort(_cmpNum);
+  for(let k=0;k<_obsCandidates.length;k++){
+    const idx=_obsCandidates[k];
+    collideObstacle(c,obstacles[idx]);
+    if(Math.abs(c.x-startX)>OBS_GRID_PAD||Math.abs(c.y-startY)>OBS_GRID_PAD){
+      for(let j=idx+1;j<len;j++)collideObstacle(c,obstacles[j]);
+      return;
+    }
+  }
+}
+function _expandCarCell(i){
+  const c=cars[i],r=_carRad[i];
+  const minX=Math.floor((c.x-r)/CAR_GRID_SIZE),maxX=Math.floor((c.x+r)/CAR_GRID_SIZE);
+  const minY=Math.floor((c.y-r)/CAR_GRID_SIZE),maxY=Math.floor((c.y+r)/CAR_GRID_SIZE);
+  const oMinX=_carMinX[i],oMaxX=_carMaxX[i],oMinY=_carMinY[i],oMaxY=_carMaxY[i];
+  if(minX>=oMinX&&maxX<=oMaxX&&minY>=oMinY&&maxY<=oMaxY)return;
+  for(let cy=minY;cy<=maxY;cy++)for(let cx=minX;cx<=maxX;cx++){
+    if(cx>=oMinX&&cx<=oMaxX&&cy>=oMinY&&cy<=oMaxY)continue;
+    _carBucketUsed=_insertGrid(_carGrid,_carBuckets,_carBucketUsed,_gridKey(cx,cy),i);
+  }
+  if(minX<oMinX)_carMinX[i]=minX;if(maxX>oMaxX)_carMaxX[i]=maxX;
+  if(minY<oMinY)_carMinY[i]=minY;if(maxY>oMaxY)_carMaxY[i]=maxY;
+}
+function resolveCarCollisions(){
+  const len=cars.length;
+  if(len<CAR_GRID_THRESHOLD){for(let i=0;i<len;i++)for(let j=i+1;j<len;j++)collide(cars[i],cars[j]);return;}
+  _carBucketUsed=_clearGrid(_carGrid);
+  if(_carStamp.length<len){
+    const cap=Math.max(len,_carStamp.length*2||32);
+    _carStamp=new Int32Array(cap);
+    _carMinX=new Int32Array(cap);_carMaxX=new Int32Array(cap);
+    _carMinY=new Int32Array(cap);_carMaxY=new Int32Array(cap);
+    _carRad=new Float64Array(cap);
+  }
+  for(let i=0;i<len;i++){
+    const c=cars[i],r=Math.max(c.spec.length,c.spec.width)*.5;
+    const minX=Math.floor((c.x-r)/CAR_GRID_SIZE),maxX=Math.floor((c.x+r)/CAR_GRID_SIZE);
+    const minY=Math.floor((c.y-r)/CAR_GRID_SIZE),maxY=Math.floor((c.y+r)/CAR_GRID_SIZE);
+    _carRad[i]=r;_carMinX[i]=minX;_carMaxX[i]=maxX;_carMinY[i]=minY;_carMaxY[i]=maxY;
+    for(let cy=minY;cy<=maxY;cy++)for(let cx=minX;cx<=maxX;cx++)_carBucketUsed=_insertGrid(_carGrid,_carBuckets,_carBucketUsed,_gridKey(cx,cy),i);
+  }
+  for(let i=0;i<len;i++){
+    const a=cars[i];if(a.spawnShield>0)continue;
+    const startX=a.x,startY=a.y,r=_carRad[i]+CAR_GRID_PAD;
+    const minX=Math.floor((startX-r)/CAR_GRID_SIZE),maxX=Math.floor((startX+r)/CAR_GRID_SIZE);
+    const minY=Math.floor((startY-r)/CAR_GRID_SIZE),maxY=Math.floor((startY+r)/CAR_GRID_SIZE);
+    if(++_carStampId===0x7fffffff){_carStamp.fill(0);_carStampId=1;}
+    const stamp=_carStampId;_carCandidates.length=0;
+    for(let cy=minY;cy<=maxY;cy++)for(let cx=minX;cx<=maxX;cx++){
+      const b=_carGrid.get(_gridKey(cx,cy));if(!b)continue;
+      for(let k=0;k<b.length;k++){const j=b[k];if(j>i&&_carStamp[j]!==stamp){_carStamp[j]=stamp;_carCandidates.push(j);}}
+    }
+    if(_carCandidates.length>1)_carCandidates.sort(_cmpNum);
+    for(let k=0;k<_carCandidates.length;k++){
+      const j=_carCandidates[k],b=cars[j],bx0=b.x,by0=b.y;
+      collide(a,b);
+      if(b.x!==bx0||b.y!==by0)_expandCarCell(j);
+      if(Math.abs(a.x-startX)>CAR_GRID_PAD||Math.abs(a.y-startY)>CAR_GRID_PAD){
+        for(let m=j+1;m<len;m++){
+          const c2=cars[m],mx0=c2.x,my0=c2.y;
+          collide(a,c2);
+          if(c2.x!==mx0||c2.y!==my0)_expandCarCell(m);
+        }
+        break;
+      }
+    }
+  }
+}
 function collideObstacle(c,o){
   if(o.custom&&typeof svObstacleContact==='function')return svObstacleContact(c,o);
   let d=Math.hypot(c.x-o.x,c.y-o.y),sum=o.r+c.spec.width*.5+9;if(d>=sum)return;let nx=(c.x-o.x)/(d||1),ny=(c.y-o.y)/(d||1);if(d<.001){nx=1;ny=0;}c.x+=nx*(sum-d);c.y+=ny*(sum-d);let dot=c.vx*nx+c.vy*ny;if(dot<0){c.vx-=dot*1.5*nx;c.vy-=dot*1.5*ny;if(dot<-30&&c.cool<=0){if(c===player&&testMode)lastTestSpeed=-dot*SPEED_KMH;damage(c,impactDamage(-dot)*.87,null,{x:o.x+nx*o.r,y:o.y+ny*o.r});c.cool=.25;spark(c.x-nx*22,c.y-ny*22,10);}}}
-function capsuleSamples(half,width){const n=Math.max(2,Math.min(8,Math.ceil(2*half/(width*.86))));return Array.from({length:n+1},(_,i)=>-half+2*half*i/n);}
+function capsuleSamples(half,width){const key=half+':'+width;let arr=_capsuleCache.get(key);if(arr)return arr;if(_capsuleCache.size>64)_capsuleCache.clear();const n=Math.max(2,Math.min(8,Math.ceil(2*half/(width*.86))));arr=Array.from({length:n+1},(_,i)=>-half+2*half*i/n);_capsuleCache.set(key,arr);return arr;}
 function collide(a,b){
   if(!a.alive&&!b.alive||a.spawnShield>0||b.spawnShield>0||onlineSession&&a.remote&&b.remote)return;
-  let best=null;const la=(a.spec.length-a.spec.width)*.5,lb=(b.spec.length-b.spec.width)*.5;for(let ia of capsuleSamples(la,a.spec.width))for(let ib of capsuleSamples(lb,b.spec.width)){let ax=a.x+Math.cos(a.a)*ia,ay=a.y+Math.sin(a.a)*ia,bx=b.x+Math.cos(b.a)*ib,by=b.y+Math.sin(b.a)*ib,d=Math.hypot(bx-ax,by-ay),over=(a.spec.width+b.spec.width)*.5-d;if(over>0&&(!best||over>best.over))best={nx:(bx-ax)/(d||1),ny:(by-ay)/(d||1),over,x:(ax+bx)*.5,y:(ay+by)*.5};}
+  const maxD=Math.max(a.spec.length,a.spec.width)*.5+Math.max(b.spec.length,b.spec.width)*.5+1e-4,dx0=b.x-a.x,dy0=b.y-a.y;if(dx0*dx0+dy0*dy0>maxD*maxD)return;
+  let best=null;const la=(a.spec.length-a.spec.width)*.5,lb=(b.spec.length-b.spec.width)*.5,ca=Math.cos(a.a),sa=Math.sin(a.a),cb=Math.cos(b.a),sb=Math.sin(b.a),wSum=(a.spec.width+b.spec.width)*.5,saArr=capsuleSamples(la,a.spec.width),sbArr=capsuleSamples(lb,b.spec.width);
+  for(let ka=0;ka<saArr.length;ka++){const ia=saArr[ka],ax=a.x+ca*ia,ay=a.y+sa*ia;for(let kb=0;kb<sbArr.length;kb++){const ib=sbArr[kb],bx=b.x+cb*ib,by=b.y+sb*ib,d=Math.hypot(bx-ax,by-ay),over=wSum-d;if(over>0&&(!best||over>best.over))best={nx:(bx-ax)/(d||1),ny:(by-ay)/(d||1),over,x:(ax+bx)*.5,y:(ay+by)*.5};}}
   if(!best)return;if(matchMode==='bomb')bombContact(a,b);let {nx,ny,over,x,y}=best;if(Math.abs(nx)+Math.abs(ny)<.01){nx=1;ny=0;}
   let ma=a.alive?1/a.spec.mass:0,mb=b.alive?1/b.spec.mass:0,total=ma+mb;
   a.x-=nx*over*ma/total;a.y-=ny*over*ma/total;b.x+=nx*over*mb/total;b.y+=ny*over*mb/total;
@@ -225,8 +361,9 @@ function update(dt){
     if(cars.slice(1).every(c=>!c.alive||c.ai.arrived)||clock>9){rallyActive=false;for(let c of cars.slice(1)){c.ai.target=-1;c.ai.retarget=0;c.ai.stuck=0;}notify('БОЙ!');}
   }
   if(!testMode&&!onlineSession&&!sportsMode()&&matchMode!=='bomb'&&spawnTimer<=0){spawnTimer=8;if(pickups.length<6){let spots=[[W*.5,H*.5],[W*.5,H*.19],[W*.5,H*.81],[W*.14,H*.5],[W*.86,H*.5],[W*.28,H*.23],[W*.72,H*.77],[W*.28,H*.77],[W*.72,H*.23]].filter(([x,y])=>!pickups.some(p=>Math.hypot(x-p.x,y-p.y)<75)&&!cars.some(c=>Math.hypot(c.x-x,c.y-y)<75));if(spots.length){let [x,y]=spots[Math.floor(Math.random()*spots.length)];pickups.push({x,y,kind:(()=>{let r=Math.random();return r<.55?'repair':r<.78?'boost':'armor';})(),life:26});}}}
-  for(let c of cars){tickVehicleExtras(c,dt);engineSmoke(c,dt);if(c.remote){if(c.alive)exhaustPuff(c,dt);continue;}if(c.alive){drive(c,c===player?mergedInput():c.testDummy?{gas:0,brake:0,steer:0}:aiControl(c,dt),dt);contactWall(c);obstacles.forEach(o=>collideObstacle(c,o));}else{c.vx*=Math.pow(.0002,dt);c.vy*=Math.pow(.0002,dt);c.x+=c.vx*dt;c.y+=c.vy*dt;c.x=clamp(c.x,M+40,W-M-40);c.y=clamp(c.y,M+40,H-M-40);}}
-  for(let i=0;i<cars.length;i++)for(let j=i+1;j<cars.length;j++)collide(cars[i],cars[j]);
+  syncObstacleGrid();
+  for(let c of cars){tickVehicleExtras(c,dt);engineSmoke(c,dt);if(c.remote){if(c.alive)exhaustPuff(c,dt);continue;}if(c.alive){drive(c,c===player?mergedInput():c.testDummy?{gas:0,brake:0,steer:0}:aiControl(c,dt),dt);contactWall(c);resolveObstacleCollisions(c);}else{c.vx*=Math.pow(.0002,dt);c.vy*=Math.pow(.0002,dt);c.x+=c.vx*dt;c.y+=c.vy*dt;c.x=clamp(c.x,M+40,W-M-40);c.y=clamp(c.y,M+40,H-M-40);}}
+  resolveCarCollisions();
   for(let p of pickups){p.life-=dt;for(let c of cars){if(!c.alive||Math.hypot(c.x-p.x,c.y-p.y)>40)continue;if(p.kind==='repair'&&c.hp>=99||p.kind==='boost'&&c.boost>=99)continue;if(p.kind==='repair'){let oldHp=c.hp;c.hp=Math.min(100,c.hp+32);repairMarks(c,c.hp-oldHp,oldHp);if(c===player)notify('РЕМОНТ +32%');}else if(p.kind==='armor'){c.armorUntil=clock+10;if(c===player)notify('ARMOR · 10 СЕКУНД');}else{c.boost=100;if(c===player)notify('НИТРО ЗАРЯЖЕНО');}if(c===player)playPickup(p.kind);spark(p.x,p.y,14,p.kind==='repair'?'#55ed9c':'#ffe071',85);p.life=0;break;}}
   pickups=pickups.filter(p=>p.life>0);
   updateDebris(dt);
