@@ -66,7 +66,7 @@ function impactMarks(c,n,point,attacker){
  if(match){
    match.severity=dmgClamp(match.severity+severity*.52,.1,1);
    match.x=(match.x*2+x)/3;match.y=(match.y*2+y)/3;match.hits=(match.hits||1)+1;
- }else{match={x,y,nx,ny,angle,face,severity,hits:1,seed:Math.floor(Math.random()*0xffffffff)};c.marks.push(match);}
+ }else{match={x,y,nx,ny,angle,face,severity,hits:1,seed:Math.floor(iaVfxRand()*0xffffffff)};c.marks.push(match);}
  match.paint=c.color;match.transfer=attacker?.color||match.transfer;
  match.w=22+match.severity*34;match.h=11+match.severity*25;
  match.dent=Math.max(0,(match.severity-.19)*8.7);

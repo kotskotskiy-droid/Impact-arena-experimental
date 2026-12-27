@@ -58,7 +58,7 @@ si('locator1','Кто здесь?','parts',['locator'],'Предупрежден
 for(const [id,name,slot] of [['radar1','Радар врагов и АЗС','radar1'],['radar2','Радар бонусов и магазинов','radar2'],['radar3','Радар гаражей и тоннелей','radar3']])si(id,name,'parts',[slot],'Дальность обнаружения 700',{range:700});
 for(const [id,name,slot,desc] of [['engineUp','Усиленный двигатель','engine','Ускорение +12%'],['gearUp','Усиленная КПП','gearbox','Ускорение +7%, скорость +5%'],['wheelUp','Усиленные колёса','wheels','Сцепление +12%'],['driveUp','Усиленные приводы','drive','Ускорение +6%']])si(id,name,'parts',[slot],desc);
 for(const [id,name] of [['can','Канистра 20 л'],['repairkit','Ремкомплект'],['tirekit','Комплект шин']])si(id,name,'other',[],name);
-function survItem(id){const d=SURV_ITEMS[id];if(!d)return null;const capacity=d.charge?(id==='badBat'?40+Math.random()*30:d.charge):0;return {id,n:d.stack||1,...(d.mag!=null?{ammo:d.mag}:{}),...(d.dur?{hp:d.dur}:{}),...(d.charge?{charge:capacity,sv29Capacity:capacity}:{}),...(id==='can'?{fuel:0}:{})};}
+function survItem(id,rand=iaGameRand){const d=SURV_ITEMS[id];if(!d)return null;const capacity=d.charge?(id==='badBat'?40+rand()*30:d.charge):0;return {id,n:d.stack||1,...(d.mag!=null?{ammo:d.mag}:{}),...(d.dur?{hp:d.dur}:{}),...(d.charge?{charge:capacity,sv29Capacity:capacity}:{}),...(id==='can'?{fuel:0}:{})};}
 function survDef(item){return item?SURV_ITEMS[item.id]:null;}
 function survFuel(c){return SURV_FUEL[c.spec.key]||[60,10,'Не уточнено','игровая оценка',true];}
 

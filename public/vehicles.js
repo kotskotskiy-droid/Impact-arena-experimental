@@ -246,7 +246,7 @@ function paintVehicle(g,spec,color,hp=100,alive=true,flash=false,boosting=false,
  if(!alive){g.fillStyle='#15191f2c';g.fillRect(-L,-B,L*2,B*2);}
  g.restore();
  bodyContour(g,spec,marks);g.strokeStyle='#0b1217dc';g.lineWidth=1.15;g.stroke();if(m.spare){ellipse(-L-1,0,4.3,B*.48,'#151e22','#5b6970',.9);ellipse(-L-1,0,2.7,B*.26,'#4c5b63','#202b31',.9);}
- if(boosting){g.fillStyle='#72eaff';g.beginPath();g.moveTo(-L,-5);g.lineTo(-L-17-Math.random()*12,0);g.lineTo(-L,5);g.fill();}
+ if(boosting){g.fillStyle='#72eaff';g.beginPath();g.moveTo(-L,-5);g.lineTo(-L-17-iaVfxRand()*12,0);g.lineTo(-L,5);g.fill();}
 }
 let renderedClass='';
 function buildVehicleCards(){

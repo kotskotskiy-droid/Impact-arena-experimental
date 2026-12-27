@@ -73,8 +73,8 @@ function v33StatusIcon(g,c,y){g.save();g.globalAlpha=.4;g.lineWidth=1.6;if(c.v33
 // A* is computed only on goal changes or after blocked movement.
 function v33AssignCounts(m){
  const zones=m.zones.filter(z=>z.faction&&z.faction!=='highway');if(!zones.length)return;
- const roll=Math.random(),count=roll<.05?1:roll<.60?svInt(2,6):roll<.85?svInt(7,12):13;
- zones.forEach(z=>z.count=0);const order=zones.slice().sort(()=>Math.random()-.5);for(let i=0;i<count;i++)order[i%order.length].count++;
+ const roll=iaGameRand(),count=roll<.05?1:roll<.60?svInt(2,6):roll<.85?svInt(7,12):13;
+ zones.forEach(z=>z.count=0);const order=zones.slice().sort(()=>iaGameRand()-.5);for(let i=0;i<count;i++)order[i%order.length].count++;
  m.zones=m.zones.filter(z=>!zones.includes(z)||z.count>0);
 }
 function v33NavGrid(){
@@ -129,7 +129,7 @@ function v33NavSteer(c,tx,ty,dt,options={}){
  let err=angleDiff(Math.atan2(point.y-c.y,point.x-c.x),c.a),look=clamp(65+speed*.6,85,220),front=v33Clearance(c,c.a,look,avoid),left=v33Clearance(c,c.a-.48,look,avoid),right=v33Clearance(c,c.a+.48,look,avoid);
  if(front<look*.65&&Math.abs(err)<.9){if(left>right+15)err-=.56*(1-front/look);else if(right>left+15)err+=.56*(1-front/look);}
  if(speed<14&&targetDist>60)n.stuck+=dt;else n.stuck=Math.max(0,n.stuck-dt*2);
- if(n.reverse<=0&&(n.stuck>1.15||front<11&&speed<16&&Math.abs(err)>.5||c.v33Contact>clock-.3&&speed<12)){const rear=v33Clearance(c,c.a+Math.PI,90,true);if(rear>24){n.reverse=.60+Math.random()*.5;n.side=left>right?-1:1;n.stuck=0;}else{n.at=-Infinity;n.stuck=0;}}
+ if(n.reverse<=0&&(n.stuck>1.15||front<11&&speed<16&&Math.abs(err)>.5||c.v33Contact>clock-.3&&speed<12)){const rear=v33Clearance(c,c.a+Math.PI,90,true);if(rear>24){n.reverse=.60+iaGameRand()*.5;n.side=left>right?-1:1;n.stuck=0;}else{n.at=-Infinity;n.stuck=0;}}
  if(n.reverse>0){n.reverse-=dt;if(v33Clearance(c,c.a+Math.PI,42,true)<8){n.reverse=0;return {gas:0,brake:0,steer:0};}return {gas:0,brake:speed>35?.35:.70,steer:clamp(-(Math.sign(err)||n.side||1)*.85,-1,1),handbrake:0,v33Reverse:true};}
  const steer=clamp(err*(1.75+iq*.5)-c.yawRate*.23,-1,1),corner=Math.abs(err),limit=Math.min(options.speed??170,c.spec.speed*.72);
  let desired=limit*(1-clamp(corner/2.3,0,.78));desired=Math.min(desired,Math.sqrt(Math.max(0,front-12)*320));if(options.stop||targetDist<80)desired=Math.min(desired,Math.max(0,(targetDist-20)*1.65));
@@ -165,7 +165,7 @@ function v33Enter(r,m,saved){
  r.v33Nav=null;r.v33GraceUntil=m.id===SURV_RANGE?0:clock+4;r.v33LastEntry={x:player.x,y:player.y};
  r.v33WeatherWeights??={[svWeather()]:1};
  if(!saved){const g=v33NavGrid();for(const c of cars){if(c===player||!c.alive||c.bossTank||c.tanker||c.sv32Bigfoot||c.sv32Chupa||c.storyParked)continue;c.maxHp=94;c.hp=Math.min(94,c.hp*.94);if(m.id!==SURV_RANGE&&!m.highwayRoute&&!m.sv32Hunt){const dist=Math.hypot(c.x-player.x,c.y-player.y),radius=m.id===SURV_CITY||c.v33Ambush?50*SV32_M:280;const sep=p=>Math.hypot(p.x-player.x,p.y-player.y)>=radius&&cars.every(v=>v===c||v===player||Math.hypot(p.x-v.x,p.y-v.y)>75);if(m.id===SURV_CITY){if(dist<radius||!v33SpawnClear(c.x,c.y,Math.hypot(c.spec.length,c.spec.width)*.5+4,c)){const p=v33FindSpawn(c.x,c.y,c.spec,radius,c);if(p){c.x=p.x;c.y=p.y;c.ai.homeX=p.x;c.ai.homeY=p.y;}}}else if(dist<radius||g.blocked[v33Cell(g,c.x,c.y)]||cars.some(v=>v!==c&&v!==player&&Math.hypot(c.x-v.x,c.y-v.y)<65)){const i=v33Nearest(g,c.x,c.y,sep);if(i>=0){const p=v33CellPoint(g,i);c.x=p.x;c.y=p.y;c.ai.homeX=p.x;c.ai.homeY=p.y;}}if(c.v33Ambush){c.alert=false;c.factionTarget=null;c.lightsOff=true;}}
- if(m.id===SURV_CITY){c.cargo.fill(null);for(const s of Object.keys(c.equipment))if(['weapon','super','armor'].includes(survGet(c,s)?.cat))c.equipment[s]=null;const gun=Math.random()<.55?'pistol':'shotgun',slot=gun==='pistol'?'window':'left';c.equipment[slot]=survItem(gun);if(c.equipment[slot].ammo)c.equipment[slot].ammo=Math.min(c.equipment[slot].ammo,gun==='pistol'?5:3);c.cargo[0]=survItem(survGet(c,slot).ammo);if(c.cargo[0])c.cargo[0].n=gun==='pistol'?7:4;survApplySpec(c);}
+ if(m.id===SURV_CITY){c.cargo.fill(null);for(const s of Object.keys(c.equipment))if(['weapon','super','armor'].includes(survGet(c,s)?.cat))c.equipment[s]=null;const gun=iaGameRand()<.55?'pistol':'shotgun',slot=gun==='pistol'?'window':'left';c.equipment[slot]=survItem(gun);if(c.equipment[slot].ammo)c.equipment[slot].ammo=Math.min(c.equipment[slot].ammo,gun==='pistol'?5:3);c.cargo[0]=survItem(survGet(c,slot).ammo);if(c.cargo[0])c.cargo[0].n=gun==='pistol'?7:4;survApplySpec(c);}
  }}
  // Prevent an approach to an entry portal from retaining the ambush state.
  for(const c of cars){if(c!==player){c.v33DetectAt=0;c.v33Nav=null;c.v33Encounter=null;c.v33AmbushWaiting=false;c.v33PanicUntil=0;c.v33BlindUntil=0;if(c.factionTarget===player){c.factionTarget=null;c.alert=false;}}}
@@ -177,8 +177,8 @@ function v33Tactics(c,dt){
  if(fl&&fl.age<19&&(!c.factionTarget||dist>140)){c.lightsOff=false;return botSteer(c,fl.x,fl.y,dt,{speed:210,stop:true,avoidCars:true});}
  if(!p.alive||v33EntryProtected(p,c)){c.v33AmbushWaiting=false;return null;}
  if(c.v33Encounter&&clock-c.v33Encounter.last>10){c.v33Encounter=null;c.v33AmbushWaiting=false;}
- if((c.v33DetectAt||0)<=clock){c.v33DetectAt=clock+.18+Math.random()*.10;c.v33Detect=svCanSee(c,p);}const detects=c.v33Detect;
- if(detects){if(!c.v33Encounter){const roll=Math.random();c.v33Encounter={type:roll<.05?'retreat':roll<.25?'ambush':'attack',last:clock,until:clock+7};}else c.v33Encounter.last=clock;}
+ if((c.v33DetectAt||0)<=clock){c.v33DetectAt=clock+.18+iaGameRand()*.10;c.v33Detect=svCanSee(c,p);}const detects=c.v33Detect;
+ if(detects){if(!c.v33Encounter){const roll=iaGameRand();c.v33Encounter={type:roll<.05?'retreat':roll<.25?'ambush':'attack',last:clock,until:clock+7};}else c.v33Encounter.last=clock;}
  const event=c.v33Encounter;if(!event)return null;
  if(event.type==='retreat'&&clock<event.until){c.alert=false;c.lightsOff=false;const a=Math.atan2(c.y-p.y,c.x-p.x);return botSteer(c,c.x+Math.cos(a)*500,c.y+Math.sin(a)*500,dt,{speed:190,avoidCars:true});}
  if(event.type==='ambush'&&clock<event.until&&dist>130&&Math.hypot(c.x-p.spawn.x,c.y-p.spawn.y)>50*SV32_M){
@@ -198,7 +198,7 @@ function v33WorldTick(r,dt){
  if(dark>.55&&!lit&&c.lightsOff)c.v33Adapted=(c.v33Adapted||0)+.13;else if(!lit)c.v33Adapted=Math.max(0,(c.v33Adapted||0)-.13);
  if(lit&&!last&&c.v33Adapted>2){c.v33BlindUntil=clock+.5;c.v33Adapted=0;}
  c.v33Lit=lit;const surprise=(lit&&!last&&dist<300&&p.sv32RevUntil>clock)||(p.sv32ShotUntil>clock&&dist<260&&!c.alert)||(p.sv32RevUntil>clock&&dist<200&&!c.alert&&sv32SoundFactor(c.x,c.y,p.x,p.y)>.5);
- if(surprise&&!c.alert&&dark>.40&&clock>(c.v33PanicCooldown||0)&&Math.random()<.55){c.v33PanicCooldown=clock+9;c.v33PanicUntil=clock+.7+Math.random()*.6;c.v33PanicAction=svPick(['freeze','reverse','mistake','shot']);if(c.v33PanicAction==='shot'&&!(c.v33BlindUntil>clock)){const slot=['left','right','window'].find(s=>survGet(c,s)?.range);if(slot){c.v33Accidental=true;survFire(c,slot,.15,true);c.v33Accidental=false;}}}
+ if(surprise&&!c.alert&&dark>.40&&clock>(c.v33PanicCooldown||0)&&iaGameRand()<.55){c.v33PanicCooldown=clock+9;c.v33PanicUntil=clock+.7+iaGameRand()*.6;c.v33PanicAction=svPick(['freeze','reverse','mistake','shot']);if(c.v33PanicAction==='shot'&&!(c.v33BlindUntil>clock)){const slot=['left','right','window'].find(s=>survGet(c,s)?.range);if(slot){c.v33Accidental=true;survFire(c,slot,.15,true);c.v33Accidental=false;}}}
  }
 }
 // install only once; script runs after all existing extensions and before the settings tab controller.

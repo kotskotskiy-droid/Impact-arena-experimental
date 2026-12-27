@@ -72,21 +72,21 @@ function sv29Reflections(g,now){
 }
 function sv29InShade(c){return customRun.map.objects.some(o=>!o.destroyed&&sv25Shape(o)?.kind!=='shop'&&sv25Inside(o,c));}
 function sv29Enter(r){
- r.wetness??=0;r.sv29Wind??={a:Math.random()*TAU,strength:.25+Math.random()*.75,target:Math.random()*TAU,timer:35};r.sv29StormClock??=0;r.sv29Push=null;r.sv29Raw=null;player.sv29Stuck=false;player.mudSink=0;
+ r.wetness??=0;r.sv29Wind??={a:iaGameRand()*TAU,strength:.25+iaGameRand()*.75,target:iaGameRand()*TAU,timer:35};r.sv29StormClock??=0;r.sv29Push=null;r.sv29Raw=null;player.sv29Stuck=false;player.mudSink=0;
  if(r.map.id===SURV_RANGE)r.sv29Test=true;
 }
 function sv29WorldTick(r,dt){
  const w=svWeather(),wet=['rain','storm'].includes(w);r.wetness=clamp((r.wetness||0)+dt*(wet?.014:w==='heat'?-.008:-.0025),0,1);
- const wind=r.sv29Wind??(r.sv29Wind={a:Math.random()*TAU,strength:.6,target:0,timer:20});wind.timer-=dt;if(wind.timer<=0){wind.target=Math.random()*TAU;wind.timer=svRand(20,50);wind.nextStrength=svRand(.15,1);}
+ const wind=r.sv29Wind??(r.sv29Wind={a:iaGameRand()*TAU,strength:.6,target:0,timer:20});wind.timer-=dt;if(wind.timer<=0){wind.target=iaGameRand()*TAU;wind.timer=svRand(20,50);wind.nextStrength=svRand(.15,1);}
  wind.a+=angleDiff(wind.target,wind.a)*dt*.13;wind.strength=lerp(wind.strength,wind.nextStrength??.6,Math.min(1,dt*.14));
- if(w==='storm'){r.sv29StormClock=(r.sv29StormClock||0)+dt;if(r.sv29StormClock>=60){r.sv29StormClock-=60;for(const c of cars){if(!c.alive||!Object.values(c.equipment||{}).some(i=>['rail','lightning'].includes(i?.id))||Math.random()>=.4)continue;for(const item of [c.equipment?.battery,...(c.cargo||[])]){const d=survDef(item);if(d?.charge)item.charge=item.id==='badBat'?clamp(item.sv29Capacity??d.charge,40,70):d.charge;}c.sv29Charged=true;r.thunder=.45;survFx.push({type:'bolt',x:c.x-22,y:c.y-95,tx:c.x,ty:c.y,life:.45,max:.45});spark(c.x,c.y,12,'#b8dfff',80);if(c===player)notify('УДАР МОЛНИИ · АКБ ЗАРЯЖЕНЫ · +60% К СЛЕДУЮЩЕМУ УДАРУ');svThunder();}}}else r.sv29StormClock=0;
+ if(w==='storm'){r.sv29StormClock=(r.sv29StormClock||0)+dt;if(r.sv29StormClock>=60){r.sv29StormClock-=60;for(const c of cars){if(!c.alive||!Object.values(c.equipment||{}).some(i=>['rail','lightning'].includes(i?.id))||iaGameRand()>=.4)continue;for(const item of [c.equipment?.battery,...(c.cargo||[])]){const d=survDef(item);if(d?.charge)item.charge=item.id==='badBat'?clamp(item.sv29Capacity??d.charge,40,70):d.charge;}c.sv29Charged=true;r.thunder=.45;survFx.push({type:'bolt',x:c.x-22,y:c.y-95,tx:c.x,ty:c.y,life:.45,max:.45});spark(c.x,c.y,12,'#b8dfff',80);if(c===player)notify('УДАР МОЛНИИ · АКБ ЗАРЯЖЕНЫ · +60% К СЛЕДУЮЩЕМУ УДАРУ');svThunder();}}}else r.sv29StormClock=0;
 }
 function sv29WindBullet(p,dt){const wind=customRun?.sv29Wind;if(!wind||p.travel<12)return;p.a+=Math.sin(wind.a-p.a)*wind.strength*(['rain','storm'].includes(svWeather())?.19:.09)*dt*clamp(p.travel/180,0,2);}
 function sv29Lightning(c,d,bd,bat){
- const radius=d.range*(['rain','storm'].includes(svWeather())?1.35:1),damageValue=d.damage*(1+(bd?.power||0))*(1+(c.sv29CriticalFire||0)),n=3+Math.floor(Math.random()*2)+(bat?.id==='zbsBat'?1:0),hit=new Set(),wetGroups=new Set(),m=customRun.map;
+ const radius=d.range*(['rain','storm'].includes(svWeather())?1.35:1),damageValue=d.damage*(1+(bd?.power||0))*(1+(c.sv29CriticalFire||0)),n=3+Math.floor(iaGameRand()*2)+(bat?.id==='zbsBat'?1:0),hit=new Set(),wetGroups=new Set(),m=customRun.map;
  const targets=cars.filter(v=>v!==c&&v.alive&&Math.hypot(v.x-c.x,v.y-c.y)<radius&&!survLineBlocked(c.x,c.y,v.x,v.y)).sort((a,b)=>Math.hypot(a.x-c.x,a.y-c.y)-Math.hypot(b.x-c.x,b.y-c.y));
  const arc=(x,y,tx,ty)=>survFx.push({type:'bolt',x,y,tx,ty,life:.26,max:.26});
- for(let i=0;i<n;i++){const a=Math.random()*TAU,r=svRand(30,radius),v=targets.length&&i<2?targets[i%targets.length]:null,tx=v?.x??c.x+Math.cos(a)*r,ty=v?.y??c.y+Math.sin(a)*r;
+ for(let i=0;i<n;i++){const a=iaGameRand()*TAU,r=svRand(30,radius),v=targets.length&&i<2?targets[i%targets.length]:null,tx=v?.x??c.x+Math.cos(a)*r,ty=v?.y??c.y+Math.sin(a)*r;
   arc(c.x,c.y,tx,ty);if(v){if(v.tanker){const x=v.x+Math.cos(v.a)*70,y=v.y+Math.sin(v.a)*70;if(!survLineBlocked(c.x,c.y,x,y))sv25StopTanker(v);}else{survWeaponDamage(c,v,damageValue,{x:tx,y:ty});hit.add(v);}}
   if(!m.builtin){const p=sv29PatchAt(m,tx,ty,'water');if(p)wetGroups.add(p.group);}
  }
@@ -116,7 +116,7 @@ function sv29VehicleTick(c,ctrl,dt){
   const shade=sv29InShade(c),speed=Math.hypot(c.vx,c.vy),temp=c.sv29Temp||0;
   if(!isPlayer&&temp>67){const shelters=r.map.objects.filter(o=>!o.destroyed&&['fuel','garage'].includes(sv25Shape(o)?.kind)).sort((a,b)=>Math.hypot(c.x-a.x,c.y-a.y)-Math.hypot(c.x-b.x,c.y-b.y));if(shade||temp>82||!shelters.length||Math.hypot(shelters[0].x-c.x,shelters[0].y-c.y)>350){ctrl.gas=0;ctrl.brake=speed>5?.75:0;}else Object.assign(ctrl,botSteer(c,shelters[0].x,shelters[0].y,dt,{speed:70,boost:false,avoidCars:true}));}
   c.sv29Temp=clamp(temp+dt*(shade?-11:(ctrl.gas||0)>.84?4.8:(ctrl.gas||0)>.55?1.25:speed<9?-8:-3.2),0,100);
-  if(c.sv29Temp>=70){if(temp<70&&isPlayer)notify('ПЕРЕГРЕВ · СБРОСЬ ГАЗ ИЛИ ПОД НАВЕС');if(Math.random()<dt*13){const x=c.x+Math.cos(c.a)*c.spec.length*.39,y=c.y+Math.sin(c.a)*c.spec.length*.39;particles.push({x,y,vx:(Math.random()-.5)*18,vy:(Math.random()-.5)*18,life:1.3,max:1.3,size:5+Math.random()*4,tire:true,engine:true,smoke:true,dark:false});}}
+  if(c.sv29Temp>=70){if(temp<70&&isPlayer)notify('ПЕРЕГРЕВ · СБРОСЬ ГАЗ ИЛИ ПОД НАВЕС');if(iaVfxRand()<dt*13){const x=c.x+Math.cos(c.a)*c.spec.length*.39,y=c.y+Math.sin(c.a)*c.spec.length*.39;particles.push({x,y,vx:(iaVfxRand()-.5)*18,vy:(iaVfxRand()-.5)*18,life:1.3,max:1.3,size:5+iaVfxRand()*4,tire:true,engine:true,smoke:true,dark:false});}}
   if(c.sv29Temp>=100){c.sv29Breakdown=12;c.hp=Math.max(0,c.hp-10);if(c.hp<=0){c.alive=false;noteElimination(c);}if(isPlayer){r.sv29Push=null;notify('МОТОР ЗАКИПЕЛ · 12 СЕК · −10% HP');}sv29Stop(c,dt);return true;}
  }else c.sv29Temp=Math.max(0,(c.sv29Temp||0)-dt*12);
  c.sv29Escape=Math.max(0,(c.sv29Escape||0)-dt);
@@ -141,9 +141,9 @@ function sv29DrawWorld(g){if(!customRun.sv29Push)return;const c=player,gap=c.spe
 function sv29Ambience(){
  if(!settings.soundEnabled||!audioCtx||audioCtx.state!=='running'||!audioMaster||state!=='playing'||matchMode!=='custom'||!customRun?.survival)return;
  const now=audioCtx.currentTime,r=customRun;if((r.sv29AmbientAt||0)>now)return;
- r.sv29AmbientAt=now+svRand(1.5,3.3);const grass=['grass','dirt','mud'].includes(svSurfaceType(r.map,player.x,player.y)),nearBush=r.map.objects.some(o=>['bush','tree'].includes(o.type)&&Math.hypot(o.x-player.x,o.y-player.y)<170);
+ r.sv29AmbientAt=now+(1.5+iaAudioRand()*(3.3-1.5));const grass=['grass','dirt','mud'].includes(svSurfaceType(r.map,player.x,player.y)),nearBush=r.map.objects.some(o=>['bush','tree'].includes(o.type)&&Math.hypot(o.x-player.x,o.y-player.y)<170);
  try{if(nearBush&&svNight()&&!['storm','snow'].includes(svWeather())){for(let i=0;i<3;i++){const o=audioCtx.createOscillator(),g=audioCtx.createGain(),t=now+i*.09;o.type='sine';o.frequency.setValueAtTime(3900,t);o.frequency.linearRampToValueAtTime(4700,t+.055);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.011,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+.07);o.connect(g).connect(audioMaster);o.start(t);o.stop(t+.075);}}
- if(grass||nearBush){const sec=1.4,n=Math.floor(audioCtx.sampleRate*sec),b=audioCtx.createBuffer(1,n,audioCtx.sampleRate),samples=b.getChannelData(0);let v=0;for(let i=0;i<n;i++){v=.93*v+.07*(Math.random()*2-1);samples[i]=v*Math.sin(i/n*Math.PI)**2;}const s=audioCtx.createBufferSource(),f=audioCtx.createBiquadFilter(),g=audioCtx.createGain();s.buffer=b;f.type='lowpass';f.frequency.value=550;g.gain.value=.055*(r.sv29Wind?.strength||.5);s.connect(f).connect(g).connect(audioMaster);s.start();}}
+ if(grass||nearBush){const sec=1.4,n=Math.floor(audioCtx.sampleRate*sec),b=audioCtx.createBuffer(1,n,audioCtx.sampleRate),samples=b.getChannelData(0);let v=0;for(let i=0;i<n;i++){v=.93*v+.07*(iaAudioRand()*2-1);samples[i]=v*Math.sin(i/n*Math.PI)**2;}const s=audioCtx.createBufferSource(),f=audioCtx.createBiquadFilter(),g=audioCtx.createGain();s.buffer=b;f.type='lowpass';f.frequency.value=550;g.gain.value=.055*(r.sv29Wind?.strength||.5);s.connect(f).connect(g).connect(audioMaster);s.start();}}
  catch{}
 }
 // Independent graphical quality toggles: visibility and collision remain identical.

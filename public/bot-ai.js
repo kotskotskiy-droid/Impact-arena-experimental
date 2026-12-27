@@ -19,8 +19,8 @@ function pickBattlePlan(c){
  if(clock>=b.until||!b.action){learnBot(c,b,d);const repair=pickups.filter(p=>p.kind==='repair').sort((p,q)=>Math.hypot(p.x-c.x,p.y-c.y)-Math.hypot(q.x-c.x,q.y-c.y))[0],near=repair&&Math.hypot(repair.x-c.x,repair.y-c.y)<550;
  const danger=c.hp<42,context=(danger?'low':c.hp<70?'mid':'high')+':'+(d<180?'close':'far')+':'+(c.spec.mass>1.3?'heavy':'light');
  const scores={ram:.4+agg*.8+(c.spec.mass>1.2?.24:0),flank:.25+iq*.9+(t.hp<55?.22:0),intercept:.28+iq*.8+(Math.hypot(t.vx,t.vy)>100?.35:0),evade:(danger?.9:.12)+(1-agg)*.7,repair:near&&c.hp<77?1.15+(100-c.hp)/65:-5};
- b.action=BOT_ACTIONS.map(a=>({a,s:scores[a]+(settings.botLearning?botBucket(context,a).value*iq*.85:0)+Math.random()*(.85-iq*.6)+(settings.botLearning?.10/Math.sqrt(1+botBucket(context,a).n):0)})).sort((a,b)=>b.s-a.s)[0].a;
- b.context=context;b.target=t.id;b.until=clock+2.4+iq*1.7+Math.random()*.7;b.started=clock;b.damage=c.stats?.damage||0;b.hp=c.hp;b.dist=d;b.attempts++;b.side=(Math.random()<.5?-1:1);b.phase=b.action==='flank'?'approach':'commit';b.repair=repair;
+ b.action=BOT_ACTIONS.map(a=>({a,s:scores[a]+(settings.botLearning?botBucket(context,a).value*iq*.85:0)+iaGameRand()*(.85-iq*.6)+(settings.botLearning?.10/Math.sqrt(1+botBucket(context,a).n):0)})).sort((a,b)=>b.s-a.s)[0].a;
+ b.context=context;b.target=t.id;b.until=clock+2.4+iq*1.7+iaGameRand()*.7;b.started=clock;b.damage=c.stats?.damage||0;b.hp=c.hp;b.dist=d;b.attempts++;b.side=(iaGameRand()<.5?-1:1);b.phase=b.action==='flank'?'approach':'commit';b.repair=repair;
  }
  return {target:t,b,d};
 }
@@ -35,7 +35,7 @@ function botSteer(c,tx,ty,dt,options={}){if(typeof v33NavSteer==="function"&&typ
  if(options.avoidCars){for(const t of cars){if(t===c||!t.alive||(options.teamOnly&&t.team!==c.team))continue;const dx=t.x-c.x,dy=t.y-c.y,along=dx*fx+dy*fy,lat=-dx*fy+dy*fx;if(along>10&&along<105+speed*.18&&Math.abs(lat)<(t.spec.width+c.spec.width)*.6){desired-= (Math.sign(lat)||b.side)*(.25+iq*.48)*(1-along/(105+speed*.18));}}}
  const moved=Math.hypot(c.x-b.lastX,c.y-b.lastY);b.lastX=c.x;b.lastY=c.y;
  if(speed<19&&dist>50)b.stuck+=dt;else b.stuck=Math.max(0,b.stuck-dt*2);
- if(b.stuck>1.25+(1-iq)*.9){b.reverse=.70+Math.random()*.4;b.stuck=0;b.side*=-1;}
+ if(b.stuck>1.25+(1-iq)*.9){b.reverse=.70+iaGameRand()*.4;b.stuck=0;b.side*=-1;}
  const err=angleDiff(desired,c.a);if(b.reverse>0){b.reverse-=dt;return {steer:clamp(-err*1.5||b.side,-1,1),gas:0,brake:speed>35?.55:.8,boost:false};}
  // Look ahead and use a stable steering controller with speed-aware braking.
  const steer=clamp(err*(1.5+iq*.9)-c.yawRate*(.18+iq*.11),-1,1),corner=Math.abs(err);
@@ -143,8 +143,8 @@ function adaptiveSportPolicy(c){
  const b=brain(c),mode=matchMode,iq=botIQ(),agg=botAgg(),metrics={hp:c.hp,damage:c.stats?.damage||0,progress:c.progress||0,points:c.driftPoints||0,team:teamScore[c.team]||0,dist:sportBall?Math.hypot(c.x-sportBall.x,c.y-sportBall.y):0,ballX:sportBall?.x||0},context=mode+':'+(mode==='football'?(Math.abs(sportBall.x-W/2)>W*.22?'outside':'center'):(Math.abs(c.slip||0)>.27?'slide':'stable'));
  let s=b.sport;if(!s||clock>=s.until){
   if(s&&settings.botLearning){let reward=mode==='football'?(metrics.team-s.metrics.team)*2+clamp((s.metrics.dist-metrics.dist)/240,-.6,.6)+(c.team?-1:1)*clamp((metrics.ballX-s.metrics.ballX)/500,-.6,.6):mode==='drift'?(metrics.points-s.metrics.points)/65+(metrics.damage-s.metrics.damage)*.045+clamp((metrics.progress-s.metrics.progress)/18,-1,1)*.4:clamp((metrics.progress-s.metrics.progress)/12,-1,2);reward-=Math.max(0,s.metrics.hp-metrics.hp)*.04;let rec=botBucket(s.context,s.action);rec.n=Math.min(10000,rec.n+1);rec.value+=(clamp(reward,-3,3)-rec.value)*Math.max(.045,1/rec.n);if(clock>botSaveAt+8){botSaveAt=clock;try{localStorage.setItem('impact-bot-learning-v2',JSON.stringify(botLearning));}catch{}}}
-  const priorities={balanced:.55,safe:.35+(1-agg)*.35,attack:.35+agg*.42},action=['balanced','safe','attack'].map(a=>({a,score:priorities[a]+(settings.botLearning?botBucket(context,a).value*.65*iq:0)+Math.random()*(.6-iq*.27)})).sort((a,z)=>z.score-a.score)[0].a;
-  b.sport=s={action,context,metrics,until:clock+3+Math.random()*1.5};
+  const priorities={balanced:.55,safe:.35+(1-agg)*.35,attack:.35+agg*.42},action=['balanced','safe','attack'].map(a=>({a,score:priorities[a]+(settings.botLearning?botBucket(context,a).value*.65*iq:0)+iaGameRand()*(.6-iq*.27)})).sort((a,z)=>z.score-a.score)[0].a;
+  b.sport=s={action,context,metrics,until:clock+3+iaGameRand()*1.5};
  }
  return s.action==='attack'?1.12:s.action==='safe'?.82:1;
 }

@@ -80,7 +80,7 @@ function truckPoliceTick(q,index,dt){
  if(!q||!q.car.alive||!player.alive)return;
  const p=player,c=q.car,speed=Math.hypot(p.vx,p.vy),side=index===0?1:-1;
  const fx=Math.cos(p.a),fy=Math.sin(p.a),rx=-fy,ry=fx,dist=Math.hypot(p.x-c.x,p.y-c.y);
- if(clock>q.ramAt&&dist<235){q.ramUntil=clock+1.55;q.ramAt=clock+6+Math.random()*5;}
+ if(clock>q.ramAt&&dist<235){q.ramUntil=clock+1.55;q.ramAt=clock+6+iaGameRand()*5;}
  const pressing=clock<(q.ramUntil||0),along=pressing?0:index===0?26:-58,flank=pressing?9:p.spec.width*.5+c.spec.width*.5+17;
  policeMotion(q,p.x+fx*along+rx*side*flank+p.vx*.19,p.y+fy*along+ry*side*flank+p.vy*.19,dt,122/SPEED_KMH);
  const old=p.hp;const contact=Math.hypot(c.x-p.x,c.y-p.y)<(p.spec.width+c.spec.width)*.53+4;collideHighwayPlayer(p,c);if(pressing&&contact&&p.hp===old&&c.alive&&p.cool<=0){damage(p,5,c,{x:c.x,y:c.y});p.cool=.4;c.cool=.4;}if(p.hp<old){q.hits++;q.ramUntil=0;}

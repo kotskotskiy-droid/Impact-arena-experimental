@@ -12,7 +12,7 @@ function initBomb(){
 }
 function bombAssign(){
  const b=bombState,alive=cars.filter(c=>c.alive);if(!b||!alive.length)return;
- b.holder=alive[Math.floor(Math.random()*alive.length)];b.deadline=clock+(b.variant==='timer'?Math.max(10,Number(settings.bombSeconds)||60):10);
+ b.holder=alive[Math.floor(iaGameRand()*alive.length)];b.deadline=clock+(b.variant==='timer'?Math.max(10,Number(settings.bombSeconds)||60):10);
  b.grace=clock+.6;b.blocked=null;bombEvent('БОМБА ПОЯВИЛАСЬ: '+bombName(b.holder));
 }
 function bombContact(a,c){
@@ -33,7 +33,7 @@ function bombTick(){
  if(clock+.00001<b.deadline)return;
  const c=b.holder;b.eliminated.push(c.id);c.hp=0;c.alive=false;c.boosting=false;c.panels={hood:6,rear:3,left:4,right:4};noteElimination(c);
  if(c===player){clearInput();document.body.classList.add('spectating');$('spectateBanner').hidden=false;}
- spark(c.x,c.y,75,'#ff995d',330);for(let i=0;i<20;i++)smoke(c.x+(Math.random()-.5)*55,c.y+(Math.random()-.5)*50);
+ spark(c.x,c.y,75,'#ff995d',330);for(let i=0;i<20;i++)smoke(c.x+(iaVfxRand()-.5)*55,c.y+(iaVfxRand()-.5)*50);
  b.holder=null;b.blocked=null;
  if(b.variant==='timer'){finishBomb();return;}
  if(cars.filter(v=>v.alive).length<=1){finishBomb(cars.find(v=>v.alive));return;}

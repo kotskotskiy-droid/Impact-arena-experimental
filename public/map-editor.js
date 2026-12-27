@@ -6,7 +6,7 @@ const MAP_SURFACES={asphalt:['Асфальт','#414851'],concrete:['Бетон',
 const MAP_OBJECTS={bush:['Густой куст',51],bigGarage:['Большой гараж',86],watchtower:['Сторожевая башня',26],dumpster:['Контейнер',16],sign:['Дорожный знак',8],bench:['Скамейка',14],column:['Колонна',24],dozer:['Бульдозер',45],tow:['Эвакуатор',45],stump:['Пень',22],statue:['Памятник',43],tree:['Дерево',27],wreck:['Разбитая машина',36],cone:['Конус',7],barrier:['Барьер',23],box:['Коробка',13],truckBox:['Тягач с фурой',92],truckTank:['Тягач с цистерной',92],caboverBox:['Бескапотный с фурой',86],caboverTank:['Бескапотный с цистерной',86],goal:['Ворота',36],ball:['Мяч',18],tunnel:['Тоннель',36],house1:['Частный дом 1',42],house2:['Частный дом 2',46],house3:['Частный дом 3',50],house4:['Частный дом 4',45],flat1:['Многоквартирный дом 1',64],flat2:['Многоквартирный дом 2',70],flat3:['Многоквартирный дом 3',72],building:['Здание',48],repair:['Хилка',16],boost:['Нитро',16],armor:['Армор',16],spawn:['Старт игрока',12]};
 const MAP_ROLES={none:'Без роли',shop:'Магазин',fuel:'Заправка',camp:'Лагерь',base:'База',admin:'Административное здание',garage:'Гараж',hospital:'Больница',police:'Полицейский участок'};
 const MAP_MODES={survival:'Выживание',annihilation:'Annihilation',deathmatch:'Deathmatch',race:'Гонка',drift:'Дрифт',football:'Футбол',bomb:'Бомба',free:'Свободная езда'};
-const uid=()=>Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8);
+const uid=()=>Date.now().toString(36)+'-'+iaGameRand().toString(36).slice(2,8);
 const meClone=o=>JSON.parse(JSON.stringify(o));
 const meClamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const mapBuilding=k=>k==='bigGarage'||k==='building'||/^house[1-4]$|^flat[1-3]$/.test(k);

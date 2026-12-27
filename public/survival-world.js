@@ -2,7 +2,7 @@
 // Survival world: persistent per-run territories, discovery, weather and factions.
 const SV_TIRES={normal:'Обычные шины',stud:'Шипованные',rain:'Дождевые',mud:'Грязевые'};
 const SV_FACTIONS={highway:{name:'Шоссейная банда',color:'#f3a760'},law:{name:'ЛАВ',color:'#d4e6f1'},snp:{name:'СНП',color:'#45f3e1'},scav:{name:'Падальщики',color:'#a96345'},wander:{name:'Бродяга',color:'#b5bd91'}};
-const svPick=a=>a[Math.floor(Math.random()*a.length)],svRand=(a,b)=>a+Math.random()*(b-a),svInt=(a,b)=>Math.floor(svRand(a,b+1));
+const svPick=a=>a[Math.floor(iaGameRand()*a.length)],svRand=(a,b)=>a+iaGameRand()*(b-a),svInt=(a,b)=>Math.floor(svRand(a,b+1));
 const svTireName=k=>SV_TIRES[k]||SV_TIRES.normal;
 function svWeather(){const r=customRun;return settings.survWeather==='auto'?(r?.weather||'clear'):settings.survWeather||'clear';}
 function svNight(){return !!settings.survNight||!!customRun&&v33Darkness()>.5;}
@@ -18,17 +18,17 @@ function svGrip(c,dt){
  // Rolling resistance increases as a slow car sinks; fast entry retains momentum.
  const drag=muddy?(1-grip)*(.16+1.8/(1+speed/42))+(1-grip)*.36: s==='water'?.23:0;
  c.surfaceDrag=drag;c.mudSink=muddy?clamp((c.mudSink||0)+dt*(speed<35&&grip<.81?.20+(customRun.wetness||0)*.20:-.55),0,1):0;if(muddy&&c.mudSink>0)c.surfaceDrag+=c.mudSink*(1-grip)*(1.0+(customRun.wetness||0)*2.4);
- if(muddy&&speed>16&&Math.random()<dt*3){particles.push({x:c.x-Math.cos(c.a)*c.spec.length*.35,y:c.y-Math.sin(c.a)*c.spec.length*.35,vx:c.vx*.1,vy:c.vy*.1,life:.36,max:.36,size:2+Math.random()*2,color:'#73543b'});}
+ if(muddy&&speed>16&&iaVfxRand()<dt*3){particles.push({x:c.x-Math.cos(c.a)*c.spec.length*.35,y:c.y-Math.sin(c.a)*c.spec.length*.35,vx:c.vx*.1,vy:c.vy*.1,life:.36,max:.36,size:2+iaVfxRand()*2,color:'#73543b'});}
  return base*grip*(c===player?.65+.35*customRun.tires/100:1)*(c.equipment?.wheels?.id==='wheelUp'?1.12:1);
 }
 function svGenerate(id,from){return v34Generate(id,from);}
 function svWorldRecord(id,from){const r=customRun;if(!r?.survival||!/^sv-(gen|highway)-/.test(id))return null;r.generated??={};return r.generated[id]??(r.generated[id]=(id.startsWith('sv-highway-')?svGenerateHighway(id,from||r.id||SURV_CITY):svGenerate(id,from||r.id||SURV_CITY)));}
 function svFactionZones(m){
  if(m.id===SURV_RANGE||m.zones.length)return m;
- const d=mapDims(m),types=['law','snp','scav'].sort(()=>Math.random()-.5).slice(0,svInt(1,3));m=meClone(m);
+ const d=mapDims(m),types=['law','snp','scav'].sort(()=>iaGameRand()-.5).slice(0,svInt(1,3));m=meClone(m);
  const used=[],entry=m.spawn||{x:d.w*.18,y:d.h*.5},starter=m.id===SURV_CITY;
  const land=(x,y,spread=true)=>{let best=null,dist=Infinity;for(let yy=1;yy<d.rows-1;yy++)for(let xx=1;xx<d.cols-1;xx++){const s=m.cells[yy*d.cols+xx];if(!['asphalt','dirt','concrete','gravel'].includes(s))continue;const px=(xx+.5)*MAP_CELL,py=(yy+.5)*MAP_CELL,dd=Math.hypot(px-x,py-y);if(dd<dist&&(!starter||Math.hypot(px-entry.x,py-entry.y)>=50*SV32_M+150&&(!spread||used.every(v=>Math.hypot(v.x-px,v.y-py)>420)))&& !m.objects.some(o=>Math.hypot(o.x-px,o.y-py)<(MAP_OBJECTS[o.type]?.[1]||20)+35)){dist=dd;best={x:px,y:py};}}return best||(starter&&spread?land(x,y,false):starter?null:{x,y});};
- for(const f of [...types,...(Math.random()<.75?['wander']:[])]){
+ for(const f of [...types,...(iaGameRand()<.75?['wander']:[])]){
   let pool=m.objects.filter(o=>f==='law'?['police','hospital','admin'].includes(o.role):f==='snp'?/^(house|flat)/.test(o.type):f==='scav'?['wreck','tree','truckBox','camp'].includes(o.type)||o.role==='camp':mapBuilding(o.type));
   pool=pool.filter(o=>Math.hypot(o.x-(m.spawn?.x||d.w*.18),o.y-(m.spawn?.y||d.h*.5))>380&&used.every(v=>Math.hypot(v.x-o.x,v.y-o.y)>420));
   const anchor=pool.length?svPick(pool):{x:svRand(.2,.8)*d.w,y:svRand(.2,.8)*d.h};const home=land(anchor.x,anchor.y);if(!home)continue;used.push(home);
@@ -36,16 +36,16 @@ function svFactionZones(m){
  }v33AssignCounts(m);return m;
 }
 function svFactionKey(f,keys){const available=arr=>arr.filter(k=>VEHICLES[k]);if(f==='law')return svPick(available(['caprice','pickup','sedan','prado']));
- if(f==='snp'){const cls=Math.random()<.2?['van']:['coupe','hatch','sedan'];return svPick(keys.filter(k=>cls.includes(VEHICLES[k].bodyClass)));}
+ if(f==='snp'){const cls=iaGameRand()<.2?['van']:['coupe','hatch','sedan'];return svPick(keys.filter(k=>cls.includes(VEHICLES[k].bodyClass)));}
  return svPick(keys);
 }
 function svFactionEquip(c,f,z){
  c.faction=f;c.factionHome=z.home;c.unit=svInt(10,99);c.tireType=svPick(['normal','normal','normal','rain','mud']);c.patrol=svRand(0,TAU);c.factionTarget=null;c.seenAt=-999;c.provoked=false;c.campPerson=0;
  if(f==='law'){c.color='#e3e8e6';c.equipment.left=survItem(svPick(['shotgun','rifle']));c.cargo[0]=survItem(survDef(c.equipment.left).ammo);c.cash=svInt(20,50);}
  if(f==='snp'){c.color=svPick(['#197c91','#473879','#34343b','#d2d6da','#377855']);c.neon=svPick(['#38f3df','#bd5df8','#6be746','#529aff']);c.equipment.left=survItem(svPick(['rifle','sniper','shotgun']));c.cargo[0]=survItem(survDef(c.equipment.left).ammo);if(c.cargo.length>1)c.cargo[1]=survItem(svPick(['strongBat','goodBat','sight2','radar1','radar2','repairkit']));c.cash=svInt(10,30);}
- if(f==='scav'){c.color=svPick(['#796a4e','#71423c','#4c5250','#697344','#89644a']);c.symbol=svInt(0,3);if(Math.random()<.60){c.hp=svInt(40,96);c.damageVersion++;}const gun=svPick(['shotgun','sawn','rifle','sniper','flame']);c.equipment.left=survItem(gun);if(c.equipment.left.ammo>1)c.equipment.left.ammo=Math.max(1,Math.floor(c.equipment.left.ammo*svRand(.25,.65)));c.cargo.fill(null);c.cargo[0]=survItem(survDef(c.equipment.left).ammo);if(c.cargo[0]?.n>1)c.cargo[0].n=Math.ceil(c.cargo[0].n*.24);for(const k of ['front','rear','sideL','sideR'])c.equipment[k]=null;const k=svPick(['front','rear','sideL','sideR']);c.equipment[k]=survItem(svPick(Object.values(SURV_ITEMS).filter(d=>d.cat==='armor'&&d.slots.includes(k)&&!['heaven','hell','hermit'].includes(d.id))).id);c.cash=Math.random()<.4?svInt(1,10):0;}
+ if(f==='scav'){c.color=svPick(['#796a4e','#71423c','#4c5250','#697344','#89644a']);c.symbol=svInt(0,3);if(iaGameRand()<.60){c.hp=svInt(40,96);c.damageVersion++;}const gun=svPick(['shotgun','sawn','rifle','sniper','flame']);c.equipment.left=survItem(gun);if(c.equipment.left.ammo>1)c.equipment.left.ammo=Math.max(1,Math.floor(c.equipment.left.ammo*svRand(.25,.65)));c.cargo.fill(null);c.cargo[0]=survItem(survDef(c.equipment.left).ammo);if(c.cargo[0]?.n>1)c.cargo[0].n=Math.ceil(c.cargo[0].n*.24);for(const k of ['front','rear','sideL','sideR'])c.equipment[k]=null;const k=svPick(['front','rear','sideL','sideR']);c.equipment[k]=survItem(svPick(Object.values(SURV_ITEMS).filter(d=>d.cat==='armor'&&d.slots.includes(k)&&!['heaven','hell','hermit'].includes(d.id))).id);c.cash=iaGameRand()<.4?svInt(1,10):0;}
  if(f==='wander'){c.color=svPick(palette);c.cash=0;c.equipment.left=survItem(svPick(['shotgun','rifle']));c.cargo[0]=survItem(survDef(c.equipment.left).ammo);}
- if(Math.random()<.45){c.equipment.window=survItem(svPick(['pistol','sawn']));const i=c.cargo.indexOf(null);if(i>=0)c.cargo[i]=survItem(survDef(c.equipment.window).ammo);}survApplySpec(c);
+ if(iaGameRand()<.45){c.equipment.window=survItem(svPick(['pistol','sawn']));const i=c.cargo.indexOf(null);if(i>=0)c.cargo[i]=survItem(survDef(c.equipment.window).ammo);}survApplySpec(c);
 }
 function svHostile(c,v){
  if(c===v||!v.alive)return false;if(c.bossTank||v.bossTank||c.tanker||v.tanker)return true;if(!c.faction&&!v.faction)return c===player||v===player;
@@ -61,7 +61,7 @@ function svFactionAI(c,dt){
  if(c.lastHit===player.id&&clock-c.lastHitAt<8)c.provoked=true;
  c.scan=(c.scan||0)-dt;
  if(c.scan<=0){
-  c.scan=.18+Math.random()*.14;
+  c.scan=.18+iaGameRand()*.14;
   const visible=cars.filter(v=>svHostile(c,v)&&!v33EntryProtected(v,c)&&svCanSee(c,v));
   const ally=cars.find(v=>v!==c&&v.alive&&v.faction===f&&v.factionTarget?.alive&&clock-(v.directSeenAt??-999)<2.5&&Math.hypot(v.x-c.x,v.y-c.y)<420);
   const directlyVisible=new Set(visible);if(ally&&svHostile(c,ally.factionTarget)&&!visible.includes(ally.factionTarget))visible.push(ally.factionTarget);
@@ -89,7 +89,7 @@ function svDrawDiscovery(g,s,ox,oy){const r=customRun;if(!r?.survival||r.map.bui
 function svWorldTick(dt){const r=customRun;if(!r?.survival)return;r.weatherTimer=(r.weatherTimer||0)-dt;if(r.weatherTimer<=0){r.weather=r.nextWeather||sv25NextWeather();r.nextWeather=sv25NextWeather();r.weatherTimer=svRand(100,190);}r.revealTick=(r.revealTick||0)-dt;if(r.revealTick<=0){r.revealTick=.15;svReveal();}
  sv25WeatherTick(r,dt);r.thunder=Math.max(0,(r.thunder||0)-dt);if(svWeather()==='storm'){r.nextThunder=(r.nextThunder??svRand(7,18))-dt;if(r.nextThunder<=0){r.thunder=.42;r.nextThunder=svRand(8,23);svThunder();}}else r.nextThunder=null;
 }
-function svThunder(){if(!settings.soundEnabled||!audioCtx||!audioMaster)return;try{const sec=1.9,n=Math.floor(audioCtx.sampleRate*sec),buf=audioCtx.createBuffer(1,n,audioCtx.sampleRate),a=buf.getChannelData(0);let v=0;for(let i=0;i<n;i++){v=v*.94+(Math.random()*2-1)*.06;a[i]=v*Math.exp(-i/n*4)*Math.min(1,i/800);}const b=audioCtx.createBufferSource(),filter=audioCtx.createBiquadFilter(),gain=audioCtx.createGain();b.buffer=buf;filter.type='lowpass';filter.frequency.value=400;gain.gain.value=.75;b.connect(filter).connect(gain).connect(audioMaster);b.start(audioCtx.currentTime+.35);}catch{}}
+function svThunder(){if(!settings.soundEnabled||!audioCtx||!audioMaster)return;try{const sec=1.9,n=Math.floor(audioCtx.sampleRate*sec),buf=audioCtx.createBuffer(1,n,audioCtx.sampleRate),a=buf.getChannelData(0);let v=0;for(let i=0;i<n;i++){v=v*.94+(iaAudioRand()*2-1)*.06;a[i]=v*Math.exp(-i/n*4)*Math.min(1,i/800);}const b=audioCtx.createBufferSource(),filter=audioCtx.createBiquadFilter(),gain=audioCtx.createGain();b.buffer=buf;filter.type='lowpass';filter.frequency.value=400;gain.gain.value=.75;b.connect(filter).connect(gain).connect(audioMaster);b.start(audioCtx.currentTime+.35);}catch{}}
 function svDrawCamps(g){const camps=new Map();for(const c of cars){if(!c.alive||!c.faction||c.faction==='wander'||!c.factionHome)continue;camps.set(c.faction,c.factionHome);}
  for(const [f,h] of camps){if(f==='law')continue;const a=.65+.35*Math.sin(clock*15);const glow=g.createRadialGradient(h.x,h.y,3,h.x,h.y,65+a*8);glow.addColorStop(0,'#ffb34b72');glow.addColorStop(.35,'#f18b3035');glow.addColorStop(1,'#f18b3000');g.fillStyle=glow;g.fillRect(h.x-75,h.y-75,150,150);g.fillStyle='#452f24';g.fillRect(h.x-7,h.y-5,14,10);g.fillStyle='#f7a44c';g.beginPath();g.arc(h.x,h.y,5+a*3,0,TAU);g.fill();g.fillStyle='#ffe19b';g.beginPath();g.arc(h.x,h.y,2.6,0,TAU);g.fill();}
 }

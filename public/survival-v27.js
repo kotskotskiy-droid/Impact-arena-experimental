@@ -8,7 +8,7 @@ function sv27StartDelivery(box){
  box.claimed=true;if(box.car)box.car.tankerDelivered=true;survLoot=survLoot.filter(q=>q!==box);r.svLootBox=null;customSaveRuntime();
  const oldPlayer=player,source=r.id,oldFuel=r.fuel;
  closeCustomService();clearInput();matchMode='highway';rallyActive=false;pickups=[];obstacles=[];sportBall=null;trackNodes=[];particles=[];skids=[];looseParts=[];hitBadges=[];
- highway={seed:Math.random()*300,traffic:[],cones:[],heals:[],nextHeal:1,stations:[],detours:[],nextStation:1,nextDetour:0,wrecks:[],chunk:-1,serial:20,start:ROAD_START,maxX:ROAD_START,distance:0,best:0,oldBest:0,seconds:0,ended:false,hitCones:0,intro:{time:1,duration:0}};
+ highway={seed:iaGameRand()*300,traffic:[],cones:[],heals:[],nextHeal:1,stations:[],detours:[],nextStation:1,nextDetour:0,wrecks:[],chunk:-1,serial:20,start:ROAD_START,maxX:ROAD_START,distance:0,best:0,oldBest:0,seconds:0,ended:false,hitCones:0,intro:{time:1,duration:0}};
  const h=highway;
  player=makePlayerHighwayTruck({truckX:ROAD_START,truckY:roadY(ROAD_START,2),side:1,number:2});player.color='#b6a891';player.vx=170;player.trailer.vx=170;player.spawnShield=0;player.trailer.spawnShield=0;player.spec={...player.spec,speed:111/SPEED_KMH,boost:111/SPEED_KMH};player.stats={...oldPlayer.stats};
  const chasers=[['focus',1,210],['caprice',3,310],['e30',2,410]].map(([key,lane,gap],i)=>{
@@ -36,7 +36,7 @@ function sv27DeliveryTick(dt){
   const q=d.chasers[i],c=q.car;if(!c.alive){q.aim=0;c.vx*=Math.exp(-4*dt);c.vy*=Math.exp(-4*dt);c.x+=c.vx*dt;c.y+=c.vy*dt;continue;}
   const side=i===1?1:-1,along=p.x-c.x,close=along<165&&along>-120;
   let tx=p.x+(q.gun?8:i===0?50:-105),ty=p.y+side*(q.gun?58:70);
-  if(!q.gun&&close&&clock>=q.ramAt){ty=p.y+side*9;tx=p.x+(i===0?65:-95);if(clock>=q.ramAt+1.25)q.ramAt=clock+3+Math.random()*3;}
+  if(!q.gun&&close&&clock>=q.ramAt){ty=p.y+side*9;tx=p.x+(i===0?65:-95);if(clock>=q.ramAt+1.25)q.ramAt=clock+3+iaGameRand()*3;}
   ty=clamp(ty,roadCenter(tx)-ROAD_HALF+25,roadCenter(tx)+ROAD_HALF-25);
   policeMotion(q,tx+Math.max(0,p.vx)*.35,ty,dt,(q.gun?145:151)/SPEED_KMH);
   for(const t of h.traffic)for(const v of [t,t.trailer])if(v&&Math.hypot(c.x-v.x,c.y-v.y)<(c.spec.length+v.spec.length)*.7)collide(c,v);
@@ -117,7 +117,7 @@ function sv27Billboard(o){const a=(o.rot||0)*Math.PI/180;return {x:o.x+Math.cos(
 // Hostage event: a fixed house, one unarmored LAW guard, escort objective.
 function sv27HostagePrepare(m){
  const d=mapDims(m),houses=m.objects.filter(o=>/^house|^flat/.test(o.type)&&Math.hypot(o.x-m.spawn.x,o.y-m.spawn.y)>(m.id===SURV_CITY?50*SV32_M:250));if(!houses.length)return false;
- for(const house of houses.sort(()=>Math.random()-.5)){
+ for(const house of houses.sort(()=>iaGameRand()-.5)){
   for(const a of [0,Math.PI/2,Math.PI,Math.PI*1.5]){const dist=(MAP_OBJECTS[house.type]?.[1]||42)+55,x=house.x+Math.cos(a)*dist,y=house.y+Math.sin(a)*dist;
    if(x<100||y<100||x>d.w-100||y>d.h-100||m.id===SURV_CITY&&Math.hypot(x-m.spawn.x,y-m.spawn.y)<50*SV32_M||m.objects.some(o=>o!==house&&Math.hypot(o.x-x,o.y-y)<(MAP_OBJECTS[o.type]?.[1]||20)+38)||m.zones.some(z=>Math.hypot(x-z.x-z.w/2,y-z.y-z.h/2)<200))continue;
    m.hostage={houseId:house.id,x:house.x,y:house.y,carX:x,carY:y,state:'waiting'};m.plot='Заложница';m.zones.push({id:'hostage-law',faction:'law',x:x-15,y:y-15,w:30,h:30,count:1,strength:1,vision:500,home:{x,y}});return true;

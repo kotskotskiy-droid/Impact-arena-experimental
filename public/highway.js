@@ -17,7 +17,7 @@ function roadY(x,lane){return roadCenter(x)+(lane-2)*ROAD_LANE;}
 function highwayInit(){
  highway=null;if(matchMode!=='highway')return;
  let best=0;try{best=Number(localStorage.getItem('impact-highway-best')||0)||0;}catch{}
- highway={seed:Math.random()*300,traffic:[],cones:[],heals:[],nextHeal:1,stations:[],detours:[],nextStation:1,nextDetour:0,wrecks:[],chunk:-1,serial:20,start:ROAD_START,maxX:ROAD_START,distance:0,best,oldBest:best,seconds:0,ended:false,hitCones:0};
+ highway={seed:iaGameRand()*300,traffic:[],cones:[],heals:[],nextHeal:1,stations:[],detours:[],nextStation:1,nextDetour:0,wrecks:[],chunk:-1,serial:20,start:ROAD_START,maxX:ROAD_START,distance:0,best,oldBest:best,seconds:0,ended:false,hitCones:0};
  rallyActive=false;pickups=[];obstacles=[];sportBall=null;trackNodes=[];
  player=makeCar(0,ROAD_START,roadY(ROAD_START,2),Math.atan(roadSlope(ROAD_START)),settings.vehicle);player.color=settings.color;cars=[player];
  initHighwayPolice(highway);highwayGenerate(ROAD_START+2700);notify('ШОССЕ · ВСТУПЛЕНИЕ');

@@ -1,8 +1,8 @@
 'use strict';
 let survShots=[],survFx=[],survLoot=[],survHeld={left:false,right:false,roof:false},survPad={left:false,right:false,roof:false},survNoise=null;
 function survEquip(c,raider=false){
- c.equipment=Object.fromEntries(Object.keys(SURV_SLOTS).map(k=>[k,null]));c.cargo=Array(SURV_CARGO[c.spec.bodyClass]||4).fill(null);c.equipment.tank=survItem('stockTank');c.equipment.suspension=survItem('stockSuspension');c.equipment.battery=survItem(raider?(Math.random()<.8?'badBat':'normalBat'):'normalBat');c.weaponState={};c.baseSpec={...c.spec};
- if(raider){const s=['shotgun','sawn','rifle','sniper','flame'][Math.floor(Math.random()*5)];c.equipment.left=survItem(s);if(Math.random()<.3)c.equipment.front=survItem(['hardhead','rugbyhead','coffin'][Math.floor(Math.random()*3)]);if(Math.random()<.35)c.equipment.sideL=survItem('latch');c.cargo[0]=survItem(survDef(c.equipment.left).ammo);if(c.cargo.length>1)c.cargo[1]=survItem(['rocketAmmo','miniAmmo','sniperAmmo','shell','rifleAmmo'][Math.floor(Math.random()*5)]);if(c.cargo.length>2)c.cargo[2]=survItem(Math.random()<.8?'badBat':'normalBat');}
+ c.equipment=Object.fromEntries(Object.keys(SURV_SLOTS).map(k=>[k,null]));c.cargo=Array(SURV_CARGO[c.spec.bodyClass]||4).fill(null);c.equipment.tank=survItem('stockTank');c.equipment.suspension=survItem('stockSuspension');c.equipment.battery=survItem(raider?(iaGameRand()<.8?'badBat':'normalBat'):'normalBat');c.weaponState={};c.baseSpec={...c.spec};
+ if(raider){const s=['shotgun','sawn','rifle','sniper','flame'][Math.floor(iaGameRand()*5)];c.equipment.left=survItem(s);if(iaGameRand()<.3)c.equipment.front=survItem(['hardhead','rugbyhead','coffin'][Math.floor(iaGameRand()*3)]);if(iaGameRand()<.35)c.equipment.sideL=survItem('latch');c.cargo[0]=survItem(survDef(c.equipment.left).ammo);if(c.cargo.length>1)c.cargo[1]=survItem(['rocketAmmo','miniAmmo','sniperAmmo','shell','rifleAmmo'][Math.floor(iaGameRand()*5)]);if(c.cargo.length>2)c.cargo[2]=survItem(iaGameRand()<.8?'badBat':'normalBat');}
  survApplySpec(c);
 }
 function survGet(c,slot){return survDef(c.equipment?.[slot]);}
@@ -46,9 +46,9 @@ function survSound(id,x,y){
  const att=Math.max(0,1-Math.hypot(x-player.x,y-player.y)/780)*(customRun?.survival?sv32SoundFactor(x,y,player.x,player.y):1);if(att<=0)return;
  try{
   const t=audioCtx.currentTime,energy=['rail','lightning'].includes(id),dur=id==='rail'?.25:id==='flame'?.23:id==='lightning'?.18:id==='rocket'?.38:id==='sniper'?.21:id==='shotgun'||id==='sawn'?.21:.09;
-  if(!survNoise){survNoise=audioCtx.createBuffer(1,Math.floor(audioCtx.sampleRate*.5),audioCtx.sampleRate);const a=survNoise.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1;}
-  const noise=audioCtx.createBufferSource(),filter=audioCtx.createBiquadFilter(),ng=audioCtx.createGain();noise.buffer=survNoise;filter.type='lowpass';filter.frequency.value=id==='flame'?680:id==='minigun'?2600:id==='rocket'?1200:energy?1900:3800;ng.gain.setValueAtTime((energy?.12:id==='flame'?.15:id==='minigun'?.07:.25)*att,t);ng.gain.exponentialRampToValueAtTime(.001,t+dur);noise.connect(filter).connect(ng).connect(audioMaster);noise.start(t,Math.random()*.10);noise.stop(t+dur);
-  const osc=audioCtx.createOscillator(),gain=audioCtx.createGain();osc.type=energy?'sawtooth':'triangle';osc.frequency.setValueAtTime(id==='rail'?980:id==='lightning'?220:id==='flame'?85:id==='rocket'?340:id==='sawn'?90:130+Math.random()*90,t);osc.frequency.exponentialRampToValueAtTime(id==='rail'?140:45,t+dur);gain.gain.setValueAtTime((energy?.12:.07)*att,t);gain.gain.exponentialRampToValueAtTime(.001,t+dur);osc.connect(gain).connect(audioMaster);osc.start(t);osc.stop(t+dur);
+  if(!survNoise){survNoise=audioCtx.createBuffer(1,Math.floor(audioCtx.sampleRate*.5),audioCtx.sampleRate);const a=survNoise.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=iaAudioRand()*2-1;}
+  const noise=audioCtx.createBufferSource(),filter=audioCtx.createBiquadFilter(),ng=audioCtx.createGain();noise.buffer=survNoise;filter.type='lowpass';filter.frequency.value=id==='flame'?680:id==='minigun'?2600:id==='rocket'?1200:energy?1900:3800;ng.gain.setValueAtTime((energy?.12:id==='flame'?.15:id==='minigun'?.07:.25)*att,t);ng.gain.exponentialRampToValueAtTime(.001,t+dur);noise.connect(filter).connect(ng).connect(audioMaster);noise.start(t,iaAudioRand()*.10);noise.stop(t+dur);
+  const osc=audioCtx.createOscillator(),gain=audioCtx.createGain();osc.type=energy?'sawtooth':'triangle';osc.frequency.setValueAtTime(id==='rail'?980:id==='lightning'?220:id==='flame'?85:id==='rocket'?340:id==='sawn'?90:130+iaAudioRand()*90,t);osc.frequency.exponentialRampToValueAtTime(id==='rail'?140:45,t+dur);gain.gain.setValueAtTime((energy?.12:.07)*att,t);gain.gain.exponentialRampToValueAtTime(.001,t+dur);osc.connect(gain).connect(audioMaster);osc.start(t);osc.stop(t+dur);
  }catch{}
 }
 function survWeaponDamage(c,t,n,point){if(!t.alive||t===c)return;damage(t,n,c,{x:point.x,y:point.y,weapon:true});}
@@ -67,7 +67,7 @@ function survSegment(c,x,y,a,len){
 function survTrace(c,x,y,a,d,slot){
  const damageValue=(1+(c.sv29CriticalFire||0))*d.damage/(d.pellets?Math.sqrt(d.pellets):1)*(d.energy?1+(survGet(c,'battery')?.power||0):1);
  if(d.id==='rail'){const q=survSegment(c,x,y,a,d.range);survFx.push({type:'rail',x,y,tx:q.x,ty:q.y,life:.15,max:.15});if(q.hit)survWeaponDamage(c,q.hit,damageValue,q);if(q.person)sv25HitPerson(q.person,damageValue);if(q.wall)sv25PropHit(q.wallObject,damageValue);if(q.hit||q.wall)spark(q.x,q.y,8,'#a0ecff',65);return;}
- const speed=d.pellets?650+Math.random()*150:d.id==='sniper'?1500:1050+Math.random()*160;
+ const speed=d.pellets?650+iaGameRand()*150:d.id==='sniper'?1500:1050+iaGameRand()*160;
  survShots.push({type:'bullet',c,x,y,a,v:speed,remaining:d.range,life:d.range/speed+.03,damage:damageValue,sourceSlot:slot,pellet:!!d.pellets,travel:0});
 }
 function survFire(c,slot,dt,held){
@@ -92,11 +92,11 @@ function survFire(c,slot,dt,held){
  if(d.id==='flareGun'){sv32FireFlare(c,target,angle,x,y);}else if(d.id==='tankTurret'){sv25Shell(c,c.turretA??c.a,target?.v);}else if(d.id==='rocket'){survShots.push({type:'rocket',c,x,y,a:angle,v:280,life:2.3,d,target:target?.v});}
  else if(d.flame){survFx.push({type:'flame',x,y,a:angle,range:d.range,life:.24,max:.24});for(const v of cars){if(v===c||!v.alive)continue;let dx=v.x-x,dy=v.y-y;if(Math.hypot(dx,dy)<d.range&&Math.abs(angleDiff(Math.atan2(dy,dx),angle))<d.spread+.16&&!survLineBlocked(x,y,v.x,v.y)){v.burn=10;v.burnSource=c;v.flameUntil=clock+.27;}}}
  else if(d.area){sv29Lightning(c,d,bd,bat);}
- else {survFx.push({type:'muzzle',x,y,a:angle,life:.075,max:.075,big:!!d.pellets||d.id==='sniper'});for(let i=0;i<(d.pellets||1);i++)survTrace(c,x,y,angle+(Math.random()-.5)*2*spread,d,slot);}
+ else {survFx.push({type:'muzzle',x,y,a:angle,life:.075,max:.075,big:!!d.pellets||d.id==='sniper'});for(let i=0;i<(d.pellets||1);i++)survTrace(c,x,y,angle+(iaGameRand()-.5)*2*spread,d,slot);}
  c.sv29CriticalFire=0;c.sv32ShotUntil=clock+.8;survSound(d.id,x,y);
 }
 function survCombatTick(dt,control={}){
- for(const c of cars){if(!c.equipment)continue;if(c.alive&&c.burn>0&&c.spawnShield<=0){c.burn=Math.max(0,c.burn-dt);c.burnDebt=(c.burnDebt||0)+dt*(clock<(c.flameUntil||0)?4:2);if(c.burnDebt>=.5){const n=sv32Damage(c,c.burnDebt*v33WeaponFactor(c,c.burnSource),c.burnSource,{weapon:true});c.burnDebt=0;const old=c.hp;c.hp=Math.max(0,c.hp-n);if(c.hp<=0){c.alive=false;noteElimination(c);spark(c.x,c.y,25,'#ff7e32',170);}if(old!==c.hp&&Math.random()<.4)smoke(c.x,c.y);}}
+ for(const c of cars){if(!c.equipment)continue;if(c.alive&&c.burn>0&&c.spawnShield<=0){c.burn=Math.max(0,c.burn-dt);c.burnDebt=(c.burnDebt||0)+dt*(clock<(c.flameUntil||0)?4:2);if(c.burnDebt>=.5){const n=sv32Damage(c,c.burnDebt*v33WeaponFactor(c,c.burnSource),c.burnSource,{weapon:true});c.burnDebt=0;const old=c.hp;c.hp=Math.max(0,c.hp-n);if(c.hp<=0){c.alive=false;noteElimination(c);spark(c.x,c.y,25,'#ff7e32',170);}if(old!==c.hp&&iaVfxRand()<.4)smoke(c.x,c.y);}}
   if(!c.alive||c.bossTank||c.tanker||c.storyParked||c.sv29Breakdown>0||c===player&&(customRun.sv29Push||c.sv32Changing))continue;
   for(const slot of ['left','right','roof','window','trunkWeapon']){const d=survGet(c,slot);if(!d||!['weapon','super'].includes(d.cat))continue;const target=survTarget(c,d,slot);if(target&&(c===player||c.alert)){target.v.targetedUntil=clock+.3;target.v.targetedBy=c;}const ai=c!==player&&c.alert&&!c.campPerson&&!c.sv32Scared&&!!target&&v33FireClear(c,target.v),pressed=!!(input.boost||survFirePad),steering=Math.abs(control.steer||0)>.08,selected=slot===survActiveSlot()||c===player&&c.equipment.roof?.id==='syncFire'&&c.equipment.left?.id===c.equipment.right?.id&&['left','right'].includes(slot)&&['left','right'].includes(survActiveSlot()),held=c===player?(slot==='window'?!!target&&(!steering&&!pressed||selected&&(pressed||settings.survAutoFire)):selected&&(pressed||settings.survAutoFire&&!!target)):ai;survFire(c,slot,dt,(d.id==='flareGun'?c===player?selected&&pressed:ai:held)&&!(c.stunnedUntil>clock));}
  }
@@ -109,11 +109,11 @@ function survCombatTick(dt,control={}){
   }
   if(p.target?.alive)p.a+=clamp(angleDiff(Math.atan2(p.target.y-p.y,p.target.x-p.x),p.a),-dt*4,dt*4);
   const q=survSegment(p.c,p.x,p.y,p.a,p.v*dt);p.x=q.x;p.y=q.y;p.life-=dt;
-  if(q.hit||q.wall||p.life<=0){if(q.wall)sv25PropHit(q.wallObject,p.d.damage);for(const v of cars)if(v!==p.c&&v.alive&&Math.hypot(v.x-p.x,v.y-p.y)<65)survWeaponDamage(p.c,v,p.d.damage*(1-Math.hypot(v.x-p.x,v.y-p.y)/100),p);spark(p.x,p.y,24,'#ff9c42',170);p.life=0;}else if(Math.random()<.25)smoke(p.x-Math.cos(p.a)*4,p.y-Math.sin(p.a)*4);
+  if(q.hit||q.wall||p.life<=0){if(q.wall)sv25PropHit(q.wallObject,p.d.damage);for(const v of cars)if(v!==p.c&&v.alive&&Math.hypot(v.x-p.x,v.y-p.y)<65)survWeaponDamage(p.c,v,p.d.damage*(1-Math.hypot(v.x-p.x,v.y-p.y)/100),p);spark(p.x,p.y,24,'#ff9c42',170);p.life=0;}else if(iaVfxRand()<.25)smoke(p.x-Math.cos(p.a)*4,p.y-Math.sin(p.a)*4);
  }
  survShots=survShots.filter(p=>p.life>0);
  survFx=survFx.filter(f=>(f.life-=dt)>0).slice(-250);
- for(const c of cars)if(c!==player&&!c.alive&&!c.lootDropped&&c.equipment){c.lootDropped=true;const items=[...c.cargo,...Object.values(c.equipment)].filter(i=>i&&!['stockTank','stockSuspension','trunkReserved'].includes(i.id));if(c.sv32Bigfoot){items.length=0;items.push(survItem('bigfootWheels'));sv32FinishEvent();}else if(c.bossTank){items.length=0;items.push(survItem('tankTurret'));}else if(c.faction&&Math.random()<.05){const ammo=survItem('tankShellAmmo');ammo.n=svInt(1,5);items.push(ammo);}if(items.length||c.cash>0)survLoot.push({x:c.x,y:c.y,items,car:c,cash:c.cash||0});}
+ for(const c of cars)if(c!==player&&!c.alive&&!c.lootDropped&&c.equipment){c.lootDropped=true;const items=[...c.cargo,...Object.values(c.equipment)].filter(i=>i&&!['stockTank','stockSuspension','trunkReserved'].includes(i.id));if(c.sv32Bigfoot){items.length=0;items.push(survItem('bigfootWheels'));sv32FinishEvent();}else if(c.bossTank){items.length=0;items.push(survItem('tankTurret'));}else if(c.faction&&iaGameRand()<.05){const ammo=survItem('tankShellAmmo');ammo.n=svInt(1,5);items.push(ammo);}if(items.length||c.cash>0)survLoot.push({x:c.x,y:c.y,items,car:c,cash:c.cash||0});}
 }
 function drawSurvivalWorld(g){
  if(!customRun?.survival)return;const c=player,slot=survActiveSlot(),weapon=survGet(c,slot),s=survGet(c,'sight');
@@ -124,7 +124,7 @@ function drawSurvivalWorld(g){
  }
  for(const p of survShots){g.save();g.translate(p.x,p.y);g.rotate(p.a);
   if(p.type==='bullet'){const len=Math.min(p.pellet?5:11,p.travel);g.strokeStyle=p.pellet?'#e9b47665':'#ffbd6f80';g.lineWidth=p.pellet?1.1:1.4;g.beginPath();g.moveTo(-len,0);g.lineTo(0,0);g.stroke();g.fillStyle='#fff1bc';g.beginPath();g.ellipse(0,0,p.pellet?1.35:2.5,p.pellet?1.05:1.3,0,0,TAU);g.fill();}
-  else{g.fillStyle='#d8dfda';g.fillRect(-7,-2,12,4);g.fillStyle='#ff954c';g.beginPath();g.moveTo(-6,-2);g.lineTo(-14-Math.random()*4,0);g.lineTo(-6,2);g.fill();g.fillStyle='#ddd0a4';g.beginPath();g.moveTo(5,-2);g.lineTo(9,0);g.lineTo(5,2);g.fill();}
+  else{g.fillStyle='#d8dfda';g.fillRect(-7,-2,12,4);g.fillStyle='#ff954c';g.beginPath();g.moveTo(-6,-2);g.lineTo(-14-iaVfxRand()*4,0);g.lineTo(-6,2);g.fill();g.fillStyle='#ddd0a4';g.beginPath();g.moveTo(5,-2);g.lineTo(9,0);g.lineTo(5,2);g.fill();}
   g.restore();
  }
  for(const f of survFx){g.save();const alpha=clamp(f.life/f.max,0,1);g.globalAlpha=alpha;

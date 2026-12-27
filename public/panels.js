@@ -3,7 +3,7 @@ let looseParts=[];
 function freshPanels(){return {hood:0,rear:0,left:0,right:0};}
 function detachable(c,kind){
  const L=c.spec.length/2,B=c.spec.width/2,front=kind==='hood',x=(front?1:-1)*L*.83,fx=Math.cos(c.a),fy=Math.sin(c.a);
- looseParts.push({x:c.x+fx*x,y:c.y+fy*x,a:c.a,vx:c.vx*.32+fx*(front?28:-32),vy:c.vy*.32+fy*(front?28:-32),spin:(Math.random()-.5)*5,w:front?L*.55:c.spec.bodyClass==='pickup'?5:L*.36,h:B*1.48,color:c.color});
+ looseParts.push({x:c.x+fx*x,y:c.y+fy*x,a:c.a,vx:c.vx*.32+fx*(front?28:-32),vy:c.vy*.32+fy*(front?28:-32),spin:(iaVfxRand()-.5)*5,w:front?L*.55:c.spec.bodyClass==='pickup'?5:L*.36,h:B*1.48,color:c.color});
  if(looseParts.length>48)looseParts.shift();
 }
 function panelImpact(c,n,point){
@@ -81,8 +81,8 @@ function drawHeadlights(g,c,now=performance.now()){
 }
 function exhaustPuff(c,dt){
  const dark=c.hp<=40;c.exPuff=(c.exPuff||0)+dt*(1.4+(c.throttle||0)*(dark?8:5));if(c.exPuff<1)return;c.exPuff-=1;
- const f=Math.cos(c.a),s=Math.sin(c.a),L=c.spec.length/2,B=c.spec.width/2,life=(dark?.75:.44)+Math.random()*.35;
- particles.push({x:c.x-f*(L+2)-s*B*.45,y:c.y-s*(L+2)+f*B*.45,vx:c.vx*.12-f*23,vy:c.vy*.12-s*23,life,max:life,size:(dark?4:2.8)+Math.random()*2,tire:true,exhaust:true,dark,smoke:true});
+ const f=Math.cos(c.a),s=Math.sin(c.a),L=c.spec.length/2,B=c.spec.width/2,life=(dark?.75:.44)+iaVfxRand()*.35;
+ particles.push({x:c.x-f*(L+2)-s*B*.45,y:c.y-s*(L+2)+f*B*.45,vx:c.vx*.12-f*23,vy:c.vy*.12-s*23,life,max:life,size:(dark?4:2.8)+iaVfxRand()*2,tire:true,exhaust:true,dark,smoke:true});
 }
 function drawTachometer(c){
  const cv=$('tachometer'),g=cv.getContext('2d'),w=cv.width,h=cv.height,cx=w/2,cy=h/2,R=100,red=c.redline||7000,rpm=c.rpm||880,max=red<5500?5:red>8000?10:8,now=performance.now();

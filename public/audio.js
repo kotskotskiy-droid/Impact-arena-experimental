@@ -25,7 +25,7 @@ function createVoice(key,destination=audioMaster){
  const source=audioCtx.createBufferSource(),gain=audioCtx.createGain();source.buffer=audioBuffers[key];source.loop=true;gain.gain.value=0;
  let pan=null;source.connect(gain);
  if(audioCtx.createStereoPanner){pan=audioCtx.createStereoPanner();gain.connect(pan).connect(destination);}else gain.connect(destination);
- source.start(0,Math.random()*source.buffer.duration);return {source,gain,pan,key};
+ source.start(0,iaAudioRand()*source.buffer.duration);return {source,gain,pan,key};
 }
 function disposeVoice(v){if(v){try{v.source.stop();}catch{}v.source.disconnect();v.gain.disconnect();v.pan?.disconnect();}}
 function smoothAudio(param,v,rate=.10){param.setTargetAtTime(v,audioCtx.currentTime,rate);}
