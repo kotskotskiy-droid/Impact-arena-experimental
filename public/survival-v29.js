@@ -35,8 +35,14 @@ function sv29Ground(m,i,j){
  return Object.keys(votes).sort((a,b)=>votes[b]-votes[a])[0]||'grass';
 }
 function sv29Surface(m,x,y){
- const d=mapDims(m),k=m.cells[clamp(Math.floor(y/MAP_CELL),0,d.rows-1)*d.cols+clamp(Math.floor(x/MAP_CELL),0,d.cols-1)]||'grass';
- const p=sv29PatchAt(m,x,y,'water')||sv29PatchAt(m,x,y,'mud');if(m.v34Vector&&!p){for(const type of ['asphalt','dirt'])if(m.roads.some(r=>r.type===type&&r.p.slice(1).some((b,i)=>v34DistSeg(x,y,r.p[i],b)<r.width/2)))return type;return 'grass';}return p?.k||(['water','mud'].includes(k)?sv29Ground(m,Math.floor(x/MAP_CELL),Math.floor(y/MAP_CELL)):k);
+ const d=mapDims(m),cx=clamp(Math.floor(x/MAP_CELL),0,d.cols-1),cy=clamp(Math.floor(y/MAP_CELL),0,d.rows-1),k=m.cells[cy*d.cols+cx]||'grass';
+ const p=sv29PatchAt(m,x,y,'water')||sv29PatchAt(m,x,y,'mud');
+ if(m.v34Vector&&!p){
+  if(typeof v34RoadSurfaceAt==='function')return v34RoadSurfaceAt(m,x,y)||'grass';
+  for(const type of ['asphalt','dirt'])for(let rI=0;rI<m.roads.length;rI++){const r=m.roads[rI];if(r.type!==type)continue;const hw=r.width*.5;for(let i=1;i<r.p.length;i++)if(v34DistSeg(x,y,r.p[i-1],r.p[i])<hw)return type;}
+  return 'grass';
+ }
+ return p?.k||(k==='water'||k==='mud'?sv29Ground(m,Math.floor(x/MAP_CELL),Math.floor(y/MAP_CELL)):k);
 }
 function sv29Path(g,patches,scale=1){
  g.beginPath();for(const p of patches){for(let n=0;n<24;n++){const a=n*TAU/24,r=p.rads[n]*scale,x=p.x+Math.cos(a)*p.rx*r,y=p.y+Math.sin(a)*p.ry*r;n?g.lineTo(x,y):g.moveTo(x,y);}g.closePath();}
