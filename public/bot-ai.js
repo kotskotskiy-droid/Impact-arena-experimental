@@ -11,15 +11,27 @@ function botBucket(context,action){const k=context+':'+action;return botLearning
 function learnBot(c,b,dist){if(!b.action)return;const damage=(c.stats?.damage||0)-b.damage,hpLost=b.hp-c.hp,approach=clamp((b.dist-dist)/300,-1,1);const reward=clamp(damage*.105-hpLost*.075+approach*.10+(c.hp>b.hp?.7:0)-(damage<.2&&['ram','flank','intercept'].includes(b.action)?.36:0),-3,3);if(!settings.botLearning)return;const rec=botBucket(b.context,b.action);rec.n=Math.min(rec.n+1,10000);rec.value+= (reward-rec.value)*Math.max(.045,1/rec.n);if(clock>botSaveAt+8){botSaveAt=clock;try{localStorage.setItem('impact-bot-learning-v2',JSON.stringify(botLearning));}catch{}}}
 function pickBattlePlan(c){
  const b=brain(c),iq=botIQ(),agg=botAgg(),speed=Math.hypot(c.vx,c.vy);
- let targets=cars.filter(t=>t!==c&&t.alive);if(!targets.length)return null;
- const seen=targets.map(t=>{let d=Math.hypot(t.x-c.x,t.y-c.y),err=Math.abs(angleDiff(Math.atan2(t.y-c.y,t.x-c.x),c.a)),rel=angleDiff(Math.atan2(c.y-t.y,c.x-t.x),t.a),side=1-Math.abs(Math.cos(rel));return {t,d,score:d+err*85*iq+(t.hp*.7-side*115)*iq-(t.id===c.lastHit&&clock-c.lastHitAt<5?70*agg:0)};}).sort((a,b)=>a.score-b.score);
- let t=seen[0].t;
+ let t=null,bestScore=Infinity;
+ const hasHit=clock-c.lastHitAt<5;
+ for(let i=0;i<cars.length;i++){
+  const v=cars[i];if(v===c||!v.alive)continue;
+  const dx=v.x-c.x,dy=v.y-c.y,d=Math.hypot(dx,dy),ang=Math.atan2(dy,dx);
+  const err=Math.abs(angleDiff(ang,c.a)),rel=angleDiff(Math.atan2(c.y-v.y,c.x-v.x),v.a),side=1-Math.abs(Math.cos(rel));
+  const score=d+err*85*iq+(v.hp*.7-side*115)*iq-(hasHit&&v.id===c.lastHit?70*agg:0);
+  if(t===null||score<bestScore){bestScore=score;t=v;}
+ }
+ if(!t)return null;
  if(b.action&&clock<b.until){let old=cars.find(v=>v.id===b.target&&v.alive);if(old)t=old;else b.until=0;}
  let d=Math.hypot(t.x-c.x,t.y-c.y);
- if(clock>=b.until||!b.action){learnBot(c,b,d);const repair=pickups.filter(p=>p.kind==='repair').sort((p,q)=>Math.hypot(p.x-c.x,p.y-c.y)-Math.hypot(q.x-c.x,q.y-c.y))[0],near=repair&&Math.hypot(repair.x-c.x,repair.y-c.y)<550;
+ if(clock>=b.until||!b.action){learnBot(c,b,d);
+ let repair=undefined,repairD=Infinity;
+ for(let i=0;i<pickups.length;i++){const p=pickups[i];if(p.kind!=='repair')continue;const d=Math.hypot(p.x-c.x,p.y-c.y);if(repair===undefined||d<repairD){repairD=d;repair=p;}}
+ const near=repair!==undefined&&repairD<550;
  const danger=c.hp<42,context=(danger?'low':c.hp<70?'mid':'high')+':'+(d<180?'close':'far')+':'+(c.spec.mass>1.3?'heavy':'light');
  const scores={ram:.4+agg*.8+(c.spec.mass>1.2?.24:0),flank:.25+iq*.9+(t.hp<55?.22:0),intercept:.28+iq*.8+(Math.hypot(t.vx,t.vy)>100?.35:0),evade:(danger?.9:.12)+(1-agg)*.7,repair:near&&c.hp<77?1.15+(100-c.hp)/65:-5};
- b.action=BOT_ACTIONS.map(a=>({a,s:scores[a]+(settings.botLearning?botBucket(context,a).value*iq*.85:0)+iaGameRand()*(.85-iq*.6)+(settings.botLearning?.10/Math.sqrt(1+botBucket(context,a).n):0)})).sort((a,b)=>b.s-a.s)[0].a;
+ let bestAct=BOT_ACTIONS[0],bestS=-Infinity;
+ for(let i=0;i<BOT_ACTIONS.length;i++){const a=BOT_ACTIONS[i],bk=settings.botLearning?botBucket(context,a):null,s=scores[a]+(bk?bk.value*iq*.85:0)+iaGameRand()*(.85-iq*.6)+(bk?.10/Math.sqrt(1+bk.n):0);if(i===0||s>bestS){bestS=s;bestAct=a;}}
+ b.action=bestAct;
  b.context=context;b.target=t.id;b.until=clock+2.4+iq*1.7+iaGameRand()*.7;b.started=clock;b.damage=c.stats?.damage||0;b.hp=c.hp;b.dist=d;b.attempts++;b.side=(iaGameRand()<.5?-1:1);b.phase=b.action==='flank'?'approach':'commit';b.repair=repair;
  }
  return {target:t,b,d};
@@ -28,12 +40,13 @@ function botSteer(c,tx,ty,dt,options={}){if(typeof v33NavSteer==="function"&&typ
  const b=brain(c),iq=botIQ(),agg=botAgg(),speed=Math.hypot(c.vx,c.vy),dist=Math.hypot(tx-c.x,ty-c.y),fx=Math.cos(c.a),fy=Math.sin(c.a);
  let desired=Math.atan2(ty-c.y,tx-c.x),avoid=0,nearest=Infinity;
  // Predict obstacle and wall intersections and steer around, rather than ramming scenery.
- for(const o of obstacles){const dx=o.x-c.x,dy=o.y-c.y,along=dx*fx+dy*fy,lat=-dx*fy+dy*fx,range=100+speed*(.20+iq*.45),radius=o.r+c.spec.width*.65+14;if(along>0&&along<range+radius&&Math.abs(lat)<radius){const weight=(1-along/(range+radius))*clamp((radius-Math.abs(lat))/radius,0,1);if(along<nearest){nearest=along;avoid=-(Math.sign(lat)||b.side)*weight*(1.2+iq);}}}
+ const obsRange=100+speed*(.20+iq*.45),carPad=c.spec.width*.65,avoidMul=1.2+iq;
+ for(let i=0;i<obstacles.length;i++){const o=obstacles[i],dx=o.x-c.x,dy=o.y-c.y,along=dx*fx+dy*fy;if(along<=0)continue;const radius=o.r+carPad+14,lim=obsRange+radius;if(along>=lim)continue;const lat=-dx*fy+dy*fx;if(Math.abs(lat)<radius){const weight=(1-along/lim)*clamp((radius-Math.abs(lat))/radius,0,1);if(along<nearest){nearest=along;avoid=-(Math.sign(lat)||b.side)*weight*avoidMul;}}}
  if(!options.track){let edge=80+speed*.27;if(c.x<edge&&fx<-.15||c.x>W-edge&&fx>.15||c.y<edge&&fy<-.15||c.y>H-edge&&fy>.15){desired=Math.atan2(H/2-c.y,W/2-c.x);if(speed<30&&b.reverse<=0)b.reverse=.65;}}
  desired+=avoid;
  // Other cars are obstacles in a race; in football avoid teammates, not opponents.
- if(options.avoidCars){for(const t of cars){if(t===c||!t.alive||(options.teamOnly&&t.team!==c.team))continue;const dx=t.x-c.x,dy=t.y-c.y,along=dx*fx+dy*fy,lat=-dx*fy+dy*fx;if(along>10&&along<105+speed*.18&&Math.abs(lat)<(t.spec.width+c.spec.width)*.6){desired-= (Math.sign(lat)||b.side)*(.25+iq*.48)*(1-along/(105+speed*.18));}}}
- const moved=Math.hypot(c.x-b.lastX,c.y-b.lastY);b.lastX=c.x;b.lastY=c.y;
+ if(options.avoidCars){const maxC=105+speed*.18,carAvoid=.25+iq*.48;for(let i=0;i<cars.length;i++){const t=cars[i];if(t===c||!t.alive||(options.teamOnly&&t.team!==c.team))continue;const dx=t.x-c.x,dy=t.y-c.y,along=dx*fx+dy*fy;if(along<=10||along>=maxC)continue;const lat=-dx*fy+dy*fx;if(Math.abs(lat)<(t.spec.width+c.spec.width)*.6){desired-=(Math.sign(lat)||b.side)*carAvoid*(1-along/maxC);}}}
+ b.lastX=c.x;b.lastY=c.y;
  if(speed<19&&dist>50)b.stuck+=dt;else b.stuck=Math.max(0,b.stuck-dt*2);
  if(b.stuck>1.25+(1-iq)*.9){b.reverse=.70+iaGameRand()*.4;b.stuck=0;b.side*=-1;}
  const err=angleDiff(desired,c.a);if(b.reverse>0){b.reverse-=dt;return {steer:clamp(-err*1.5||b.side,-1,1),gas:0,brake:speed>35?.55:.8,boost:false};}

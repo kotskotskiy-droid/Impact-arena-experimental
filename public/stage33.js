@@ -91,26 +91,87 @@ function v33Nearest(g,x,y,filter=null){let id=v33Cell(g,x,y);if(!g.blocked[id]&&
  for(let r=1;r<=18;r++){for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){if(Math.max(Math.abs(dx),Math.abs(dy))!==r)continue;const xx=cx+dx,yy=cy+dy;if(xx<0||yy<0||xx>=g.nx||yy>=g.ny)continue;const i=yy*g.nx+xx;if(g.blocked[i])continue;const p=v33CellPoint(g,i),d=Math.hypot(p.x-x,p.y-y);if(d<dist&&(!filter||filter(p))){dist=d;best=i;}}if(best>=0)return best;}return -1;
 }
 function v33Line(g,x,y,tx,ty){const dist=Math.hypot(tx-x,ty-y),n=Math.max(1,Math.ceil(dist/(g.step*.36)));for(let i=1;i<=n;i++){const t=i/n;if(g.blocked[v33Cell(g,lerp(x,tx,t),lerp(y,ty,t))])return false;}return true;}
+const _v33DX=[1,-1,0,0,1,1,-1,-1],_v33DY=[0,0,1,-1,1,-1,1,-1],_v33DC=[1,1,1,1,1.414,1.414,1.414,1.414];
+let _v33Dist=new Float32Array(0),_v33Prev=new Int32Array(0),_v33Seen=new Int32Array(0),_v33Closed=new Int32Array(0),_v33Stamp=0;
+let _v33HeapId=new Int32Array(256),_v33HeapF=new Float64Array(256);
+let _v33ObsStamp=new Int32Array(0),_v33ObsStampId=0;
+function _v33NextObsStamp(){
+ const len=obstacles.length;
+ if(_v33ObsStamp.length<len)_v33ObsStamp=new Int32Array(Math.max(len,_v33ObsStamp.length*2||64));
+ if(++_v33ObsStampId===0x7fffffff){_v33ObsStamp.fill(0);_v33ObsStampId=1;}
+ return _v33ObsStampId;
+}
 function v33Path(g,start,goal){
  if(start<0||goal<0||start===goal)return [];const a=v33CellPoint(g,start),b=v33CellPoint(g,goal);if(v33Line(g,a.x,a.y,b.x,b.y))return [goal];
- const len=g.nx*g.ny,dist=new Float32Array(len).fill(Infinity),prev=new Int32Array(len).fill(-1),closed=new Uint8Array(len),heap=[],gx=goal%g.nx,gy=Math.floor(goal/g.nx);
- const h=id=>Math.hypot(id%g.nx-gx,Math.floor(id/g.nx)-gy);
- const push=(id,f)=>{let at=heap.length;heap.push([id,f]);while(at){const p=(at-1)>>1;if(heap[p][1]<=f)break;heap[at]=heap[p];at=p;}heap[at]=[id,f];};
- const pop=()=>{const best=heap[0],last=heap.pop();if(heap.length){let at=0;while(at*2+1<heap.length){let k=at*2+1;if(k+1<heap.length&&heap[k+1][1]<heap[k][1])k++;if(heap[k][1]>=last[1])break;heap[at]=heap[k];at=k;}heap[at]=last;}return best[0];};
- dist[start]=0;push(start,h(start));let best=start,loops=0;
- while(heap.length&&loops++<6500){const id=pop();if(closed[id])continue;closed[id]=1;if(h(id)<h(best))best=id;if(id===goal){best=goal;break;}const x=id%g.nx,y=Math.floor(id/g.nx);
- for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){const xx=x+dx,yy=y+dy;if(xx<0||yy<0||xx>=g.nx||yy>=g.ny)continue;const k=yy*g.nx+xx;if(g.blocked[k]||closed[k]||dx&&dy&&(g.blocked[y*g.nx+xx]||g.blocked[yy*g.nx+x]))continue;
- const d=dist[id]+(dx&&dy?1.414:1);if(d>=dist[k])continue;dist[k]=d;prev[k]=id;push(k,d+h(k));}}
+ const nx=g.nx,ny=g.ny,len=nx*ny,blocked=g.blocked,gx=goal%nx,gy=Math.floor(goal/nx);
+ if(_v33Seen.length<len){const cap=Math.max(len,_v33Seen.length*2||1024);_v33Dist=new Float32Array(cap);_v33Prev=new Int32Array(cap);_v33Seen=new Int32Array(cap);_v33Closed=new Int32Array(cap);}
+ if(++_v33Stamp===0x7fffffff){_v33Seen.fill(0);_v33Closed.fill(0);_v33Stamp=1;}
+ const stamp=_v33Stamp,dist=_v33Dist,prev=_v33Prev,seen=_v33Seen,closed=_v33Closed;
+ let hLen=0;
+ const push=(id,f)=>{
+  if(hLen>=_v33HeapId.length){const cap=_v33HeapId.length*2,ni=new Int32Array(cap),nf=new Float64Array(cap);ni.set(_v33HeapId);nf.set(_v33HeapF);_v33HeapId=ni;_v33HeapF=nf;}
+  let at=hLen++;
+  while(at){const p=(at-1)>>1;if(_v33HeapF[p]<=f)break;_v33HeapId[at]=_v33HeapId[p];_v33HeapF[at]=_v33HeapF[p];at=p;}
+  _v33HeapId[at]=id;_v33HeapF[at]=f;
+ };
+ const pop=()=>{
+  const bestId=_v33HeapId[0];hLen--;
+  if(hLen){const lastId=_v33HeapId[hLen],lastF=_v33HeapF[hLen];let at=0;
+   while(at*2+1<hLen){let k=at*2+1;if(k+1<hLen&&_v33HeapF[k+1]<_v33HeapF[k])k++;if(_v33HeapF[k]>=lastF)break;_v33HeapId[at]=_v33HeapId[k];_v33HeapF[at]=_v33HeapF[k];at=k;}
+   _v33HeapId[at]=lastId;_v33HeapF[at]=lastF;
+  }
+  return bestId;
+ };
+ const h0=Math.hypot(start%nx-gx,Math.floor(start/nx)-gy);
+ seen[start]=stamp;dist[start]=0;prev[start]=-1;push(start,h0);
+ let best=start,bestH=h0,loops=0;
+ while(hLen&&loops++<6500){
+  const id=pop();if(closed[id]===stamp)continue;closed[id]=stamp;
+  const x=id%nx,y=Math.floor(id/nx),curH=Math.hypot(x-gx,y-gy);
+  if(curH<bestH){bestH=curH;best=id;}
+  if(id===goal){best=goal;break;}
+  const baseD=dist[id],row=y*nx;
+  for(let di=0;di<8;di++){
+   const dx=_v33DX[di],dy=_v33DY[di],xx=x+dx,yy=y+dy;
+   if(xx<0||yy<0||xx>=nx||yy>=ny)continue;
+   const k=yy*nx+xx;
+   if(blocked[k]||closed[k]===stamp||(dx&&dy&&(blocked[row+xx]||blocked[yy*nx+x])))continue;
+   const d=baseD+_v33DC[di];
+   if(seen[k]===stamp&&d>=dist[k])continue;
+   seen[k]=stamp;dist[k]=d;prev[k]=id;
+   push(k,d+Math.hypot(xx-gx,yy-gy));
+  }
+ }
  const path=[];for(let id=best;id!==start&&id>=0;id=prev[id])path.push(id);return path.reverse();
 }
+// Query the existing collision grid in original obstacle order. Sync before reading
+// (spawns can run before the first physics tick or immediately after a map shift).
+const _v33ObsCandidates=[];
+function _v33QueryObs(x,y,r){
+ if(obstacles.length<OBS_GRID_THRESHOLD||!Number.isFinite(r)||r<0)return null;
+ syncObstacleGrid();
+ const pad=r+1e-6,stamp=_v33NextObsStamp(),out=_v33ObsCandidates;out.length=0;
+ const x0=Math.floor((x-pad)/OBS_GRID_SIZE),x1=Math.floor((x+pad)/OBS_GRID_SIZE);
+ const y0=Math.floor((y-pad)/OBS_GRID_SIZE),y1=Math.floor((y+pad)/OBS_GRID_SIZE);
+ for(let cy=y0;cy<=y1;cy++)for(let cx=x0;cx<=x1;cx++){
+  const bucket=_obsGrid.get(_gridKey(cx,cy));if(!bucket)continue;
+  for(let k=0;k<bucket.length;k++){const i=bucket[k];if(_v33ObsStamp[i]===stamp)continue;_v33ObsStamp[i]=stamp;out.push(i);}
+ }
+ if(out.length>1)out.sort(_cmpNum);
+ return out;
+}
+const _v33RaySides=[-.87,0,.87];
 function v33Clearance(c,a,range,carsToo=true,except=null){
  const ca=Math.cos(a),sa=Math.sin(a),B=c.spec.width*.48,L=c.spec.length*.48;let hit=range;
- for(const o of obstacles){if(o.noCollision||Math.hypot(o.x-c.x,o.y-c.y)>range+o.r+L)continue;
-  for(const side of [-.87,0,.87]){const x=c.x+ca*L-sa*B*side,y=c.y+sa*L+ca*B*side;hit=Math.min(hit,svRayHit(o,x,y,ca,sa,hit,false));}
+ const bx=c.x+ca*L,by=c.y+sa*L,idxs=_v33QueryObs(c.x,c.y,range+L),len=idxs?idxs.length:obstacles.length;
+ for(let i=0;i<len;i++){
+  const o=obstacles[idxs?idxs[i]:i];if(o.noCollision||Math.hypot(o.x-c.x,o.y-c.y)>range+o.r+L)continue;
+  for(const side of _v33RaySides){const x=bx-sa*B*side,y=by+ca*B*side;hit=Math.min(hit,svRayHit(o,x,y,ca,sa,hit,false));}
  }
  // distance to world border from front bumper
- for(const [p,v,lo,hi] of [[c.x+ca*L,ca,M+B,W-M-B],[c.y+sa*L,sa,M+B,H-M-B]]){if(v>.001)hit=Math.min(hit,Math.max(0,(hi-p)/v));else if(v<-.001)hit=Math.min(hit,Math.max(0,(lo-p)/v));}
- if(carsToo)for(const v of cars){if(v===c||v===except||!v.alive)continue;const x=v.x-c.x,y=v.y-c.y,along=x*ca+y*sa,lat=Math.abs(x*sa-y*ca),rr=v.spec.width*.55+B; if(along>0&&lat<rr)hit=Math.min(hit,Math.max(0,along-L-v.spec.length*.38));}
+ if(ca>.001)hit=Math.min(hit,Math.max(0,(W-M-B-bx)/ca));else if(ca<-.001)hit=Math.min(hit,Math.max(0,(M+B-bx)/ca));
+ if(sa>.001)hit=Math.min(hit,Math.max(0,(H-M-B-by)/sa));else if(sa<-.001)hit=Math.min(hit,Math.max(0,(M+B-by)/sa));
+ if(carsToo)for(const v of cars){if(v===c||v===except||!v.alive)continue;const x=v.x-c.x,y=v.y-c.y,along=x*ca+y*sa;if(along<=0)continue;const lat=Math.abs(x*sa-y*ca),rr=v.spec.width*.55+B;if(lat<rr)hit=Math.min(hit,Math.max(0,along-L-v.spec.length*.38));}
  return hit;
 }
 function v33NavSteer(c,tx,ty,dt,options={}){
@@ -124,7 +185,7 @@ function v33NavSteer(c,tx,ty,dt,options={}){
  else{
   if((n.goal!==dest&&clock-n.at>.7)||!n.path?.length&&clock-n.at>1.3||clock-n.at>3.5||c.v33Contact>n.at&&clock-n.at>.7){n.path=v33Path(g,start,dest);n.goal=dest;n.at=clock;}
   if(blocked)point=v33CellPoint(g,start);
-  else{while(n.path?.length&&Math.hypot(c.x-v33CellPoint(g,n.path[0]).x,c.y-v33CellPoint(g,n.path[0]).y)<31)n.path.shift();if(n.path?.length){let index=0;for(let i=1;i<Math.min(9,n.path.length);i++){const p=v33CellPoint(g,n.path[i]);if(v33Line(g,c.x,c.y,p.x,p.y))index=i;else break;}point=v33CellPoint(g,n.path[index]);}else point=v33CellPoint(g,start);}
+  else{const nx=g.nx,st=g.step;while(n.path?.length){const pid=n.path[0],px=(pid%nx+.5)*st,py=(Math.floor(pid/nx)+.5)*st,dx=c.x-px,dy=c.y-py;if(Math.hypot(dx,dy)<31)n.path.shift();else break;}if(n.path?.length){let index=0;const lim=Math.min(9,n.path.length);for(let i=1;i<lim;i++){const pid=n.path[i],px=(pid%nx+.5)*st,py=(Math.floor(pid/nx)+.5)*st;if(v33Line(g,c.x,c.y,px,py))index=i;else break;}point=v33CellPoint(g,n.path[index]);}else point=v33CellPoint(g,start);}
  }
  let err=angleDiff(Math.atan2(point.y-c.y,point.x-c.x),c.a),look=clamp(65+speed*.6,85,220),front=v33Clearance(c,c.a,look,avoid),left=v33Clearance(c,c.a-.48,look,avoid),right=v33Clearance(c,c.a+.48,look,avoid);
  if(front<look*.65&&Math.abs(err)<.9){if(left>right+15)err-=.56*(1-front/look);else if(right>left+15)err+=.56*(1-front/look);}
@@ -150,11 +211,14 @@ function v33FireClear(c,v){if(!c.faction)return true;const dx=v.x-c.x,dy=v.y-c.y
 // Conservative spawn clearance, independent of the collision broad phase.
 function v33SpawnClear(x,y,radius,ignore=null){
  if(x<M+radius||y<M+radius||x>W-M-radius||y>H-M-radius)return false;
- for(const o of obstacles){if(o.noCollision)continue;const dx=x-o.x,dy=y-o.y;if(Math.hypot(dx,dy)>o.r+radius)continue;
+ const idxs=_v33QueryObs(x,y,radius),len=idxs?idxs.length:obstacles.length;
+ for(let i=0;i<len;i++){
+  const o=obstacles[idxs?idxs[i]:i];if(o.noCollision)continue;const dx=x-o.x,dy=y-o.y,d=Math.hypot(dx,dy);if(d>o.r+radius)continue;
   if(o.hx){const ca=Math.cos(o.a||0),sa=Math.sin(o.a||0);if(Math.hypot(Math.max(0,Math.abs(dx*ca+dy*sa)-o.hx),Math.max(0,Math.abs(-dx*sa+dy*ca)-o.hy))<radius)return false;}
-  else if(Math.hypot(dx,dy)<o.r+radius)return false;
+  else if(d<o.r+radius)return false;
  }
- return cars.every(c=>c===ignore||Math.hypot(x-c.x,y-c.y)>=radius+Math.hypot(c.spec.length,c.spec.width)*.5+5);
+ for(const c of cars)if(c!==ignore&&!(Math.hypot(x-c.x,y-c.y)>=radius+Math.hypot(c.spec.length,c.spec.width)*.5+5))return false;
+ return true;
 }
 function v33FindSpawn(x,y,spec,minDistance,ignore=null){
  const g=v33NavGrid(),radius=Math.hypot(spec.length,spec.width)*.5+4;let best=null,dist=Infinity;
