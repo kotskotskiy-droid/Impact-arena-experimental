@@ -24,8 +24,19 @@ function sv32Emitters(c){
  if(c.alive&&c.vx*co+c.vy*si<-3)for(const side of [-1,1]){const p=d.project(-d.L,side*d.B*.52,d.belt);lamp(p[0],p[1],Math.PI,65,.4,'#edf7ff',.72);}
  return out;
 }
-let sv32LightCache={stamp:-1,emit:[]};
-function sv32Lights(){if(sv32LightCache.stamp===clock&&sv32LightCache.map===customRun?.id)return sv32LightCache.emit;const emit=cars.filter(c=>!c.sv32Gone).flatMap(c=>sv32Emitters(c));sv32LightCache={stamp:clock,map:customRun?.id,emit};return emit;}
+let sv32LightCache={stamp:-1,map:undefined,emit:[]};
+function sv32Lights(){
+ const map=customRun?.id;
+ if(sv32LightCache.stamp===clock&&sv32LightCache.map===map)return sv32LightCache.emit;
+ const emit=sv32LightCache.emit;emit.length=0;
+ for(let i=0;i<cars.length;i++){
+  const c=cars[i];if(c.sv32Gone)continue;
+  const list=sv32Emitters(c);
+  for(let k=0;k<list.length;k++)emit.push(list[k]);
+ }
+ sv32LightCache.stamp=clock;sv32LightCache.map=map;
+ return emit;
+}
 function sv32BeamClip(g,l){v34BeamClip(g,l);}
 function sv32Beam(g,l,mask=false){v34Beam(g,l,mask);}
 function sv32Pool(g,x,y,r,alpha,color='#000000'){
@@ -34,12 +45,20 @@ function sv32Pool(g,x,y,r,alpha,color='#000000'){
 function sv32FlareRad(f){return f.age<4?0:f.age<19?Math.max(30,150-(f.age-4)*8)*SV32_M:f.age<24?15*SV32_M:0;}
 function sv32LightAt(x,y,c){
  const darkness=v33Darkness();if(darkness<.03)return true;
- if(c){const ambient=20+(1-darkness)**1.5*(c===player?Math.hypot(view.w,view.h)/view.s:490);if(Math.hypot(c.x-x,c.y-y)<ambient*sv29WeatherVision())return true;}
- for(const f of customRun.sv32Flares||[])if(Math.hypot(x-f.x,y-f.y)<sv32FlareRad(f)&&!svRayBlocked(f.x,f.y,x,y,false))return true;
- for(const l of sv32Lights()){const dx=x-l.x,dy=y-l.y,d=Math.hypot(dx,dy);if(d<l.r*.94&&Math.abs(angleDiff(Math.atan2(dy,dx),l.a))<l.arc&&v34Clear(l.x,l.y,x,y,l.owner,c))return true;}
+ const wv=sv29WeatherVision();
+ if(c){const ambient=(20+(1-darkness)**1.5*(c===player?Math.hypot(view.w,view.h)/view.s:490))*wv,dx=c.x-x,dy=c.y-y;if(dx*dx+dy*dy<ambient*ambient)return true;}
+ const flares=customRun.sv32Flares;
+ if(flares)for(let i=0;i<flares.length;i++){const f=flares[i],fr=sv32FlareRad(f);if(fr<=0)continue;const dx=x-f.x,dy=y-f.y;if(dx*dx+dy*dy<fr*fr&&!svRayBlocked(f.x,f.y,x,y,false))return true;}
+ const lights=sv32Lights();
+ for(let i=0;i<lights.length;i++){const l=lights[i],dx=x-l.x,dy=y-l.y,maxR=l.r*.94;if(dx*dx+dy*dy>=maxR*maxR)continue;if(Math.abs(angleDiff(Math.atan2(dy,dx),l.a))<l.arc&&v34Clear(l.x,l.y,x,y,l.owner,c))return true;}
  return false;
 }
-function sv32Sight(c,x,y){const dx=x-c.x,dy=y-c.y,d=Math.hypot(dx,dy),a=Math.atan2(dy,dx);if(c===player&&d>sv29ScreenRay(c,a,sv29WeatherVision()))return false;if(c!==player&&d>490*sv29WeatherVision()*(c.spec.bodyClass==='van'&&Math.abs(angleDiff(a,c.a))>.85?.76:1))return false;return v34Clear(c.x,c.y,x,y,c)&&sv32LightAt(x,y,c);}
+function sv32Sight(c,x,y){
+ const dx=x-c.x,dy=y-c.y,wv=sv29WeatherVision(),d2=dx*dx+dy*dy;
+ if(c!==player){const maxR=490*wv;if(d2>maxR*maxR)return false;if(c.spec.bodyClass==='van'&&Math.abs(angleDiff(Math.atan2(dy,dx),c.a))>.85&&d2>(maxR*.76)*(maxR*.76))return false;}
+ else{const d=Math.sqrt(d2);if(d>sv29ScreenRay(c,Math.atan2(dy,dx),wv))return false;}
+ return v34Clear(c.x,c.y,x,y,c)&&sv32LightAt(x,y,c);
+}
 function sv32GroundLights(g){v34GroundLights(g);}
 function sv32NightMask(q,g,scale,night,flash){v34NightMask(q,g,scale,night,flash);}
 function sv32SeesLight(c,v){if(v33Darkness()<.2||v.lightsOff||!v.alive||Math.hypot(v.x-c.x,v.y-c.y)>v33LightNotice(v))return false;for(const l of sv32Emitters(v)){for(const t of [.40,.72,.92]){const x=l.x+Math.cos(l.a)*l.r*t,y=l.y+Math.sin(l.a)*l.r*t;if(Math.hypot(c.x-x,c.y-y)<260&&v34Clear(l.x,l.y,x,y,v)&&v34Clear(c.x,c.y,x,y,c))return true;}}return false;}
