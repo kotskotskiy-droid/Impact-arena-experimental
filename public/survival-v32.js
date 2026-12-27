@@ -106,7 +106,7 @@ for(const [id,name,slot] of [['chupaFront','Клыки ЧупаКаприса ·
 function sv32Brut(c){const e=c.equipment||{},w={shotgun:5,sawn:20,pistol:1,rifle:6,sniper:10,smg:3},a={hardhead:2,rugbyhead:4,coffin:6,heaven:8,ironass:2,rugbyass:4,grave:6,hell:8,latch:2,private:4,hermit:6};let b=100+(survGet(c,'exhaust')?.brut||0)+(survGet(c,'wheels')?.brut||0);
  b+=e.left?.id&&e.left.id===e.right?.id?4:(w[e.left?.id]||0)+(w[e.right?.id]||0);for(const slot of ['front','rear','sideL','sideR'])b+=a[e[slot]?.id]||survGet(c,slot)?.brut||0;if(e.front?.id==='heaven'&&e.rear?.id==='hell')b+=4;
  b+=survGet(c,'roof')?.cat==='super'?7:e.roof?.id==='lightbar'?4:e.roof?.id==='fogBar'?6:0;if(e.window)b+=2+(w[e.window.id]||0);if(e.trunkWeapon)b+=w[e.trunkWeapon.id]||0;if(c.sv32RevUntil>clock)b+=c.sv32RevBrut||0;return b;}
-function sv32Fear(c,dt){const p=player;if(!c.alert||c.sv32Chupa||c.bossTank||c.sv32Bigfoot||customRun.root===SURV_RANGE)return null;const near=cars.filter(v=>v!==p&&v.alive&&v.alert&&svHostile(v,p)&&Math.hypot(v.x-p.x,v.y-p.y)<430),b=sv32Brut(p),n=near.length,dist=Math.hypot(c.x-p.x,c.y-p.y);if(n>=3||dist>460){c.sv32Scared=false;c.sv32FearRolled=false;return null;}if(b<120||n===2&&b<130)return null;if(!c.sv32FearRolled&&dist<315){c.sv32FearRolled=true;const weak=c.hp*c.spec.mass*(c.equipment?.roof?1.35:1)<p.hp*p.spec.mass*1.25;if(weak&&iaGameRand()<Math.min(1,(b-100)/100)){c.sv32Scared=true;notify('БРУТ '+b+' · ПРОТИВНИК ОТСТУПАЕТ');}}if(!c.sv32Scared)return null;const a=Math.atan2(c.y-p.y,c.x-p.x);return botSteer(c,clamp(c.x+Math.cos(a)*350,M+50,W-M-50),clamp(c.y+Math.sin(a)*350,M+50,H-M-50),dt,{speed:220,avoidCars:true});}
+function sv32Fear(c,dt){const p=player;if(!c.alert||c.sv32Chupa||c.bossTank||c.sv32Bigfoot||customRun.root===SURV_RANGE)return null;let n;if(iaOptNav){n=0;for(const v of cars)if(v!==p&&v.alive&&v.alert&&svHostile(v,p)&&Math.hypot(v.x-p.x,v.y-p.y)<430)n++;}else n=cars.filter(v=>v!==p&&v.alive&&v.alert&&svHostile(v,p)&&Math.hypot(v.x-p.x,v.y-p.y)<430).length;const b=sv32Brut(p),dist=Math.hypot(c.x-p.x,c.y-p.y);if(n>=3||dist>460){c.sv32Scared=false;c.sv32FearRolled=false;return null;}if(b<120||n===2&&b<130)return null;if(!c.sv32FearRolled&&dist<315){c.sv32FearRolled=true;const weak=c.hp*c.spec.mass*(c.equipment?.roof?1.35:1)<p.hp*p.spec.mass*1.25;if(weak&&iaGameRand()<Math.min(1,(b-100)/100)){c.sv32Scared=true;notify('БРУТ '+b+' · ПРОТИВНИК ОТСТУПАЕТ');}}if(!c.sv32Scared)return null;const a=Math.atan2(c.y-p.y,c.x-p.x);return botSteer(c,clamp(c.x+Math.cos(a)*350,M+50,W-M-50),clamp(c.y+Math.sin(a)*350,M+50,H-M-50),dt,{speed:220,avoidCars:true});}
 function sv32FireFlare(c,target,angle,x,y){
  if(target){const q=survSegment(c,x,y,angle,190);if(q.hit){q.hit.burn=10;q.hit.burnSource=c;q.hit.flameUntil=clock+.2;spark(q.x,q.y,12,'#ff9b43',77);}survFx.push({type:'muzzle',x,y,a:angle,life:.15,max:.15,big:true});return;}
  const f={x:c.x,y:c.y,age:0,called:false,color:svPick(['#ff4b3b','#ffd78b','#96e7ff','#8aff9e','#e9b3ff'])};(customRun.sv32Flares??=[]).push(f);notify('СИГНАЛЬНАЯ РАКЕТА · 4 С');
@@ -174,7 +174,10 @@ function sv32WorldTick(r,dt){
 function sv32SpecialAI(c,dt){
  if(c.sv32Bigfoot)return v34Bigfoot(c,dt);
  if(!c.sv32Chupa)return null;
- const p=player,n=cars.filter(v=>v!==c&&v.alive&&Math.hypot(c.x-v.x,c.y-v.y)<450&&sv32Sight(c,v.x,v.y)).length;
+ const p=player;let n;if(iaOptNav){
+  // Do NOT exit after 3: later sight tests can be the first light snapshot of a tick.
+  n=0;for(const v of cars)if(v!==c&&v.alive&&Math.hypot(c.x-v.x,c.y-v.y)<450&&sv32Sight(c,v.x,v.y))n++;
+ }else n=cars.filter(v=>v!==c&&v.alive&&Math.hypot(c.x-v.x,c.y-v.y)<450&&sv32Sight(c,v.x,v.y)).length;
  if(n>2&&!c.sv32Escape){c.sv32Escape=clock;c.alert=false;customRun.map.sv32ChupaDone=true;sv32FinishEvent();notify('ЧУПАКАПРИС СКРЫВАЕТСЯ');}
  if(c.sv32Escape){const a=Math.atan2(c.y-p.y,c.x-p.x);c.spec.speed=Math.max(c.spec.speed,410);return botSteer(c,clamp(c.x+Math.cos(a)*550,M+45,W-M-45),clamp(c.y+Math.sin(a)*550,M+45,H-M-45),dt,{speed:410,avoidCars:true});}
  return botSteer(c,p.x+p.vx*.45,p.y+p.vy*.45,dt,{speed:290,avoidCars:false});

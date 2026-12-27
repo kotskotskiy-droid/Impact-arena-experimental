@@ -49,8 +49,13 @@ function v33Atmosphere(g,now){
  const twilight=v33Twilight();if(twilight>.01){const glow=g.createLinearGradient(0,0,view.w,view.h);glow.addColorStop(0,'rgba(255,159,83,'+(.19*twilight)+')');glow.addColorStop(1,'rgba(79,101,182,'+(.15*twilight)+')');g.fillStyle=glow;g.fillRect(0,0,view.w,view.h);}
  if(weights.fog>.001){g.fillStyle='rgba(160,176,183,'+weights.fog*(.23-.10*dark)+')';g.fillRect(0,0,view.w,view.h);}
  const rain=(weights.rain||0)+(weights.storm||0),snow=weights.snow||0,storm=weights.storm||0,t=now/1000;
+ if(iaOptWeather){
+ if(rain>.005){g.save();g.fillStyle='rgba(93,119,138,'+rain*(.10-.04*dark)+')';g.fillRect(0,0,view.w,view.h);const count=Math.min(svRainDrops.length,Math.ceil(view.w*view.h/1900*(1+storm*.7))),wind=r.sv29Wind,vx=-.115+(wind?.strength||0)*.05*Math.cos(wind?.a||0),vw=view.w,vh=view.h,shade=1-dark*.35;g.strokeStyle='#d2e5f2';for(let i=0;i<count;i++){const p=svRainDrops[i],x=((p.x+t*p.v*vx)%1+1)%1*vw,y=(p.y+t*p.v*.63)%1*vh;g.globalAlpha=rain*p.a*shade;g.lineWidth=.45+p.phase*.45;g.beginPath();g.moveTo(x,y);g.lineTo(x-3-p.len*.35,y+7+p.len*.75+storm*6);g.stroke();}g.restore();}
+ if(snow>.005){g.save();const count=Math.min(500,Math.ceil(view.w*view.h/2300)),vw=view.w,vh=view.h,shade=1-dark*.45;g.fillStyle='#eef4f8';for(let i=0;i<count;i++){const p=svRainDrops[i],x=((p.x+t*p.v*.013)%1+1)%1*vw+Math.sin(t+p.phase*TAU)*7,y=(p.y+t*p.v*.035)%1*vh;g.globalAlpha=snow*p.a*shade;g.beginPath();g.arc(x,y,.8+p.phase*1.9,0,TAU);g.fill();}g.restore();}
+ }else{
  if(rain>.005){g.save();g.fillStyle='rgba(93,119,138,'+rain*(.10-.04*dark)+')';g.fillRect(0,0,view.w,view.h);const count=Math.min(svRainDrops.length,Math.ceil(view.w*view.h/1900*(1+storm*.7))),wind=r.sv29Wind;for(let i=0;i<count;i++){const p=svRainDrops[i],x=((p.x+t*p.v*(-.115+(wind?.strength||0)*.05*Math.cos(wind?.a||0)))%1+1)%1*view.w,y=(p.y+t*p.v*.63)%1*view.h;g.globalAlpha=rain*p.a*(1-dark*.35);g.strokeStyle='#d2e5f2';g.lineWidth=.45+p.phase*.45;g.beginPath();g.moveTo(x,y);g.lineTo(x-3-p.len*.35,y+7+p.len*.75+storm*6);g.stroke();}g.restore();}
  if(snow>.005){g.save();const count=Math.min(500,Math.ceil(view.w*view.h/2300));for(let i=0;i<count;i++){const p=svRainDrops[i],x=((p.x+t*p.v*.013)%1+1)%1*view.w+Math.sin(t+p.phase*TAU)*7,y=(p.y+t*p.v*.035)%1*view.h;g.globalAlpha=snow*p.a*(1-dark*.45);g.fillStyle='#eef4f8';g.beginPath();g.arc(x,y,.8+p.phase*1.9,0,TAU);g.fill();}g.restore();}
+ }
  if(flash>0){g.fillStyle='rgba(215,232,255,'+flash*.16+')';g.fillRect(0,0,view.w,view.h);}
 }
 function v33WeaponFactor(c,attacker){return .9*.96*(c!==player&&attacker&&attacker!==player&&c.faction&&c.faction===attacker.faction? .5:1);}
@@ -205,7 +210,7 @@ function v33Path(g,start,goal){
 // Query the existing collision grid in original obstacle order. Sync before reading
 // (spawns can run before the first physics tick or immediately after a map shift).
 const _v33ObsCandidates=[];
-function _v33QueryObs(x,y,r){
+function _v33QueryObs(x,y,r,sorted=true){
  if(obstacles.length<OBS_GRID_THRESHOLD||!Number.isFinite(r)||r<0)return null;
  syncObstacleGrid();
  const pad=r+1e-6,stamp=_v33NextObsStamp(),out=_v33ObsCandidates;out.length=0;
@@ -215,13 +220,13 @@ function _v33QueryObs(x,y,r){
   const bucket=_obsGrid.get(_gridKey(cx,cy));if(!bucket)continue;
   for(let k=0;k<bucket.length;k++){const i=bucket[k];if(_v33ObsStamp[i]===stamp)continue;_v33ObsStamp[i]=stamp;out.push(i);}
  }
- if(out.length>1)out.sort(_cmpNum);
+ if(sorted&&out.length>1)out.sort(_cmpNum);
  return out;
 }
 const _v33RaySides=[-.87,0,.87];
 function v33Clearance(c,a,range,carsToo=true,except=null){
  const ca=Math.cos(a),sa=Math.sin(a),B=c.spec.width*.48,L=c.spec.length*.48;let hit=range;
- const bx=c.x+ca*L,by=c.y+sa*L,idxs=_v33QueryObs(c.x,c.y,range+L),len=idxs?idxs.length:obstacles.length;
+ const bx=c.x+ca*L,by=c.y+sa*L,idxs=_v33QueryObs(c.x,c.y,range+L,!iaOptNav),len=idxs?idxs.length:obstacles.length;
  for(let i=0;i<len;i++){
   const o=obstacles[idxs?idxs[i]:i];if(o.noCollision||Math.hypot(o.x-c.x,o.y-c.y)>range+o.r+L)continue;
   for(const side of _v33RaySides){const x=bx-sa*B*side,y=by+ca*B*side;hit=Math.min(hit,svRayHit(o,x,y,ca,sa,hit,false));}
@@ -269,7 +274,7 @@ function v33FireClear(c,v){if(!c.faction)return true;const dx=v.x-c.x,dy=v.y-c.y
 // Conservative spawn clearance, independent of the collision broad phase.
 function v33SpawnClear(x,y,radius,ignore=null){
  if(x<M+radius||y<M+radius||x>W-M-radius||y>H-M-radius)return false;
- const idxs=_v33QueryObs(x,y,radius),len=idxs?idxs.length:obstacles.length;
+ const idxs=_v33QueryObs(x,y,radius,!iaOptNav),len=idxs?idxs.length:obstacles.length;
  for(let i=0;i<len;i++){
   const o=obstacles[idxs?idxs[i]:i];if(o.noCollision)continue;const dx=x-o.x,dy=y-o.y,d=Math.hypot(dx,dy);if(d>o.r+radius)continue;
   if(o.hx){const ca=Math.cos(o.a||0),sa=Math.sin(o.a||0);if(Math.hypot(Math.max(0,Math.abs(dx*ca+dy*sa)-o.hx),Math.max(0,Math.abs(-dx*sa+dy*ca)-o.hy))<radius)return false;}
@@ -312,11 +317,19 @@ function v33Tactics(c,dt){
  }
  c.v33AmbushWaiting=false;if(event.type==='ambush'&&(clock>=event.until||dist<=130)){event.type='attack';c.factionTarget=p;c.alert=true;c.seenAt=clock;c.lastKnown={x:p.x,y:p.y};}return null;
 }
+function v33LitByLight(c){
+ // Lazy call at the original point of use; earlier bots may fire and mutate the world.
+ const lights=sv32Lights();for(let i=0;i<lights.length;i++){const l=lights[i],dx=c.x-l.x,dy=c.y-l.y,d=Math.hypot(dx,dy);
+  if(!(d>20&&d<l.r)||l.owner===c)continue;
+  const col=l.color;if(col!=='#eaf5ff'&&col!=='#eefaff'&&col!=='#ffe28a'&&col!=='#e9f7ff'&&col!=='#ffd25a'&&col!=='#ff2724')continue;
+  if(Math.abs(angleDiff(Math.atan2(dy,dx),l.a))<l.arc*.8&&v34Clear(l.x,l.y,c.x,c.y,l.owner,c))return true;
+ }return false;
+}
 function v33WorldTick(r,dt){
  const w=svWeather();r.v33WeatherWeights??={[w]:1};let sum=0;for(const k of V33_WEATHERS){const x=lerp(r.v33WeatherWeights[k]||0,k===w?1:0,1-Math.exp(-dt/3));r.v33WeatherWeights[k]=x;sum+=x;}if(sum>0)for(const k of V33_WEATHERS)r.v33WeatherWeights[k]/=sum;
  player.spawnShield=Math.max(0,(r.v33GraceUntil||0)-clock);
  if((r.v33PerceptionAt||0)>clock)return;r.v33PerceptionAt=clock+.13;const dark=v33Darkness(),p=player;
- for(const c of cars){if(c===p||!c.alive||!c.faction||c.bossTank)continue;const last=c.v33Lit||false,dist=Math.hypot(c.x-p.x,c.y-p.y),lit=dark>.55&&sv32Lights().some(l=>{const dx=c.x-l.x,dy=c.y-l.y;return Math.hypot(dx,dy)>20&&Math.hypot(dx,dy)<l.r&&l.owner!==c&&['#eaf5ff','#eefaff','#ffe28a','#e9f7ff','#ffd25a','#ff2724'].includes(l.color)&&Math.abs(angleDiff(Math.atan2(dy,dx),l.a))<l.arc*.8&&v34Clear(l.x,l.y,c.x,c.y,l.owner,c);});
+ for(const c of cars){if(c===p||!c.alive||!c.faction||c.bossTank)continue;const last=c.v33Lit||false,dist=Math.hypot(c.x-p.x,c.y-p.y),lit=dark>.55&&(iaOptNav?v33LitByLight(c):sv32Lights().some(l=>{const dx=c.x-l.x,dy=c.y-l.y;return Math.hypot(dx,dy)>20&&Math.hypot(dx,dy)<l.r&&l.owner!==c&&['#eaf5ff','#eefaff','#ffe28a','#e9f7ff','#ffd25a','#ff2724'].includes(l.color)&&Math.abs(angleDiff(Math.atan2(dy,dx),l.a))<l.arc*.8&&v34Clear(l.x,l.y,c.x,c.y,l.owner,c);}));
  if(dark>.55&&!lit&&c.lightsOff)c.v33Adapted=(c.v33Adapted||0)+.13;else if(!lit)c.v33Adapted=Math.max(0,(c.v33Adapted||0)-.13);
  if(lit&&!last&&c.v33Adapted>2){c.v33BlindUntil=clock+.5;c.v33Adapted=0;}
  c.v33Lit=lit;const surprise=(lit&&!last&&dist<300&&p.sv32RevUntil>clock)||(p.sv32ShotUntil>clock&&dist<260&&!c.alert)||(p.sv32RevUntil>clock&&dist<200&&!c.alert&&sv32SoundFactor(c.x,c.y,p.x,p.y)>.5);

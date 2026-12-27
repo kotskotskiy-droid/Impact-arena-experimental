@@ -16,6 +16,10 @@ function svObstacle(o){
 }
 function svRayHit(o,x,y,dx,dy,max,vision=false){
  if(o.noCollision&&!vision)return Infinity;if(o.hx){const ca=Math.cos(o.a),sa=Math.sin(o.a),rx=x-o.x,ry=y-o.y,p=rx*ca+ry*sa,q=-rx*sa+ry*ca,u=dx*ca+dy*sa,v=-dx*sa+dy*ca;let lo=0,hi=max;
+  if(iaOptNav){
+   if(Math.abs(u)<1e-8){if(Math.abs(p)>o.hx)return Infinity;}else{let a=(-o.hx-p)/u,b=(o.hx-p)/u;if(a>b){const tmp=a;a=b;b=tmp;}lo=Math.max(lo,a);hi=Math.min(hi,b);if(lo>hi)return Infinity;}
+   if(Math.abs(v)<1e-8){if(Math.abs(q)>o.hy)return Infinity;}else{let a=(-o.hy-q)/v,b=(o.hy-q)/v;if(a>b){const tmp=a;a=b;b=tmp;}lo=Math.max(lo,a);hi=Math.min(hi,b);if(lo>hi)return Infinity;}return lo;
+  }
   for(const [s,t,h] of [[p,u,o.hx],[q,v,o.hy]]){if(Math.abs(t)<1e-8){if(Math.abs(s)>h)return Infinity;}else{let a=(-h-s)/t,b=(h-s)/t;if(a>b)[a,b]=[b,a];lo=Math.max(lo,a);hi=Math.min(hi,b);if(lo>hi)return Infinity;}}return lo;
  }
  const r=vision&&o.visionR||o.r,rx=o.x-x,ry=o.y-y,t=rx*dx+ry*dy,side=rx*dy-ry*dx;if(vision&&o.visionR&&Math.hypot(rx,ry)<r)return Infinity;if(t+r<0||Math.abs(side)>=r)return Infinity;const a=Math.max(0,t-Math.sqrt(r*r-side*side));return a<=max?a:Infinity;
@@ -68,6 +72,7 @@ function svReveal(){
  const d=mapDims(m),p=player,span=Math.hypot(view.w,view.h)/view.s,rad=Math.ceil(span/MAP_CELL),cx=Math.floor(p.x/MAP_CELL),cy=Math.floor(p.y/MAP_CELL);
  r.discovered??={};const set=r.discovered[r.id]??(r.discovered[r.id]=new Set());
  const near=obstacles.filter(o=>Math.hypot(o.x-p.x,o.y-p.y)<span+o.r+(o.visionR||0));
+ v34BeginPass();try{
  for(let y=Math.max(0,cy-rad);y<=Math.min(d.rows-1,cy+rad);y++)for(let x=Math.max(0,cx-rad);x<=Math.min(d.cols-1,cx+rad);x++){
   const idx=y*d.cols+x;if(set.has(idx))continue;
   const tx=(x+.5)*MAP_CELL,ty=(y+.5)*MAP_CELL,dx=tx-p.x,dy=ty-p.y,len=Math.hypot(dx,dy),a=Math.atan2(dy,dx);
@@ -78,6 +83,7 @@ function svReveal(){
   if(len>0&&len<=sv29ScreenRay(p,a,sv29WeatherVision())&&sv32LightAt(o.x-(dx/len)*(len-front),o.y-(dy/len)*(len-front),p)&&!near.some(b=>b.object!==o&&svRayHit(b,p.x,p.y,dx/len,dy/len,Math.max(0,front-3),true)<front-3))set.add(Math.floor(o.y/MAP_CELL)*d.cols+Math.floor(o.x/MAP_CELL));
  }
  set.add(cy*d.cols+cx);
+ }finally{v34EndPass();}
 }
 function svVisionPolygon(q,c,rangeFn){
  const now=performance.now(),key=[svNight(),svWeather(),customRun.id,Math.round(view.s*100),view.w,view.h,Math.round(view.rotation*25),Math.round(view.cx/12),Math.round(view.cy/12),Math.round(c.x/10),Math.round(c.y/10),Math.round(c.a*20)].join('|');let cached=c.sv29VisionCache;if(cached?.key===key&&now-cached.time<160){q.beginPath();cached.points.forEach(([x,y],i)=>i?q.lineTo(x,y):q.moveTo(x,y));q.closePath();return;}

@@ -84,7 +84,7 @@ function showMenuScreen(screen){$('sportNotice').hidden=true;
  $('heading').innerHTML=home?'IMPACT <em>ARENA</em>':garage?'ГАРАЖ':'ВЫБОР РЕЖИМА';
  $('eyebrow').hidden=!home;$('eyebrow').textContent='';$('descr').hidden=home||garage;$('descr').textContent='Настрой заезд или подключись к онлайн-комнате.';
  $('play').textContent=home?'Играть':'НАЧАТЬ ЗАЕЗД';$('menuBack').textContent=garage?'ГОТОВ':'Назад';
- $('note').textContent=home?'Выбрано: '+VEHICLES[settings.vehicle].model+' · v33.1.1-perf4':garage?'Машина, цвет и подвеска сохраняются автоматически.':'';
+ $('note').textContent=home?'Выбрано: '+VEHICLES[settings.vehicle].model+' · v33.1.1-perf5':garage?'Машина, цвет и подвеска сохраняются автоматически.':'';
  $('overlay').querySelector('.panel').scrollTop=0;
  refreshMenuPad();updateHomePreview();
 }
