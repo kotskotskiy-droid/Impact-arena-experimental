@@ -100,7 +100,21 @@ function v34Clear(x,y,tx,ty,owner=null,target=null){
  }
  return true;
 }
-function v34Clip(g,x,y,reach,near,start=-Math.PI,end=Math.PI,rangeFn=null){
+// Visual beams end at the first obstacle on the ground, but illuminate its visible surface.
+function v34SurfaceEnd(m,dx,dy,entry,limit){
+ if(!m)return entry;
+ let end=limit;
+ if(m.hx){
+  const u=dx*m.ca+dy*m.sa,v=-dx*m.sa+dy*m.ca;
+  if(Math.abs(u)>=1e-8)end=Math.min(end,((u>0?m.hx:-m.hx)-m.p)/u);
+  if(Math.abs(v)>=1e-8)end=Math.min(end,((v>0?m.hy:-m.hy)-m.q)/v);
+ }else{
+  const t=m.tx*dx+m.ty*dy,side=m.tx*dy-m.ty*dx;
+  end=Math.min(end,t+Math.sqrt(Math.max(0,m.br2-side*side)));
+ }
+ return Math.max(entry,end);
+}
+function v34Clip(g,x,y,reach,near,start=-Math.PI,end=Math.PI,rangeFn=null,surface=null){
  const N=Math.max(32,Math.ceil((end-start)*30)),span=end-start,endT=start+TAU;
  _v34Angles.length=0;_v34Meta.length=0;
  for(let i=0;i<=N;i++)_v34Angles.push(start+span*i/N);
@@ -119,10 +133,10 @@ function v34Clip(g,x,y,reach,near,start=-Math.PI,end=Math.PI,rangeFn=null){
   }
  }
  _v34Angles.sort(_v34Cmp);
- const pts=new Array(_v34Angles.length),mLen=_v34Meta.length;
+ const pts=new Array(_v34Angles.length),mLen=_v34Meta.length;if(surface){surface.length=pts.length;surface.hit=false;}
  for(let k=0;k<_v34Angles.length;k++){
   const a=_v34Angles[k],dx=Math.cos(a),dy=Math.sin(a);
-  let r=rangeFn?rangeFn(a):reach;
+  const limit=rangeFn?rangeFn(a):reach;let r=limit,first=null;
   for(let i=0;i<mLen;i++){
    const m=_v34Meta[i],t=m.tx*dx+m.ty*dy;
    const eps=m.hx?1e-9*(1+m.br+Math.abs(t)):0;
@@ -133,25 +147,52 @@ function v34Clip(g,x,y,reach,near,start=-Math.PI,end=Math.PI,rangeFn=null){
     const u=dx*m.ca+dy*m.sa,v=-dx*m.sa+dy*m.ca;let lo=0,hi=r,hit=true;
     if(Math.abs(u)<1e-8){if(Math.abs(m.p)>m.hx)hit=false;}else{let s0=(-m.hx-m.p)/u,s1=(m.hx-m.p)/u;if(s0>s1){const tmp=s0;s0=s1;s1=tmp;}if(s0>lo)lo=s0;if(s1<hi)hi=s1;if(lo>hi)hit=false;}
     if(hit){if(Math.abs(v)<1e-8){if(Math.abs(m.q)>m.hy)hit=false;}else{let s0=(-m.hy-m.q)/v,s1=(m.hy-m.q)/v;if(s0>s1){const tmp=s0;s0=s1;s1=tmp;}if(s0>lo)lo=s0;if(s1<hi)hi=s1;if(lo>hi)hit=false;}}
-    if(hit&&lo<r)r=lo;
+    if(hit&&lo<r){r=lo;first=m;}
    }else{
-    const h=Math.max(0,t-Math.sqrt(m.br2-side*side));if(h<r)r=h;
+    const root=Math.sqrt(Math.max(0,m.br2-side*side));if(t+root<0)continue;const h=Math.max(0,t-root);if(h<r){r=h;first=m;}
    }
   }
   pts[k]=[x+dx*r,y+dy*r];
+  if(surface){const end=v34SurfaceEnd(first,dx,dy,r,limit);if(end>r+1e-6){surface[k]=[x+dx*end,y+dy*end];surface.hit=true;}else surface[k]=pts[k];}
  }
  return pts;
 }
-function v34Path(g,pts,origin=null){g.beginPath();if(origin)g.moveTo(origin.x,origin.y);for(let i=0;i<pts.length;i++){const [x,y]=pts[i];if(i||origin)g.lineTo(x,y);else g.moveTo(x,y);}g.closePath();}
-function v34SightClip(g){_v34SyncObsGrid();const p=player,mapId=customRun.id,c=v34SightCache;if(!c||c.map!==mapId||c.clock!==clock||c.cx!==view.cx||c.cy!==view.cy||c.s!==view.s||c.rot!==view.rotation||c.w!==view.w||c.h!==view.h||c.px!==p.x||c.py!==p.y||c.obsVer!==_v34ObsVer){const span=Math.hypot(view.w,view.h)/view.s+60;v34SightCache={map:mapId,clock,cx:view.cx,cy:view.cy,s:view.s,rot:view.rotation,w:view.w,h:view.h,px:p.x,py:p.y,obsVer:_v34ObsVer,pts:v34Clip(g,p.x,p.y,span,v34Blockers(p.x,p.y,span,p),-Math.PI,Math.PI,a=>sv29ScreenRay(p,a,sv29WeatherVision())+3)};}v34Path(g,v34SightCache.pts);g.clip();}
-function v34BeamClip(g,l){const pts=l.v34Clip??(l.v34Clip=v34Clip(g,l.x,l.y,l.r*1.05,v34Blockers(l.x,l.y,l.r*1.18,l.owner),l.a-l.arc-.06,l.a+l.arc+.06));v34Path(g,pts,l);g.clip();}
-function v34Beam(g,l,mask=false){g.save();v34BeamClip(g,l);g.translate(l.x,l.y);g.rotate(l.a);g.globalAlpha=l.alpha*(mask?1:(l.color==='#ff2724'?.75:.56)*(.20+.80*v33Darkness()));if(!mask)g.globalCompositeOperation=l.color==='#ff2724'?'source-over':'screen';const w=Math.tan(l.arc)*l.r*2+14;g.drawImage(sv32BeamTexture(l.arc,mask?'#000000':l.color),-4,-w/2,l.r+4,w);g.restore();}
+function v34Trace(g,pts,origin=null){if(origin)g.moveTo(origin.x,origin.y);for(let i=0;i<pts.length;i++){const [x,y]=pts[i];if(i||origin)g.lineTo(x,y);else g.moveTo(x,y);}g.closePath();}
+function v34Path(g,pts,origin=null){g.beginPath();v34Trace(g,pts,origin);}
+function v34SightClip(g,withSurface=false){
+ _v34SyncObsGrid();const p=player,mapId=customRun.id,c=v34SightCache;
+ if(!c||c.map!==mapId||c.clock!==clock||c.cx!==view.cx||c.cy!==view.cy||c.s!==view.s||c.rot!==view.rotation||c.w!==view.w||c.h!==view.h||c.px!==p.x||c.py!==p.y||c.obsVer!==_v34ObsVer){
+  const span=Math.hypot(view.w,view.h)/view.s+60,surface=[];
+  const pts=v34Clip(g,p.x,p.y,span,v34Blockers(p.x,p.y,span,p),-Math.PI,Math.PI,a=>sv29ScreenRay(p,a,sv29WeatherVision())+3,surface);
+  v34SightCache={map:mapId,clock,cx:view.cx,cy:view.cy,s:view.s,rot:view.rotation,w:view.w,h:view.h,px:p.x,py:p.y,obsVer:_v34ObsVer,pts,surface};
+ }
+ v34Path(g,withSurface?v34SightCache.surface:v34SightCache.pts);g.clip();
+}
+function v34BeamGeometry(g,l){
+ if(!l.v34Clip){const surface=[];l.v34Clip=v34Clip(g,l.x,l.y,l.r*1.05,v34Blockers(l.x,l.y,l.r*1.18,l.owner),l.a-l.arc-.06,l.a+l.arc+.06,null,surface);l.v34SurfaceClip=surface;}
+}
+function v34BeamClip(g,l,mode='ground'){
+ v34BeamGeometry(g,l);
+ if(mode==='surfaceOnly'){
+  if(!l.v34SurfaceClip.hit)return false;
+  g.beginPath();v34Trace(g,l.v34SurfaceClip,l);v34Trace(g,l.v34Clip,l);g.clip('evenodd');
+ }else{v34Path(g,mode==='full'?l.v34SurfaceClip:l.v34Clip,l);g.clip();}
+ return true;
+}
+function v34Beam(g,l,mask=false,surfaceOnly=false){
+ g.save();if(!v34BeamClip(g,l,surfaceOnly?'surfaceOnly':mask?'full':'ground')){g.restore();return;}
+ g.translate(l.x,l.y);g.rotate(l.a);g.globalAlpha=l.alpha*(mask?1:(l.color==='#ff2724'?.75:.56)*(.20+.80*v33Darkness()));
+ if(!mask)g.globalCompositeOperation=l.color==='#ff2724'?'source-over':'screen';
+ const w=Math.tan(l.arc)*l.r*2+14;g.drawImage(sv32BeamTexture(l.arc,mask?'#000000':l.color),-4,-w/2,l.r+4,w);g.restore();
+}
 function v34GroundLights(g){g.save();v34SightClip(g);const span=Math.hypot(view.w,view.h)/view.s*.65;for(const l of sv32Lights())if(Math.hypot(l.x-view.cx,l.y-view.cy)<span+l.r)v34Beam(g,l);g.restore();}
+// Draw only the added surface strip after vehicles and objects have been painted.
+function v34SurfaceLights(g){if(!v34SightCache?.surface)return;g.save();v34Path(g,v34SightCache.surface);g.clip();for(const l of sv32Lights())if(l.v34SurfaceClip?.hit)v34Beam(g,l,false,true);g.restore();}
 function v34NightMask(q,g,scale,night,flash){
  q.clearRect(0,0,view.w,view.h);const dark=v33Darkness();if(dark<.01)return;
  q.fillStyle='rgba(4,7,13,'+(dark*(.94-flash*.55))+')';q.fillRect(0,0,view.w,view.h);q.save();svWorldTransform(q);q.globalCompositeOperation='destination-out';
  q.save();q.translate(player.x,player.y);q.rotate(player.a);q.fillStyle='rgba(0,0,0,.83)';q.beginPath();q.ellipse(0,0,player.spec.length*.52,player.spec.width*.55,0,0,TAU);q.fill();q.restore();
- q.save();v34SightClip(q);const span=Math.hypot(view.w,view.h)/view.s*.65;
+ q.save();v34SightClip(q,true);const span=Math.hypot(view.w,view.h)/view.s*.65;
  for(const l of sv32Lights())if(Math.hypot(l.x-view.cx,l.y-view.cy)<span+l.r)v34Beam(q,l,true);
  for(const f of customRun.sv32Flares||[]){const r=sv32FlareRad(f);if(r)sv32Pool(q,f.x,f.y,r,f.age>=14?.8:1);}
  for(const o of customRun.map.objects){const b=sv25Shape(o);if(b&&b.kind!=='shop'&&!o.destroyed&&Math.hypot(o.x-player.x,o.y-player.y)<350)sv32Pool(q,o.x,o.y,Math.max(b.w,b.h)*1.3,.48);}
