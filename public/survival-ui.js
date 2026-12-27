@@ -101,7 +101,18 @@ function svRender(){
  const note=svNode('p','sv-message','',body);note.id='svMsg';note.setAttribute('role','status');
  for(const [head,scroll] of [[lh,left],[rh,source]]){const step=svNode('div','sv-scroll-nav','',head);for(const [txt,dir] of [['▲',-1],['▼',1]])csButton(txt,()=>{scroll.scrollTop+=dir*Math.max(65,scroll.clientHeight*.72);},step);}
  left.scrollTop=svScroll.car||0;source.scrollTop=svScroll.source||0;
- if(def&&['catalog','arsenal','warehouse','loot'].includes(svSelected?.kind)){let first=null;for(const el of left.querySelectorAll('[data-sv-ref]')){const ref=JSON.parse(el.dataset.svRef);if(ref.kind==='equip'&&def.slots.includes(ref.slot)){el.classList.add(c.equipment[ref.slot]?'sv-flash-red':'sv-flash-yellow');first??=el;}}if(first)left.scrollTop=Math.max(0,first.offsetTop-left.offsetTop-left.clientHeight*.22);}
+ if(def&&['catalog','arsenal','warehouse','loot'].includes(svSelected?.kind)){
+  let first=null,free=null,replace=null;
+  for(const el of left.querySelectorAll('[data-sv-ref]')){
+   const ref=JSON.parse(el.dataset.svRef);if(ref.kind!=='equip'||!def.slots.includes(ref.slot))continue;
+   const old=c.equipment[ref.slot];el.classList.add(old?'sv-flash-red':'sv-flash-yellow');first??=el;
+   if(ref.slot==='trunkWeapon'&&!c.equipment.trunkFrame||old?.id==='trunkReserved'||!svNight()&&survDef(old)?.fang)continue;
+   if(!old){if(ref.slot!=='trunkFrame'||c.cargo.filter(i=>!i).length>=2)free??=el;}
+   else if(ref.slot!=='trunkFrame'&&(svSelected.kind!=='catalog'||old.id==='stockTank'||c.cargo.some(i=>!i)||r.root===SURV_RANGE))replace??=el;
+  }
+  const target=free||replace||first;
+  if(target){const box=target.getBoundingClientRect(),pane=left.getBoundingClientRect();left.scrollTop=Math.max(0,left.scrollTop+box.top-pane.top-left.clientTop-Math.max(0,(left.clientHeight-box.height)*.22));svScroll.car=left.scrollTop;}
+ }
  if(r.svLootBox?.tanker){sv25LootActions(actions,r.svLootBox);}
 }
 function survService(o){
