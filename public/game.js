@@ -13,10 +13,11 @@ const testObstacles=[{x:W*.23,y:H*.35,r:28},{x:W*.33,y:H*.45,r:25},{x:W*.43,y:H*
 function iaInvalidateCameraControls(){if(typeof iaLightHudAt==='number')iaLightHudAt=0;if(typeof iaClockHudAt==='number')iaClockHudAt=0;}
 function iaHudText(el,value){value=String(value);if(!iaOptHud||el.textContent!==value)el.textContent=value;}
 function iaHudStyle(el,key,value){if(!iaOptHud||el.style[key]!==value)el.style[key]=value;}
+function iaRenderDpr(){return settings.renderPreset&&settings.renderPreset!=='auto'?Math.min(Number(settings.renderPreset)/Math.max(view.w,view.h),Number(settings.renderPreset)*.5625/Math.min(view.w,view.h)):Math.min(2.5,Math.min(2,devicePixelRatio||1)*clamp((Number(settings.renderScale)||100)/100,.4,1.5));}
+function iaApplyRenderResolution(){view.dpr=iaRenderDpr()*iaGpuScale;canvas.width=Math.round(view.w*view.dpr);canvas.height=Math.round(view.h*view.dpr);}
 function resize(){
   iaInvalidateCameraControls();
-  view.w=innerWidth;view.h=innerHeight;view.dpr=settings.renderPreset&&settings.renderPreset!=='auto'?Math.min(Number(settings.renderPreset)/Math.max(view.w,view.h),Number(settings.renderPreset)*.5625/Math.min(view.w,view.h)):Math.min(2.5,Math.min(2,devicePixelRatio||1)*clamp((Number(settings.renderScale)||100)/100,.4,1.5));
-  canvas.width=Math.round(view.w*view.dpr);canvas.height=Math.round(view.h*view.dpr);
+  view.w=innerWidth;view.h=innerHeight;iaApplyRenderResolution();
   view.baseScale=clamp(Math.max(view.w/1040,view.h/620),.51,1.75);
   updateCamera(1,true);
 }
