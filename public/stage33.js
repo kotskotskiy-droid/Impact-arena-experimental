@@ -147,10 +147,24 @@ function v33SafeControl(c,cc,dt){
 function v33EntryProtected(v,c){return v===player&&customRun?.survival&&customRun.root!==SURV_RANGE&&((customRun.v33GraceUntil||0)>clock||c?.v33Ambush&&Math.hypot(c.x-player.spawn.x,c.y-player.spawn.y)<50*SV32_M);}
 function v33BotCanFireAt(c,v){if(c.v33BlindUntil>clock||v33EntryProtected(v,c)||c.v33AmbushWaiting)return false;if(customRun?.root===SURV_RANGE&&!c.faction)return true;return svCanSee(c,v);}
 function v33FireClear(c,v){if(!c.faction)return true;const dx=v.x-c.x,dy=v.y-c.y,d=Math.hypot(dx,dy);if(d<1)return false;return !cars.some(a=>a!==c&&a!==v&&a.alive&&a.faction===c.faction&&((a.x-c.x)*dx+(a.y-c.y)*dy)/d>d*.07&&((a.x-c.x)*dx+(a.y-c.y)*dy)/d<d&&Math.abs((a.x-c.x)*dy-(a.y-c.y)*dx)/d<a.spec.width*.64+7);}
+// Conservative spawn clearance, independent of the collision broad phase.
+function v33SpawnClear(x,y,radius,ignore=null){
+ if(x<M+radius||y<M+radius||x>W-M-radius||y>H-M-radius)return false;
+ for(const o of obstacles){if(o.noCollision)continue;const dx=x-o.x,dy=y-o.y;if(Math.hypot(dx,dy)>o.r+radius)continue;
+  if(o.hx){const ca=Math.cos(o.a||0),sa=Math.sin(o.a||0);if(Math.hypot(Math.max(0,Math.abs(dx*ca+dy*sa)-o.hx),Math.max(0,Math.abs(-dx*sa+dy*ca)-o.hy))<radius)return false;}
+  else if(Math.hypot(dx,dy)<o.r+radius)return false;
+ }
+ return cars.every(c=>c===ignore||Math.hypot(x-c.x,y-c.y)>=radius+Math.hypot(c.spec.length,c.spec.width)*.5+5);
+}
+function v33FindSpawn(x,y,spec,minDistance,ignore=null){
+ const g=v33NavGrid(),radius=Math.hypot(spec.length,spec.width)*.5+4;let best=null,dist=Infinity;
+ for(let i=0;i<g.blocked.length;i++){if(g.blocked[i])continue;const p=v33CellPoint(g,i),d=Math.hypot(p.x-x,p.y-y);if(d>=dist||Math.hypot(p.x-player.x,p.y-player.y)<minDistance||!v33SpawnClear(p.x,p.y,radius,ignore))continue;best=p;dist=d;}
+ return best;
+}
 function v33Enter(r,m,saved){
  r.v33Nav=null;r.v33GraceUntil=m.id===SURV_RANGE?0:clock+4;r.v33LastEntry={x:player.x,y:player.y};
  r.v33WeatherWeights??={[svWeather()]:1};
- if(!saved){const g=v33NavGrid();for(const c of cars){if(c===player||c.bossTank||c.tanker||c.sv32Bigfoot||c.sv32Chupa||c.storyParked)continue;c.maxHp=94;c.hp=Math.min(94,c.hp*.94);if(m.id!==SURV_RANGE&&!m.highwayRoute&&!m.sv32Hunt){const dist=Math.hypot(c.x-player.x,c.y-player.y),radius=c.v33Ambush?50*SV32_M:280;const sep=p=>Math.hypot(p.x-player.x,p.y-player.y)>=radius&&cars.every(v=>v===c||v===player||Math.hypot(p.x-v.x,p.y-v.y)>75);if(dist<radius||g.blocked[v33Cell(g,c.x,c.y)]||cars.some(v=>v!==c&&v!==player&&Math.hypot(c.x-v.x,c.y-v.y)<65)){const i=v33Nearest(g,c.x,c.y,sep);if(i>=0){const p=v33CellPoint(g,i);c.x=p.x;c.y=p.y;c.ai.homeX=p.x;c.ai.homeY=p.y;}}if(c.v33Ambush){c.alert=false;c.factionTarget=null;c.lightsOff=true;}}
+ if(!saved){const g=v33NavGrid();for(const c of cars){if(c===player||!c.alive||c.bossTank||c.tanker||c.sv32Bigfoot||c.sv32Chupa||c.storyParked)continue;c.maxHp=94;c.hp=Math.min(94,c.hp*.94);if(m.id!==SURV_RANGE&&!m.highwayRoute&&!m.sv32Hunt){const dist=Math.hypot(c.x-player.x,c.y-player.y),radius=m.id===SURV_CITY||c.v33Ambush?50*SV32_M:280;const sep=p=>Math.hypot(p.x-player.x,p.y-player.y)>=radius&&cars.every(v=>v===c||v===player||Math.hypot(p.x-v.x,p.y-v.y)>75);if(m.id===SURV_CITY){if(dist<radius||!v33SpawnClear(c.x,c.y,Math.hypot(c.spec.length,c.spec.width)*.5+4,c)){const p=v33FindSpawn(c.x,c.y,c.spec,radius,c);if(p){c.x=p.x;c.y=p.y;c.ai.homeX=p.x;c.ai.homeY=p.y;}}}else if(dist<radius||g.blocked[v33Cell(g,c.x,c.y)]||cars.some(v=>v!==c&&v!==player&&Math.hypot(c.x-v.x,c.y-v.y)<65)){const i=v33Nearest(g,c.x,c.y,sep);if(i>=0){const p=v33CellPoint(g,i);c.x=p.x;c.y=p.y;c.ai.homeX=p.x;c.ai.homeY=p.y;}}if(c.v33Ambush){c.alert=false;c.factionTarget=null;c.lightsOff=true;}}
  if(m.id===SURV_CITY){c.cargo.fill(null);for(const s of Object.keys(c.equipment))if(['weapon','super','armor'].includes(survGet(c,s)?.cat))c.equipment[s]=null;const gun=Math.random()<.55?'pistol':'shotgun',slot=gun==='pistol'?'window':'left';c.equipment[slot]=survItem(gun);if(c.equipment[slot].ammo)c.equipment[slot].ammo=Math.min(c.equipment[slot].ammo,gun==='pistol'?5:3);c.cargo[0]=survItem(survGet(c,slot).ammo);if(c.cargo[0])c.cargo[0].n=gun==='pistol'?7:4;survApplySpec(c);}
  }}
  // Prevent an approach to an entry portal from retaining the ambush state.
