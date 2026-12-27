@@ -173,10 +173,73 @@ function v34DriverTick(dt){
  let nx=0,ny=0,over=0;if(L-Math.abs(x)<B-Math.abs(y)){nx=Math.sign(x||1);over=L-Math.abs(x);}else{ny=Math.sign(y||1);over=B-Math.abs(y);}const wx=nx*co-ny*si,wy=nx*si+ny*co;p.x+=wx*(over+1);p.y+=wy*(over+1);const speed=c.vx*wx+c.vy*wy;if(speed>18&&(p.hitAt||-10)<clock-.35){p.hitAt=clock;const victim=cars.find(v=>v.id===p.car);if(victim){victim.lastHit=c.id;victim.lastHitAt=clock;}sv25HitPerson(p,speed*.44);if(p.dead&&victim)victim.lootDropped=false;c.vx*=.96;c.vy*=.96;}}}
 }
 function v34DrawPeople(g){for(const p of v34People()){if(p.inCar||Math.hypot(p.x-view.cx,p.y-view.cy)>Math.hypot(view.w,view.h)/view.s||!sv32Sight(player,p.x,p.y))continue;g.save();g.translate(p.x,p.y);g.rotate(p.a||0);if(v33Quality('Shadows')){g.fillStyle='#08101866';g.shadowColor='#07101777';g.shadowBlur=v33Quality('Shadows')>1?4:0;g.beginPath();g.ellipse(3,4,7,4,0,0,TAU);g.fill();g.shadowBlur=0;}g.fillStyle=p.dead?'#514b42':'#827663';g.fillRect(-5,-3,10,6);g.fillStyle='#c6a98a';g.beginPath();g.arc(4,0,3,0,TAU);g.fill();g.restore();}}
+const V34_ROAD_CELL=192;
+function _v34RoadKey(cx,cy){return ((cx+0x20000)&0x3ffff)*0x40000+((cy+0x20000)&0x3ffff);}
+function v34RoadInvalidate(m){if(m&&m._v34RoadIdx)delete m._v34RoadIdx;}
+function v34RoadIndex(m){
+ const roads=m.roads||[],rLen=roads.length;
+ let idx=m._v34RoadIdx;
+ if(idx&&idx.roadsRef===roads&&idx.roadsLen===rLen&&idx.offset===(m.v34Offset||0))return idx;
+ const segs=[],grid=new Map();
+ let minCX=Infinity,maxCX=-Infinity,minCY=Infinity,maxCY=-Infinity;
+ for(let ri=0;ri<rLen;ri++){
+  const r=roads[ri],pts=r.p,hw=r.width*.5,hw2=hw*hw,isAsphalt=r.type==='asphalt';
+  for(let i=1;i<pts.length;i++){
+   const a=pts[i-1],b=pts[i],dx=b.x-a.x,dy=b.y-a.y,l2=dx*dx+dy*dy,den=l2||1;
+   const sMinX=(a.x<b.x?a.x:b.x)-hw,sMaxX=(a.x>b.x?a.x:b.x)+hw;
+   const sMinY=(a.y<b.y?a.y:b.y)-hw,sMaxY=(a.y>b.y?a.y:b.y)+hw;
+   const si=segs.length;
+   segs.push({ax:a.x,ay:a.y,dx,dy,den,hw,hw2,type:r.type,isAsphalt,minX:sMinX,maxX:sMaxX,minY:sMinY,maxY:sMaxY});
+   const gx0=Math.floor(sMinX/V34_ROAD_CELL),gx1=Math.floor(sMaxX/V34_ROAD_CELL);
+   const gy0=Math.floor(sMinY/V34_ROAD_CELL),gy1=Math.floor(sMaxY/V34_ROAD_CELL);
+   if(gx0<minCX)minCX=gx0;if(gx1>maxCX)maxCX=gx1;
+   if(gy0<minCY)minCY=gy0;if(gy1>maxCY)maxCY=gy1;
+   for(let cy=gy0;cy<=gy1;cy++)for(let cx=gx0;cx<=gx1;cx++){const k=_v34RoadKey(cx,cy);let bucket=grid.get(k);if(!bucket){bucket=[];grid.set(k,bucket);}bucket.push(si);}
+  }
+ }
+ idx={roadsRef:roads,roadsLen:rLen,offset:m.v34Offset||0,segs,grid,minCX,maxCX,minCY,maxCY,seen:new Uint32Array(segs.length),stamp:0};
+ Object.defineProperty(m,'_v34RoadIdx',{value:idx,configurable:true});
+ return idx;
+}
+function _v34SegDistance(x,y,s){const vx=x-s.ax,vy=y-s.ay,t=clamp((vx*s.dx+vy*s.dy)/s.den,0,1);return Math.hypot(vx-t*s.dx,vy-t*s.dy);}
+function v34RoadSurfaceAt(m,x,y){
+ const idx=v34RoadIndex(m),bucket=idx.grid.get(_v34RoadKey(Math.floor(x/V34_ROAD_CELL),Math.floor(y/V34_ROAD_CELL)));
+ if(!bucket)return null;
+ const segs=idx.segs;let foundDirt=false;
+ for(let i=0;i<bucket.length;i++){
+  const s=segs[bucket[i]];
+  if(x<s.minX||x>s.maxX||y<s.minY||y>s.maxY)continue;
+  if(_v34SegDistance(x,y,s)<s.hw){if(s.isAsphalt)return 'asphalt';if(s.type==='dirt')foundDirt=true;}
+ }
+ return foundDirt?'dirt':null;
+}
 function v34DistSeg(x,y,a,b){const dx=b.x-a.x,dy=b.y-a.y,t=clamp(((x-a.x)*dx+(y-a.y)*dy)/(dx*dx+dy*dy||1),0,1);return Math.hypot(x-a.x-t*dx,y-a.y-t*dy);}
-function v34RoadDist(m,x,y){let d=Infinity;for(const r of m.roads)for(let i=1;i<r.p.length;i++)d=Math.min(d,v34DistSeg(x,y,r.p[i-1],r.p[i])-r.width*.5);return d;}
-function v34Road(m,p,width,type='asphalt'){m.roads.push({p,width,type});}
-function v34Raster(m){const d=mapDims(m);for(const r of [...m.roads].sort((a,b)=>(a.type==='asphalt')-(b.type==='asphalt'))){for(let i=1;i<r.p.length;i++){const a=r.p[i-1],b=r.p[i],w=r.width/2;for(let y=Math.max(0,Math.floor((Math.min(a.y,b.y)-w)/MAP_CELL));y<=Math.min(d.rows-1,Math.floor((Math.max(a.y,b.y)+w)/MAP_CELL));y++)for(let x=Math.max(0,Math.floor((Math.min(a.x,b.x)-w)/MAP_CELL));x<=Math.min(d.cols-1,Math.floor((Math.max(a.x,b.x)+w)/MAP_CELL));x++)if(v34DistSeg((x+.5)*MAP_CELL,(y+.5)*MAP_CELL,a,b)<=w)m.cells[y*d.cols+x]=r.type;}}}
+function v34RoadDist(m,x,y){
+ const idx=v34RoadIndex(m),segs=idx.segs;
+ if(!segs.length)return Infinity;
+ const cx0=Math.floor(x/V34_ROAD_CELL),cy0=Math.floor(y/V34_ROAD_CELL);
+ const maxRing=Math.max(Math.abs(cx0-idx.minCX),Math.abs(cx0-idx.maxCX),Math.abs(cy0-idx.minCY),Math.abs(cy0-idx.maxCY));
+ let best=Infinity;
+ if(maxRing>128||!Number.isFinite(maxRing)){let d=Infinity;for(const s of segs)d=Math.min(d,_v34SegDistance(x,y,s)-s.hw);return d;}
+ const seen=idx.seen;if(idx.stamp===0xffffffff){seen.fill(0);idx.stamp=0;}const stamp=++idx.stamp;
+ for(let ring=0;ring<=maxRing;ring++){
+  const gy0=cy0-ring,gy1=cy0+ring,gx0=cx0-ring,gx1=cx0+ring;
+  for(let cy=gy0;cy<=gy1;cy++)for(let cx=gx0;cx<=gx1;cx++){
+   if(ring>0&&cy!==gy0&&cy!==gy1&&cx!==gx0&&cx!==gx1)continue;
+   const bucket=idx.grid.get(_v34RoadKey(cx,cy));if(!bucket)continue;
+   for(let k=0;k<bucket.length;k++){
+    const si=bucket[k];if(seen[si]===stamp)continue;seen[si]=stamp;
+    const s=segs[si],d=_v34SegDistance(x,y,s)-s.hw;
+    if(d<best)best=d;
+   }
+  }
+  const bound=Math.min((cx0+ring+1)*V34_ROAD_CELL-x,x-(cx0-ring)*V34_ROAD_CELL,(cy0+ring+1)*V34_ROAD_CELL-y,y-(cy0-ring)*V34_ROAD_CELL);
+  if(best<bound-1e-6)break;
+ }
+ return best;
+}
+function v34Road(m,p,width,type='asphalt'){m.roads.push({p,width,type});v34RoadInvalidate(m);}
+function v34Raster(m){v34RoadInvalidate(m);delete m.sv29Terrain;const d=mapDims(m),ordered=[...m.roads].sort((a,b)=>(a.type==='asphalt')-(b.type==='asphalt'));for(let ri=0;ri<ordered.length;ri++){const r=ordered[ri],w=r.width/2,w2=w*w,type=r.type,pts=r.p;for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],dx=b.x-a.x,dy=b.y-a.y,den=dx*dx+dy*dy||1,y0=Math.max(0,Math.floor(((a.y<b.y?a.y:b.y)-w)/MAP_CELL)),y1=Math.min(d.rows-1,Math.floor(((a.y>b.y?a.y:b.y)+w)/MAP_CELL)),x0=Math.max(0,Math.floor(((a.x<b.x?a.x:b.x)-w)/MAP_CELL)),x1=Math.min(d.cols-1,Math.floor(((a.x>b.x?a.x:b.x)+w)/MAP_CELL));for(let y=y0;y<=y1;y++){const py=(y+.5)*MAP_CELL,vy=py-a.y,row=y*d.cols;for(let x=x0;x<=x1;x++){const px=(x+.5)*MAP_CELL,vx=px-a.x,t=clamp((vx*dx+vy*dy)/den,0,1),ex=vx-t*dx,ey=vy-t*dy;if(Math.hypot(ex,ey)<=w)m.cells[row+x]=type;}}}}}
 function v34Portal(m,side,target,name){const d=mapDims(m),t=svRand(.13,.87),pad=100,q=side===0?{x:t*d.w,y:pad,rot:90}:side===1?{x:d.w-pad,y:t*d.h,rot:180}:side===2?{x:t*d.w,y:d.h-pad,rot:270}:{x:pad,y:t*d.h,rot:0};return sv32Obj(m,'tunnel',q.x,q.y,q.rot,{target,name});}
 function v34Signature(m){const d=mapDims(m),s=[];for(let y=0;y<24;y++)for(let x=0;x<24;x++)s.push(['asphalt','dirt','concrete'].includes(m.cells[Math.floor((y+.5)*d.rows/24)*d.cols+Math.floor((x+.5)*d.cols/24)]));return s;}
 function v34Difference(a,b){let u=0,n=0;for(let i=0;i<a.length;i++){if(a[i]||b[i])u++;if(a[i]!==b[i])n++;}return n/Math.max(1,u);}
@@ -186,7 +249,7 @@ function v34Layout(id,from){
  const a=entry.rot*Math.PI/180;m.spawn={x:entry.x+Math.cos(a)*92,y:entry.y+Math.sin(a)*92};const nodes=[],topology=svPick(['кольцо','развязки','сетка','извилистый коридор','ветви']);m.layout=topology;
  const point=(x,y)=>({x:x*d.w,y:y*d.h});if(topology==='сетка'){const nx=svInt(3,5),ny=svInt(3,4);for(let y=0;y<ny;y++)for(let x=0;x<nx;x++)nodes.push(point((x+1)/(nx+1)+svRand(-.045,.045),(y+1)/(ny+1)+svRand(-.045,.045)));}else if(topology==='кольцо'){const n=svInt(9,13),p=svRand(0,TAU);for(let i=0;i<n;i++){const a=p+i*TAU/n;nodes.push(point(.5+Math.cos(a)*svRand(.26,.36),.5+Math.sin(a)*svRand(.26,.36)));}nodes.push(point(.5,.5));}else if(topology==='извилистый коридор'){for(let i=0;i<11;i++)nodes.push(point(.14+i*.072, .5+Math.sin(i*.93+svRand(-.2,.2))*svRand(.23,.34)));}else{for(let i=0;i<22;i++){const p=point(svRand(.13,.87),svRand(.13,.87));if(nodes.every(q=>Math.hypot(p.x-q.x,p.y-q.y)>420))nodes.push(p);}}
  const edges=new Set(),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),connect=(i,j)=>{if(i===j)return;const key=[i,j].sort((a,b)=>a-b).join(':');if(edges.has(key))return;edges.add(key);const a=nodes[i],b=nodes[j],w=svRand(0,1)<.18?176:svPick([112,128,144]),type=Math.random()<.25?'dirt':'asphalt';let p=[a,b];if(dist(a,b)>650&&Math.random()<.55){const dx=b.x-a.x,dy=b.y-a.y,k=svRand(-.13,.13);p=[a,{x:(a.x+b.x)/2-dy*k,y:(a.y+b.y)/2+dx*k},b];}v34Road(m,p,w,type);};
- const connected=new Set([0]);while(connected.size<nodes.length){let best=Infinity,edge=null;for(const i of connected)for(let j=0;j<nodes.length;j++)if(!connected.has(j)&&dist(nodes[i],nodes[j])<best){best=dist(nodes[i],nodes[j]);edge=[i,j];}if(!edge)break;connect(...edge);connected.add(edge[1]);}
+ const connected=new Set([0]);while(connected.size<nodes.length){let best=Infinity,edge=null;for(const i of connected)for(let j=0;j<nodes.length;j++){if(connected.has(j))continue;const dd=dist(nodes[i],nodes[j]);if(dd<best){best=dd;edge=[i,j];}}if(!edge)break;connect(...edge);connected.add(edge[1]);}
  for(let i=0;i<nodes.length;i++){const near=nodes.map((p,j)=>({j,d:i===j?Infinity:dist(nodes[i],p)})).sort((a,b)=>a.d-b.d);if(Math.random()<.78)connect(i,near[1].j);if(topology==='кольцо'&&i<nodes.length-1)connect(i,(i+1)%(nodes.length-1));}
  for(const p of portals){const a=p.rot*Math.PI/180,q={x:p.x+Math.cos(a)*210,y:p.y+Math.sin(a)*210},n=nodes.reduce((a,b)=>dist(a,q)<dist(b,q)?a:b);v34Road(m,[p,q,n],156,'asphalt');}
  const roads=m.roads.slice(),reserve=(x,y,r)=>m.objects.every(o=>Math.hypot(x-o.x,y-o.y)>r+(MAP_OBJECTS[o.type]?.[1]||20)+28);
@@ -201,7 +264,7 @@ function v34Generate(id,from){const prev=customRun?.generated?.[from]||customRun
 function v34DrawRoads(g,m){const d=mapDims(m);g.fillStyle=MAP_SURFACES.grass[1];g.fillRect(0,0,d.w,d.h);g.save();g.lineCap='round';g.lineJoin='round';for(const r of [...m.roads].sort((a,b)=>(a.type==='asphalt')-(b.type==='asphalt'))){g.strokeStyle=r.type==='asphalt'?'#797b72':'#a08a66';g.lineWidth=r.width+12;g.beginPath();r.p.forEach((p,i)=>i?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y));g.stroke();g.strokeStyle=MAP_SURFACES[r.type][1];g.lineWidth=r.width;g.stroke();}g.restore();}
 function v34RoadDetails(g,m){g.save();g.lineJoin='round';g.strokeStyle='#c8c5ac88';g.lineWidth=2;g.setLineDash([18,27]);for(const r of m.roads){if(r.type!=='asphalt')continue;g.beginPath();r.p.forEach((p,i)=>i?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y));g.stroke();}g.restore();}
 function v34HighwayCenter(m,y){const d=mapDims(m),t=(y-(m.v34Offset||0))/1700,p=m.highwayCenter;const k=Math.floor(t),f=t-k,noise=i=>{const v=Math.sin(i*127.1+p.phase*311.7)*43758.5453;return (v-Math.floor(v))*2-1;};return d.w*.5+165*lerp(noise(k),noise(k+1),f*f*(3-2*f));}
-function v34HighwayRows(m){const d=mapDims(m);m.roads=[{type:'asphalt',width:380,p:Array.from({length:Math.ceil(d.h/32)+1},(_,i)=>({x:v34HighwayCenter(m,i*32),y:i*32}))}];m.cells.fill('grass');v34Raster(m);}
+function v34HighwayRows(m){const d=mapDims(m);m.roads=[{type:'asphalt',width:380,p:Array.from({length:Math.ceil(d.h/32)+1},(_,i)=>({x:v34HighwayCenter(m,i*32),y:i*32}))}];v34RoadInvalidate(m);m.cells.fill('grass');v34Raster(m);}
 function v34HighwayObjects(m,y0,y1){for(let y=y0;y<y1;y+=72){for(const s of [-1,1]){const x=v34HighwayCenter(m,y),dx=v34HighwayCenter(m,y+10)-v34HighwayCenter(m,y-10);sv32Obj(m,'barrier',x+s*242,y,Math.atan2(20,dx)*180/Math.PI);}}for(let y=y0+230;y<y1-100;y+=svInt(320,580)){if(Math.random()<.6)sv32Obj(m,svPick(['wreck','cone','truckBox']),v34HighwayCenter(m,y)+(Math.random()<.5?-1:1)*170,y,90);}}
 function v34HighwayInit(m,id,from){m.v34Highway=true;m.v34Vector=true;m.v34Offset=0;m.v34ExitTarget='sv-gen-'+((Number(id.split('-').at(-1))||2)+1);m.objects=m.objects.filter(o=>o.type==='tunnel'&&o.target===from);const d=mapDims(m),back=m.objects[0];back.x=v34HighwayCenter(m,back.y);back.v34Locked=true;m.spawn={x:back.x,y:back.y-100};const z=m.zones[0],y=back.y-(m.encounter.flee?450:20),x=v34HighwayCenter(m,y);Object.assign(z,{x:x-145,y:y-60,home:{x,y}});v34HighwayRows(m);v34HighwayObjects(m,80,d.h-280);return m;}
 function v34Repaint(m){const d=mapDims(m),s=Math.min(1,3072/Math.max(d.w,d.h)),g=background.getContext('2d');g.setTransform(s,0,0,s,0,0);v34DrawRoads(g,m);sv29PaintTerrain(g,m);if(m.v34Highway)svDrawRoadDetails(g,m);else v34RoadDetails(g,m);g.strokeStyle='#a6a497';g.lineWidth=5;g.strokeRect(M,M,W-2*M,H-2*M);}
