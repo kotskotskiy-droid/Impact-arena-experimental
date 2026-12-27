@@ -31,6 +31,7 @@ function customLoadMap(id,source,first=false){
   if(r.survival){sv29PaintTerrain(g,m);svDrawRoadDetails(g,m);}g.strokeStyle='#a6a497';g.lineWidth=6;g.strokeRect(M,M,W-2*M,H-2*M);g.strokeStyle='#333b3d';g.lineWidth=2;g.strokeRect(M,M,W-2*M,H-2*M);
   obstacles=m.objects.filter(o=>!['tunnel','repair','boost','armor','ball','goal','spawn'].includes(o.type)).flatMap(sv25Obstacles);
  }
+ if(typeof invalidateObstacleGrid==='function')invalidateObstacleGrid();
  let entry=m.objects.find(o=>o.type==='tunnel'&&o.target===source),a=entry?(entry.rot||0)*Math.PI/180:0;
  const pos=entry?{x:entry.x+Math.cos(a)*80,y:entry.y+Math.sin(a)*80}:m.spawn||{x:W*.18,y:H*.5};const x=clamp(pos.x,M+40,W-M-40),y=clamp(pos.y,M+40,H-M-40);
  if(first){player=makeCar(0,x,y,a,settings.vehicle);player.color=settings.color;if(r.survival){survEquip(player);if(id===SURV_RANGE){player.equipment.left=survItem('shotgun');player.cargo[0]=survItem('shell');}else player.cargo[0]=survItem('repairkit');}}else{player.x=x;player.y=y;player.a=a;player.vx=player.vy=player.yawRate=0;player.driftCarry=0;player.powerSlide=0;player.cool=0;}
@@ -85,8 +86,9 @@ function tickCustomMap(dt){
  if(r.survival)sv29PrepareControl(r,control,dt);else if(r.fuel<=0){control.gas=0;control.boost=false;}
  if(r.serviceLock){const o=r.map.objects.find(o=>o.id===r.serviceLock);if(!o||Math.hypot(p.x-mapMarker(o).x,p.y-mapMarker(o).y)>60)r.serviceLock=null;}
  if(p.alive){if(r.survival)survConsume(p,dt,control);else r.fuel=Math.max(0,r.fuel-dt*(.00028+speed*SPEED_KMH/3.6*(.000075+control.gas*.000055+(control.boost?.00005:0))));if(!r.survival)r.tires=Math.max(5,r.tires-dt*(Math.abs(p.slip||0)*speed*.0009+(control.handbrake||0)*.035));}
- for(const c of cars){tickVehicleExtras(c,dt);engineSmoke(c,dt);if(c.alive){c.customGrip=r.survival?svGrip(c,dt):customSurface(c)*(c===p?.65+.35*r.tires/100:1);let cc=c===p?control:customEnemyControl(c,dt);if(c.v34Person&&!c.v34Person.dead){cc={gas:0,brake:1,steer:0};}if(r.survival&&c!==p&&!c.bossTank)v33SafeControl(c,cc,dt);if(r.survival)cc.boost=false;if(c.stunnedUntil>clock){Object.assign(cc,{gas:0,brake:0,steer:0,boost:false,handbrake:0});}if(r.survival&&(sv32Vehicle(c,cc,dt)||sv29VehicleTick(c,cc,dt))){}else if(c.bossTank)sv25TankDrive(c,dt);else drive(c,cc,dt);contactWall(c);for(const o of obstacles)collideObstacle(c,o);}else{c.vx*=Math.exp(-5*dt);c.vy*=Math.exp(-5*dt);c.x+=c.vx*dt;c.y+=c.vy*dt;}}
- for(let i=0;i<cars.length;i++)for(let j=i+1;j<cars.length;j++)collide(cars[i],cars[j]);
+ syncObstacleGrid();
+ for(const c of cars){tickVehicleExtras(c,dt);engineSmoke(c,dt);if(c.alive){c.customGrip=r.survival?svGrip(c,dt):customSurface(c)*(c===p?.65+.35*r.tires/100:1);let cc=c===p?control:customEnemyControl(c,dt);if(c.v34Person&&!c.v34Person.dead){cc={gas:0,brake:1,steer:0};}if(r.survival&&c!==p&&!c.bossTank)v33SafeControl(c,cc,dt);if(r.survival)cc.boost=false;if(c.stunnedUntil>clock){Object.assign(cc,{gas:0,brake:0,steer:0,boost:false,handbrake:0});}if(r.survival&&(sv32Vehicle(c,cc,dt)||sv29VehicleTick(c,cc,dt))){}else if(c.bossTank)sv25TankDrive(c,dt);else drive(c,cc,dt);contactWall(c);resolveObstacleCollisions(c);}else{c.vx*=Math.exp(-5*dt);c.vy*=Math.exp(-5*dt);c.x+=c.vx*dt;c.y+=c.vy*dt;}}
+ resolveCarCollisions();
  if(r.survival){sv25Tick(dt);v34DriverTick(dt);survCombatTick(dt,control);sv27Tick(dt);v34Cash();v34HighwayTick(r);}
  for(const q of pickups)if(Math.hypot(p.x-q.x,p.y-q.y)<42&&customPickup(q))q.life=0;pickups=pickups.filter(q=>q.life>0);updateDebris(dt);
  if(r.parts.includes('Армор'))p.armorUntil=clock+.2;
