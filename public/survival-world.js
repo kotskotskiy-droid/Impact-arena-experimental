@@ -26,12 +26,12 @@ function svWorldRecord(id,from){const r=customRun;if(!r?.survival||!/^sv-(gen|hi
 function svFactionZones(m){
  if(m.id===SURV_RANGE||m.zones.length)return m;
  const d=mapDims(m),types=['law','snp','scav'].sort(()=>Math.random()-.5).slice(0,svInt(1,3));m=meClone(m);
- const used=[];
- const land=(x,y)=>{let best=null,dist=Infinity;for(let yy=1;yy<d.rows-1;yy++)for(let xx=1;xx<d.cols-1;xx++){const s=m.cells[yy*d.cols+xx];if(!['asphalt','dirt','concrete','gravel'].includes(s))continue;const px=(xx+.5)*MAP_CELL,py=(yy+.5)*MAP_CELL,dd=Math.hypot(px-x,py-y);if(dd<dist&& !m.objects.some(o=>Math.hypot(o.x-px,o.y-py)<(MAP_OBJECTS[o.type]?.[1]||20)+35)){dist=dd;best={x:px,y:py};}}return best||{x,y};};
+ const used=[],entry=m.spawn||{x:d.w*.18,y:d.h*.5},starter=m.id===SURV_CITY;
+ const land=(x,y,spread=true)=>{let best=null,dist=Infinity;for(let yy=1;yy<d.rows-1;yy++)for(let xx=1;xx<d.cols-1;xx++){const s=m.cells[yy*d.cols+xx];if(!['asphalt','dirt','concrete','gravel'].includes(s))continue;const px=(xx+.5)*MAP_CELL,py=(yy+.5)*MAP_CELL,dd=Math.hypot(px-x,py-y);if(dd<dist&&(!starter||Math.hypot(px-entry.x,py-entry.y)>=50*SV32_M+150&&(!spread||used.every(v=>Math.hypot(v.x-px,v.y-py)>420)))&& !m.objects.some(o=>Math.hypot(o.x-px,o.y-py)<(MAP_OBJECTS[o.type]?.[1]||20)+35)){dist=dd;best={x:px,y:py};}}return best||(starter&&spread?land(x,y,false):starter?null:{x,y});};
  for(const f of [...types,...(Math.random()<.75?['wander']:[])]){
   let pool=m.objects.filter(o=>f==='law'?['police','hospital','admin'].includes(o.role):f==='snp'?/^(house|flat)/.test(o.type):f==='scav'?['wreck','tree','truckBox','camp'].includes(o.type)||o.role==='camp':mapBuilding(o.type));
   pool=pool.filter(o=>Math.hypot(o.x-(m.spawn?.x||d.w*.18),o.y-(m.spawn?.y||d.h*.5))>380&&used.every(v=>Math.hypot(v.x-o.x,v.y-o.y)>420));
-  const anchor=pool.length?svPick(pool):{x:svRand(.2,.8)*d.w,y:svRand(.2,.8)*d.h};const home=land(anchor.x,anchor.y);used.push(home);
+  const anchor=pool.length?svPick(pool):{x:svRand(.2,.8)*d.w,y:svRand(.2,.8)*d.h};const home=land(anchor.x,anchor.y);if(!home)continue;used.push(home);
   const count=1;m.zones.push({id:'faction-'+f,faction:f,x:clamp(home.x-150,50,d.w-350),y:clamp(home.y-150,50,d.h-350),w:300,h:300,count,strength:1,vision:440,home});
  }v33AssignCounts(m);return m;
 }
