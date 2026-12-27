@@ -196,7 +196,11 @@ function v34NightMask(q,g,scale,night,flash){
  for(const l of sv32Lights())if(Math.hypot(l.x-view.cx,l.y-view.cy)<span+l.r){v34Beam(q,l,true);if(l.owner===player){const r=l.r>100?24:16;sv32Pool(q,l.x+Math.cos(l.a)*5,l.y+Math.sin(l.a)*5,r,.32*l.alpha);}}
  for(const f of customRun.sv32Flares||[]){const r=sv32FlareRad(f);if(r)sv32Pool(q,f.x,f.y,r,f.age>=14?.8:1);}
  for(const o of customRun.map.objects){const b=sv25Shape(o);if(b&&b.kind!=='shop'&&!o.destroyed&&Math.hypot(o.x-player.x,o.y-player.y)<350)sv32Pool(q,o.x,o.y,Math.max(b.w,b.h)*1.3,.48);}
- for(const z of customRun.map.zones||[])if(z.faction&&z.faction!=='law'&&z.faction!=='wander'&&z.home)sv32Pool(q,z.home.x,z.home.y,100,.85);
+ for(const z of customRun.map.zones||[])if(z.faction&&z.faction!=='law'&&z.faction!=='wander'&&z.home){
+  // The entire circular pool must be offscreen, accounting for rotating camera.
+  if(iaOptLights){const dx=z.home.x-view.cx,dy=z.home.y-view.cy,limit=Math.hypot(view.w,view.h)/(2*view.s)+102;if(dx*dx+dy*dy>limit*limit)continue;}
+  sv32Pool(q,z.home.x,z.home.y,100,.85);
+ }
  q.restore();q.restore();g.drawImage(svDarkCanvas,0,0,view.w,view.h);
  g.save();svWorldTransform(g);v34SightClip(g);for(const l of sv32Lights()){if(Math.hypot(l.x-player.x,l.y-player.y)>span||!v34Clear(player.x,player.y,l.x,l.y,player,l.owner))continue;g.globalCompositeOperation='screen';sv32Pool(g,l.x,l.y,8,dark*.35*l.alpha,l.color);g.fillStyle=l.color;g.globalAlpha=dark*l.alpha*.8;g.beginPath();g.arc(l.x,l.y,1.5,0,TAU);g.fill();g.globalAlpha=1;}for(const f of customRun.sv32Flares||[]){const r=sv32FlareRad(f);if(r){g.globalCompositeOperation='screen';sv32Pool(g,f.x,f.y,r,.12,f.color||'#ffb55a');}}g.restore();
 }
@@ -213,7 +217,14 @@ function v34DriverTick(dt){
  for(const p of v34People()){if(p.dead||p.inCar)continue;for(const c of cars){if(c.id===p.car||!c.alive)continue;const co=Math.cos(c.a),si=Math.sin(c.a),dx=p.x-c.x,dy=p.y-c.y,x=dx*co+dy*si,y=-dx*si+dy*co,L=c.spec.length*.48+4,B=c.spec.width*.48+4;if(Math.abs(x)>L||Math.abs(y)>B)continue;
  let nx=0,ny=0,over=0;if(L-Math.abs(x)<B-Math.abs(y)){nx=Math.sign(x||1);over=L-Math.abs(x);}else{ny=Math.sign(y||1);over=B-Math.abs(y);}const wx=nx*co-ny*si,wy=nx*si+ny*co;p.x+=wx*(over+1);p.y+=wy*(over+1);const speed=c.vx*wx+c.vy*wy;if(speed>18&&(p.hitAt||-10)<clock-.35){p.hitAt=clock;const victim=cars.find(v=>v.id===p.car);if(victim){victim.lastHit=c.id;victim.lastHitAt=clock;}sv25HitPerson(p,speed*.44);if(p.dead&&victim)victim.lootDropped=false;c.vx*=.96;c.vy*=.96;}}}
 }
-function v34DrawPeople(g){for(const p of v34People()){if(p.inCar||Math.hypot(p.x-view.cx,p.y-view.cy)>Math.hypot(view.w,view.h)/view.s||!sv32Sight(player,p.x,p.y))continue;g.save();g.translate(p.x,p.y);g.rotate(p.a||0);if(v33Quality('Shadows')){g.fillStyle='#08101866';g.shadowColor='#07101777';g.shadowBlur=v33Quality('Shadows')>1?4:0;g.beginPath();g.ellipse(3,4,7,4,0,0,TAU);g.fill();g.shadowBlur=0;}g.fillStyle=p.dead?'#514b42':'#827663';g.fillRect(-5,-3,10,6);g.fillStyle='#c6a98a';g.beginPath();g.arc(4,0,3,0,TAU);g.fill();g.restore();}}
+function iaPersonShadowPaint(g,q){g.fillStyle='#08101866';g.shadowColor='#07101777';g.shadowBlur=q>1?4:0;g.beginPath();g.ellipse(0,0,7,4,0,0,TAU);g.fill();g.shadowBlur=0;}
+function v34DrawPeople(g){
+ const q=v33Quality('Shadows'),scale=iaOptShadows&&iaShadowCameraStable&&q>1&&g.globalAlpha===1&&g.globalCompositeOperation==='source-over'?iaShadowScale():0,span=Math.hypot(view.w,view.h)/view.s;
+ for(const p of v34People()){if(p.inCar||Math.hypot(p.x-view.cx,p.y-view.cy)>span||!sv32Sight(player,p.x,p.y))continue;
+  g.save();g.translate(p.x,p.y);g.rotate(p.a||0);if(q){const sp=scale?iaShadowGet('person|'+q,scale,7,4,4,sg=>iaPersonShadowPaint(sg,q),iaShadowAngle(g)):null;if(sp)iaShadowDraw(g,sp,3,4);else{g.save();g.translate(3,4);iaPersonShadowPaint(g,q);g.restore();}}
+  g.fillStyle=p.dead?'#514b42':'#827663';g.fillRect(-5,-3,10,6);g.fillStyle='#c6a98a';g.beginPath();g.arc(4,0,3,0,TAU);g.fill();g.restore();
+ }
+}
 const V34_ROAD_CELL=192;
 function _v34RoadKey(cx,cy){return ((cx+0x20000)&0x3ffff)*0x40000+((cy+0x20000)&0x3ffff);}
 function v34RoadInvalidate(m){if(m&&m._v34RoadIdx)delete m._v34RoadIdx;}

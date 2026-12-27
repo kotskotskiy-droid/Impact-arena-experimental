@@ -48,8 +48,30 @@ function sv32Lights(){
 }
 function sv32BeamClip(g,l){v34BeamClip(g,l);}
 function sv32Beam(g,l,mask=false){v34Beam(g,l,mask);}
+// Preserve the original quantised alpha at BOTH gradient stops. The original
+// compositing mode/globalAlpha remain untouched (including destination-out).
+const iaPoolLRU=new Map();let iaPoolBytes=0,iaPoolCreates=0;const iaPoolMaxBytes=8*1024*1024;
+function iaPoolFrameBegin(){iaPoolCreates=0;}
+function iaPoolGradient(g,x,y,r,color,a,b){
+ const grad=g.createRadialGradient(x,y,0,x,y,r);grad.addColorStop(0,color+a.toString(16).padStart(2,'0'));grad.addColorStop(.55,color+b.toString(16).padStart(2,'0'));grad.addColorStop(1,color+'00');return grad;
+}
+function iaPoolSprite(color,a,b,size){
+ const key=color+'|'+a+'|'+b+'|'+size;let img=iaPoolLRU.get(key);
+ if(img){iaPoolLRU.delete(key);iaPoolLRU.set(key,img);return img;}
+ if(iaPoolCreates>=8)return null;iaPoolCreates++;const bytes=size*size*4;while(iaPoolBytes+bytes>iaPoolMaxBytes&&iaPoolLRU.size){const first=iaPoolLRU.keys().next().value,old=iaPoolLRU.get(first);iaPoolBytes-=old.width*old.height*4;iaPoolLRU.delete(first);}
+ img=document.createElement('canvas');img.width=img.height=size;const q=img.getContext('2d'),r=size/2;
+ q.fillStyle=iaPoolGradient(q,r,r,r,color,a,b);q.fillRect(0,0,size,size);iaPoolLRU.set(key,img);iaPoolBytes+=bytes;return img;
+}
 function sv32Pool(g,x,y,r,alpha,color='#000000'){
- if(r<=0)return;const grad=g.createRadialGradient(x,y,0,x,y,r);grad.addColorStop(0,color+Math.round(255*alpha).toString(16).padStart(2,'0'));grad.addColorStop(.55,color+Math.round(255*alpha*.65).toString(16).padStart(2,'0'));grad.addColorStop(1,color+'00');g.fillStyle=grad;g.fillRect(x-r,y-r,r*2,r*2);
+ if(r<=0)return;
+ const a=Math.round(255*alpha),b=Math.round(255*alpha*.65);
+ // Never upsample a tiny 128px sprite for a huge flare. For large/dynamic or
+ // unsupported compositing operations use the exact original gradient.
+ const pixels=2*r*view.s*Math.max(1,view.dpr),mode=g.globalCompositeOperation;
+ if(iaOptLights&&pixels<=512&&a>=0&&a<=255&&b>=0&&b<=255&&/^#[0-9a-f]{6}$/i.test(color)&&['source-over','destination-out','screen'].includes(mode)){
+  const size=Math.max(64,2**Math.ceil(Math.log2(Math.max(1,pixels))));const img=iaPoolSprite(color,a,b,size);if(img){g.drawImage(img,x-r,y-r,r*2,r*2);return;}
+ }
+ g.fillStyle=iaPoolGradient(g,x,y,r,color,a,b);g.fillRect(x-r,y-r,r*2,r*2);
 }
 function sv32FlareRad(f){return f.age<4?0:f.age<19?Math.max(30,150-(f.age-4)*8)*SV32_M:f.age<24?15*SV32_M:0;}
 function sv32LightAt(x,y,c){
@@ -89,7 +111,7 @@ function sv32FireFlare(c,target,angle,x,y){
  if(target){const q=survSegment(c,x,y,angle,190);if(q.hit){q.hit.burn=10;q.hit.burnSource=c;q.hit.flameUntil=clock+.2;spark(q.x,q.y,12,'#ff9b43',77);}survFx.push({type:'muzzle',x,y,a:angle,life:.15,max:.15,big:true});return;}
  const f={x:c.x,y:c.y,age:0,called:false,color:svPick(['#ff4b3b','#ffd78b','#96e7ff','#8aff9e','#e9b3ff'])};(customRun.sv32Flares??=[]).push(f);notify('СИГНАЛЬНАЯ РАКЕТА · 4 С');
 }
-function sv32FlaresTick(r,dt){for(const f of r.sv32Flares||[]){f.age+=dt;if(!f.called&&f.age>=.3){f.called=true;for(const c of cars)if(c!==player&&c.alive&&c.faction&&c.faction!=='wander'&&iaGameRand()<.90)c.v33Flare=f;if(f.color==='#ff4b3b')r.v33RedFlare=true;}}r.sv32Flares=(r.sv32Flares||[]).filter(f=>f.age<24);}
+function sv32FlaresTick(r,dt){for(const f of r.sv32Flares||[]){f.age+=dt;if(!f.called&&f.age>=.3){f.called=true;for(const c of cars)if(c!==player&&c.alive&&c.faction&&c.faction!=='wander'&&iaGameRand()<.90)c.v33Flare=f;if(f.color==='#ff4b3b')r.v33RedFlare=true;}}if(!iaOptAllocs||!r.sv32Flares||r.sv32Flares.some(f=>!(f.age<24)))r.sv32Flares=(r.sv32Flares||[]).filter(f=>f.age<24);}
 function sv32Rev(c,cc,dt){const speed=Math.hypot(c.vx,c.vy),gas=cc.gas>.75,hold=cc.handbrake>.5,brake=cc.brake>.7;
  if(speed<19&&gas&&hold){c.sv32Clutch=Math.min(1,(c.sv32Clutch||0)+dt*1.5);c.sv32Revving=true;}else if(c.sv32Revving){if(gas&&(c.sv32Clutch||0)>.22){c.launchPhase=.30;c.sv32Dump=1.1;c.sv32RevUntil=clock+4;c.sv32RevNoise=.20;c.sv32RevBrut=5;}c.sv32Revving=false;c.sv32Clutch=0;}
  if(speed<22&&gas&&brake){if(!c.sv32Burning){c.sv32RevUntil=clock+5;c.sv32RevNoise=.25;c.sv32RevBrut=10;c.sv32Burning=true;}c.sv32Burnout=true;}else{c.sv32Burning=false;c.sv32Burnout=false;}
@@ -109,7 +131,7 @@ const sv32TireButton=document.createElement('button');sv32TireButton.id='sv32Tir
 sv32TireButton.onclick=()=>{const c=player;if(!c.sv32Puncture||c.sv32Changing)return;if(Math.hypot(c.vx,c.vy)>7){notify('ОСТАНОВИСЬ');return;}if(c.equipment?.wheels?.id==='bigfootWheels'){notify('НОГИ БИГФУТА НЕ ЗАМЕНЯЮТСЯ');return;}if(c.sv32SpareUsed){const i=c.cargo.findIndex(v=>v?.id==='tirekit');if(i<0){notify('НЕТ ЗАПАСКИ · НУЖЕН КОМПЛЕКТ');return;}c.cargo[i]=null;}c.sv32SpareUsed=true;c.sv32Changing={time:0,stage:0};clearInput();};
 function sv32RegisterHUD(id,name){names25[id]=name;if(!hudLayoutIds.includes(id))hudLayoutIds.push(id);const el=sv25Field($('settings-controls'),'Прозрачность · '+name,'hudOpacity-'+id,'range');el.min=20;el.max=100;el.step=5;el.value=settings.hudOpacity?.[id]??100;el.oninput=()=>{settings.hudOpacity??={};settings.hudOpacity[id]=+el.value;persistSettings();sv25StyleHUD();};}
 sv32RegisterHUD('sv29Status','Ветер / температура');sv32RegisterHUD('sv32TireButton','Замена колеса');
-function sv32HUD(){const on=state==='playing'&&matchMode==='custom'&&customRun?.survival;if(!on)sv32Release.hidden=true;sv32TireButton.hidden=!on||!player.sv32Puncture;if(on&&player.sv32Puncture)sv32TireButton.textContent=player.sv32Changing?'ЗАМЕНА '+Math.ceil(5-player.sv32Changing.time)+' с':'◉ ЗАМЕНА КОЛЕСА';for(const id of ['sv29Status','sv32TireButton']){const el=$(id),p=settings.hudLayout?.[layoutOrientation()]?.[id];if(p){Object.assign(el.style,{position:'fixed',left:p.x*innerWidth+'px',top:p.y*innerHeight+'px',right:'auto',bottom:'auto',transform:'scale('+p.sx+','+p.sy+')',transformOrigin:'top left'});}el.style.opacity=(settings.hudOpacity?.[id]??100)/100;}if(on&&!$('sv29Telemetry').textContent.includes('БРУТ'))$('sv29Telemetry').textContent+=' · БРУТ '+sv32Brut(player);}
+function sv32HUD(){const on=state==='playing'&&matchMode==='custom'&&customRun?.survival;if(!on)sv32Release.hidden=true;sv32TireButton.hidden=!on||!player.sv32Puncture;if(on&&player.sv32Puncture)sv32TireButton.textContent=player.sv32Changing?'ЗАМЕНА '+Math.ceil(5-player.sv32Changing.time)+' с':'◉ ЗАМЕНА КОЛЕСА';for(const id of ['sv29Status','sv32TireButton']){const el=$(id),p=settings.hudLayout?.[layoutOrientation()]?.[id];if(p){const styles={position:'fixed',left:p.x*innerWidth+'px',top:p.y*innerHeight+'px',right:'auto',bottom:'auto',transform:'scale('+p.sx+','+p.sy+')',transformOrigin:'top left'};if(!iaOptLights)Object.assign(el.style,styles);else for(const k of Object.keys(styles)){if(el.style[k]!==styles[k])el.style[k]=styles[k];}}const opacity=String((settings.hudOpacity?.[id]??100)/100);if(!iaOptLights||el.style.opacity!==opacity)el.style.opacity=opacity;}if(on&&!$('sv29Telemetry').textContent.includes('БРУТ'))$('sv29Telemetry').textContent+=' · БРУТ '+sv32Brut(player);}
 function sv32DrawWorld(g){const r=customRun;for(const n of r.map.sv32Nails||[]){if(n.used||!sv29PointVisible(n.x,n.y))continue;g.save();g.translate(n.x,n.y);g.rotate(.6);g.fillStyle='#17191a';g.fillRect(-3,0,7,1.4);g.fillRect(-3,-2,2,5);if(svNight()&&sv32LightAt(n.x,n.y,player)){g.fillStyle='#d8e5e5';g.fillRect(0,0,2,1);}g.restore();}
  for(const f of r.sv32Flares||[]){const h=f.age<4?f.age/4:f.age<19?1-(f.age-4)/15:0;g.save();g.strokeStyle=f.color||'#f09f5b';g.beginPath();g.moveTo(f.x,f.y);g.lineTo(f.x+20*h,f.y-65*h);g.stroke();sv32Pool(g,f.x+20*h,f.y-65*h,16,.9,f.color||'#ffb55a');g.fillStyle='#fff3c7';g.beginPath();g.arc(f.x+20*h,f.y-65*h,3,0,TAU);g.fill();g.restore();}
  if(player.sv32Changing){const c=player,p=c.sv32Puncture,t=c.sv32Changing.time;g.save();g.translate(c.x,c.y);g.rotate(c.a);const x=(p.front?1:-1)*c.spec.length*.5*c.spec.wheelbase,y=p.side*(c.spec.width*.5+8),k=Math.min(1,t*2,(5-t)*2);g.translate(x*k,y*k);g.fillStyle='#788775';g.fillRect(-5,-4,10,7);g.fillStyle='#d4b49a';g.beginPath();g.arc(5,0,3.2,0,TAU);g.fill();g.restore();}
@@ -146,7 +168,7 @@ function sv32WorldTick(r,dt){
  if(t?.state==='following'){if(Math.hypot(p.x-t.end.x,p.y-t.end.y)<115){t.state='entered';const target=sv32Jungle(r.id);sv32Obj(m,'tunnel',t.end.x,t.end.y,0,{target,name:'Тайный тоннель'});notify('ТАЙНЫЙ ТОННЕЛЬ · ДЖУНГЛИ');}else if(clock>t.deadline){t.state='declined';sv32FinishEvent();notify('ОХОТА · СЛЕД ПОТЕРЯН');}}
  if(m.sv32ChupaEligible&&!m.v34ChupaBlocked&&!m.sv32ChupaSpawned&&(!m.sv32ChupaRolled||r.v33RedFlare&&!m.v33RedRolled&&!m.sv32ChupaSpawned)&&svNight()&&r.cool<=0&&clock>=(r.v33GraceUntil||0)){m.sv32ChupaRolled=true;if(r.v33RedFlare)m.v33RedRolled=true;if(iaGameRand()<Math.min(.55,.30+sv32Progress().kills*.004+(r.v33RedFlare?.20:0)))sv32SpawnChupa(m);}
  for(const c of cars){if(c.sv32Escape&&clock>c.sv32Escape+7){c.sv32Gone=true;c.alive=false;c.lootDropped=true;}if(c.sv32Bigfoot&&!c.alive)m.sv32Resolved=true;}
- cars=cars.filter(c=>!c.sv32Gone);
+ if(!iaOptAllocs||cars.some(c=>c.sv32Gone))cars=cars.filter(c=>!c.sv32Gone);
  const b=cars.find(c=>c.sv32Bigfoot&&c.alive&&c.sv32Corner);sv32Release.hidden=!(m.sv32Hunt&&b&&Math.hypot(b.x-p.x,b.y-p.y)<210);
 }
 function sv32SpecialAI(c,dt){

@@ -2,23 +2,48 @@
 // Performance diagnostics: numeric accumulators only in the frame loop.
 // Context snapshots and DOM updates at most once per 2 seconds. Storage writes
 // happen on pause, exit, export or when the page is backgrounded, not in driving.
-const iaPerfBuild='33.1.1-perf3';
+const iaPerfBuild='33.1.1-perf4';
+// Non-persistent A/B switch: compare identical builds with individual optimisations disabled.
+const iaPerfQuery=new URLSearchParams(location.search),iaOpt=iaPerfQuery.get('opt')||'all';
+const iaOptShadows=iaOpt==='all'||iaOpt==='shadows',iaOptLights=iaOpt==='all'||iaOpt==='lights',iaOptAllocs=iaOpt==='all'||iaOpt==='allocs';
 const iaPerfKey='impact-arena-perf-v2';
 const iaPerfHistory=(()=>{try{const a=JSON.parse(localStorage.getItem(iaPerfKey)||'[]');return Array.isArray(a)?a.slice(0,3):[];}catch{return [];}})();
 const iaPerfStat=document.getElementById('iaFpsStat'),iaPerfHud=document.getElementById('iaFps'),iaPerfDownload=document.getElementById('iaPerfDownload'),iaPerfStatus=document.getElementById('iaPerfStatus');
-const iaPerfEnabled=new URLSearchParams(location.search).get('diag')!=='off';
+const iaPerfEnabled=iaPerfQuery.get('diag')!=='off';
 const iaPerfRound=n=>Math.round(n*100)/100;
 let iaPerfRun=null,iaPerfLast=null,iaPerfWindow=null;
-function iaPerfTotals(){return {frames:0,ms:0,max:0,slow33:0,slow50:0,slow100:0,update:0,draw:0,audio:0,ticks:0};}
-function iaPerfAdd(t,dt,u,r,a,k){
+// One bounded histogram per active run/window. No frame duplication, no cross-run leakage.
+// 0.25ms bins through 1000ms; the last bin contains larger stalls. Store exact sums for 1% low.
+const iaPerfHistStep=.25,iaPerfHistCap=4000,iaPerfHists=new WeakMap();
+const iaPerfPhaseNames=['worldEffects','groundLights','cars','atmosphere','hud'];
+const iaPerfFramePhases=new Float64Array(iaPerfPhaseNames.length);
+let iaPerfSampleRender=false;
+function iaPerfTotals(){
+ const t={frames:0,ms:0,max:0,slow33:0,slow50:0,slow100:0,update:0,draw:0,audio:0,ticks:0,maxTickMs:0,phaseSamples:0,phaseSums:[0,0,0,0,0]};
+ iaPerfHists.set(t,{counts:new Uint32Array(iaPerfHistCap+1),sums:new Float64Array(iaPerfHistCap+1)});return t;
+}
+function iaPerfAdd(t,dt,u,r,a,k,maxTick=0){
  t.frames++;t.ms+=dt;if(dt>t.max)t.max=dt;
  if(dt>33.34)t.slow33++;if(dt>50)t.slow50++;if(dt>100)t.slow100++;
- t.update+=u;t.draw+=r;t.audio+=a;t.ticks+=k;
+ t.update+=u;t.draw+=r;t.audio+=a;t.ticks+=k;t.maxTickMs=Math.max(t.maxTickMs,maxTick);
+ const h=iaPerfHists.get(t),bin=Math.min(iaPerfHistCap,Math.floor(dt/iaPerfHistStep));h.counts[bin]++;h.sums[bin]+=dt;
+ if(iaPerfSampleRender){t.phaseSamples++;for(let i=0;i<iaPerfFramePhases.length;i++)t.phaseSums[i]+=iaPerfFramePhases[i];}
+}
+function iaPerfDistribution(t){
+ const h=iaPerfHists.get(t);if(!h||!t.frames)return {p95FrameMs:null,p99FrameMs:null,low1Fps:null};
+ const n=t.frames,t95=Math.ceil(n*.95),t99=Math.ceil(n*.99);let count=0,p95=null,p99=null;
+ for(let i=0;i<h.counts.length;i++){const c=h.counts[i];if(!c)continue;count+=c;const representative=h.sums[i]/c;
+  if(p95===null&&count>=t95)p95=representative;if(count>=t99){p99=representative;break;}}
+ const tail=Math.max(1,Math.ceil(n*.01));let left=tail,sum=0;
+ for(let i=h.counts.length-1;i>=0&&left>0;i--){const c=h.counts[i];if(!c)continue;const take=Math.min(left,c);sum+=h.sums[i]*take/c;left-=take;}
+ return {p95FrameMs:iaPerfRound(p95),p99FrameMs:iaPerfRound(p99),low1Fps:sum>0?iaPerfRound(1000*tail/sum):null};
 }
 function iaPerfSummary(t){
- const n=t.frames||1;
- return {frames:t.frames,seconds:iaPerfRound(t.ms/1000),fps:t.ms?iaPerfRound(t.frames*1000/t.ms):null,maxFrameMs:iaPerfRound(t.max),over33ms:t.slow33,over50ms:t.slow50,over100ms:t.slow100,updateMsPerFrame:iaPerfRound(t.update/n),renderMsPerFrame:iaPerfRound(t.draw/n),audioMsPerFrame:iaPerfRound(t.audio/n),ticksPerFrame:iaPerfRound(t.ticks/n)};
+ const n=t.frames||1,phases={};if(t.phaseSamples)for(let i=0;i<iaPerfPhaseNames.length;i++)phases[iaPerfPhaseNames[i]]=iaPerfRound(t.phaseSums[i]/t.phaseSamples);
+ return {frames:t.frames,seconds:iaPerfRound(t.ms/1000),fps:t.ms?iaPerfRound(t.frames*1000/t.ms):null,maxFrameMs:iaPerfRound(t.max),over33ms:t.slow33,over50ms:t.slow50,over100ms:t.slow100,updateMsPerFrame:iaPerfRound(t.update/n),renderMsPerFrame:iaPerfRound(t.draw/n),audioMsPerFrame:iaPerfRound(t.audio/n),ticksPerFrame:iaPerfRound(t.ticks/n),tickMsAvg:t.ticks?iaPerfRound(t.update/t.ticks):null,maxTickMs:t.maxTickMs==null?null:iaPerfRound(t.maxTickMs),...iaPerfDistribution(t),renderPhaseSamples:t.phaseSamples||0,renderPhaseMs:phases};
 }
+function iaPerfPhaseStart(){return iaPerfSampleRender?performance.now():0;}
+function iaPerfPhaseEnd(i,start){if(iaPerfSampleRender)iaPerfFramePhases[i]+=performance.now()-start;}
 function iaPerfContext(){
  const r=typeof customRun==='undefined'?null:customRun,near={},all={};let alive=0,nearby=0;
  for(const c of cars){if(!c.alive||c.sv32Gone)continue;alive++;if(c===player)continue;const f=c.faction||'other';all[f]=(all[f]||0)+1;const dx=c.x-player.x,dy=c.y-player.y;if(dx*dx+dy*dy<=700*700){nearby++;near[f]=(near[f]||0)+1;}}
@@ -55,21 +80,23 @@ function iaPerfStop(reason){
 function iaPerfStart(){
  if(iaPerfRun)return;
  const r=typeof customRun==='undefined'?null:customRun;
- iaPerfRun={build:iaPerfBuild,startedAt:new Date().toISOString(),mode:r?.survival?'survival':matchMode,root:r?.root||arenaKey,settings:{viewport:[view.w,view.h],dpr:view.dpr,canvas:[canvas.width,canvas.height],gameSpeed:settings.gameSpeed,renderScale:settings.renderScale,renderPreset:settings.renderPreset,cameraZoom:settings.cameraZoom,shadows:settings.qualityShadows,reflections:settings.qualityReflections,shaders:settings.qualityShaders,sound:!!settings.soundEnabled},totals:iaPerfTotals(),summary:null,windows:[],worst:[],minWindowFps:null};
+ iaPerfRun={build:iaPerfBuild,optimizations:{shadows:iaOptShadows,lights:iaOptLights,allocs:iaOptAllocs},startedAt:new Date().toISOString(),mode:r?.survival?'survival':matchMode,root:r?.root||arenaKey,settings:{viewport:[view.w,view.h],dpr:view.dpr,canvas:[canvas.width,canvas.height],gameSpeed:settings.gameSpeed,renderScale:settings.renderScale,renderPreset:settings.renderPreset,cameraZoom:settings.cameraZoom,shadows:settings.qualityShadows,reflections:settings.qualityReflections,shaders:settings.qualityShaders,sound:!!settings.soundEnabled},totals:iaPerfTotals(),summary:null,windows:[],worst:[],minWindowFps:null};
  iaPerfHistory.unshift(iaPerfRun);iaPerfHistory.length=Math.min(3,iaPerfHistory.length);
  iaPerfLast=null;iaPerfWindow=null;iaPerfHud.textContent='…';iaPerfHud.style.color='#8ff4cf';iaPerfStat.hidden=false;
  iaPerfRefreshButton();
 }
 function iaPerfBeginFrame(now){
+ iaPerfSampleRender=false;
  if(!iaPerfEnabled)return false;
  if(document.hidden||settingsOpen||(state!=='playing'&&state!=='wreck')){
   if(iaPerfLast!==null)iaPerfPause();return false;
  }
  if(!iaPerfRun)iaPerfStart();
  if(iaPerfStat.hidden){iaPerfStat.hidden=false;iaPerfHud.textContent='…';}
+ iaPerfSampleRender=iaPerfLast!==null&&iaPerfRun.totals.frames%30===0;if(iaPerfSampleRender)iaPerfFramePhases.fill(0);
  return true;
 }
-function iaPerfEndFrame(now,u,d,a,k){
+function iaPerfEndFrame(now,u,d,a,k,maxTick=0){
  if(!iaPerfRun||document.hidden||state!=='playing'&&state!=='wreck'){iaPerfLast=null;return;}
  if(iaPerfLast===null){iaPerfLast=now;return;}
  const dt=now-iaPerfLast;iaPerfLast=now;if(!(dt>0))return;
@@ -77,14 +104,14 @@ function iaPerfEndFrame(now,u,d,a,k){
  // The map and weather are checked directly, without building a string or collecting car data per frame.
  if(iaPerfWindow&&(iaPerfWindow.map!==key||iaPerfWindow.weather!==weather))iaPerfFlush();
  if(!iaPerfWindow)iaPerfWindow={map:key,weather,start:r.totals.ms,context:iaPerfContext(),totals:iaPerfTotals()};
- iaPerfAdd(r.totals,dt,u,d,a,k);iaPerfAdd(iaPerfWindow.totals,dt,u,d,a,k);
+ iaPerfAdd(r.totals,dt,u,d,a,k,maxTick);iaPerfAdd(iaPerfWindow.totals,dt,u,d,a,k,maxTick);
  if(iaPerfWindow.totals.ms>=2000){iaPerfWindow.context=iaPerfContext();iaPerfFlush();}
 }
 function iaPerfExport(){
  if(iaPerfRun){iaPerfFlush();iaPerfRun.summary=iaPerfSummary(iaPerfRun.totals);}
- const saved=iaPerfSave(),runs=iaPerfHistory.map(r=>({...r,summary:iaPerfSummary(r.totals)}));
+ const saved=iaPerfSave(),runs=iaPerfHistory.map(r=>({...r,summary:iaPerfHists.has(r.totals)?iaPerfSummary(r.totals):r.summary||iaPerfSummary(r.totals)}));
  let previous=[];try{const old=JSON.parse(localStorage.getItem('impact-arena-perf-v1')||'[]');if(Array.isArray(old))previous=old.slice(0,3);}catch{}
- const data={schema:2,build:iaPerfBuild,exportedAt:new Date().toISOString(),runs,previousPerf1Runs:previous,storageSaved:saved,units:{interval:'ms',cpu:'wall time in JavaScript; GPU rendering time is not measured directly'}};
+ const data={schema:3,build:iaPerfBuild,exportedAt:new Date().toISOString(),runs,previousPerf1Runs:previous,storageSaved:saved,units:{interval:'ms',cpu:'wall time in JavaScript; GPU rendering time is not measured directly',percentiles:'0.25 ms histogram through 1000 ms; overflow averaged in final bin',low1Fps:'1000 / mean frame time of slowest ceil(1%) frames; approximated only at histogram bin boundary',renderPhaseMs:'sampled wall time, every 30 measured frames'}};
  if(!runs.length&&!previous.length){iaPerfStatus.textContent='Сначала начни заезд и вернись в паузу.';return;}
  try{
   const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'})),link=document.createElement('a');
