@@ -2,7 +2,7 @@
 // Performance diagnostics: numeric accumulators only in the frame loop.
 // Context snapshots and DOM updates at most once per 2 seconds. Storage writes
 // happen on pause, exit, export or when the page is backgrounded, not in driving.
-const iaPerfBuild='33.1.1-perf5';
+const iaPerfBuild='33.1.1-perf5.1';
 // Non-persistent A/B switch: compare identical builds with individual optimisations disabled.
 const iaPerfQuery=new URLSearchParams(location.search),iaOpt=iaPerfQuery.get('opt')||'all';
 const iaOptShadows=iaOpt==='all'||iaOpt==='shadows',iaOptLights=iaOpt==='all'||iaOpt==='lights',iaOptAllocs=iaOpt==='all'||iaOpt==='allocs';
@@ -56,7 +56,7 @@ function iaPerfContext(){
  const r=typeof customRun==='undefined'?null:customRun,near={},all={};let alive=0,nearby=0;
  for(const c of cars){if(!c.alive||c.sv32Gone)continue;alive++;if(c===player)continue;const f=c.faction||'other';all[f]=(all[f]||0)+1;const dx=c.x-player.x,dy=c.y-player.y;if(dx*dx+dy*dy<=700*700){nearby++;near[f]=(near[f]||0)+1;}}
  const tanker=cars.find(c=>c.tanker);
- return {tanker:tanker?{speedKmh:iaPerfRound(Math.hypot(tanker.vx,tanker.vy)*.28),stopped:!!tanker.tankerStopped,escaped:!!tanker.tankerEscaped,driverHp:tanker.driverHP,x:iaPerfRound(tanker.x),y:iaPerfRound(tanker.y)}:null,map:r?.id||arenaKey,weather:r?.weather||null,hour:r&&Number.isFinite(r.hour)?iaPerfRound(r.hour):null,wetness:r?iaPerfRound(r.wetness||0):null,aliveCars:alive,totalCars:cars.length,nearbyBots:nearby,nearbyFactions:near,allFactions:all,obstacles:obstacles.length,particles:particles.length,skids:skids.length,looseParts:looseParts.length,playerHp:iaPerfRound(player?.hp||0),transition:!!r?.transition};
+ return {tanker:tanker?{speedKmh:iaPerfRound(Math.hypot(tanker.vx,tanker.vy)*.28),stopped:!!tanker.tankerStopped,escaped:!!tanker.tankerEscaped,driverHp:tanker.driverHP,x:iaPerfRound(tanker.x),y:iaPerfRound(tanker.y)}:null,map:r?.id||arenaKey,weather:r?.weather||null,hour:r&&Number.isFinite(r.hour)?iaPerfRound(r.hour):null,wetness:r?iaPerfRound(r.wetness||0):null,aliveCars:alive,totalCars:cars.length,nearbyBots:nearby,nearbyFactions:near,allFactions:all,obstacles:obstacles.length,particles:particles.length,skids:skids.length,looseParts:looseParts.length,playerHp:iaPerfRound(player?.hp||0),transition:!!r?.transition,cameraSafeEdges:settings.cameraSafeEdges!==false};
 }
 function iaPerfRefreshButton(){
  iaPerfDownload.textContent='Скачать журнал FPS · '+iaPerfHistory.length+'/3';
@@ -88,7 +88,7 @@ function iaPerfStop(reason){
 function iaPerfStart(){
  if(iaPerfRun)return;
  const r=typeof customRun==='undefined'?null:customRun;
- iaPerfRun={build:iaPerfBuild,optimizations:{shadows:iaOptShadows,lights:iaOptLights,allocs:iaOptAllocs,lighting5:iaOptV34,nav5:iaOptNav,weather5:iaOptWeather},startedAt:new Date().toISOString(),mode:r?.survival?'survival':matchMode,root:r?.root||arenaKey,settings:{viewport:[view.w,view.h],dpr:view.dpr,canvas:[canvas.width,canvas.height],gameSpeed:settings.gameSpeed,renderScale:settings.renderScale,renderPreset:settings.renderPreset,cameraZoom:settings.cameraZoom,shadows:settings.qualityShadows,reflections:settings.qualityReflections,shaders:settings.qualityShaders,sound:!!settings.soundEnabled},totals:iaPerfTotals(),summary:null,windows:[],worst:[],minWindowFps:null};
+ iaPerfRun={build:iaPerfBuild,optimizations:{shadows:iaOptShadows,lights:iaOptLights,allocs:iaOptAllocs,lighting5:iaOptV34,nav5:iaOptNav,weather5:iaOptWeather},startedAt:new Date().toISOString(),mode:r?.survival?'survival':matchMode,root:r?.root||arenaKey,settings:{viewport:[view.w,view.h],dpr:view.dpr,canvas:[canvas.width,canvas.height],gameSpeed:settings.gameSpeed,renderScale:settings.renderScale,renderPreset:settings.renderPreset,cameraZoom:settings.cameraZoom,cameraSafeEdges:settings.cameraSafeEdges!==false,shadows:settings.qualityShadows,reflections:settings.qualityReflections,shaders:settings.qualityShaders,sound:!!settings.soundEnabled},totals:iaPerfTotals(),summary:null,windows:[],worst:[],minWindowFps:null};
  iaPerfHistory.unshift(iaPerfRun);iaPerfHistory.length=Math.min(3,iaPerfHistory.length);
  iaPerfLast=null;iaPerfWindow=null;iaPerfHud.textContent='…';iaPerfHud.style.color='#8ff4cf';iaPerfStat.hidden=false;
  iaPerfRefreshButton();

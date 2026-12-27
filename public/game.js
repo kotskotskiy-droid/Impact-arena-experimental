@@ -9,7 +9,46 @@ const battleObstacles=[{x:360,y:315,r:40},{x:W-360,y:315,r:40},{x:360,y:H-315,r:
 const testObstacles=[{x:W*.23,y:H*.35,r:28},{x:W*.33,y:H*.45,r:25},{x:W*.43,y:H*.35,r:25},{x:W*.53,y:H*.45,r:25},{x:W*.63,y:H*.35,r:25},{x:W*.75,y:H*.76,r:45}];
  let obstacles=battleObstacles;
  const mapCanvas=$('minimap'),mapCtx=mapCanvas.getContext('2d');
+// Cache control geometry on layout changes, never read DOM layout every frame.
+let iaCameraControlRects=null;
+function iaInvalidateCameraControls(){iaCameraControlRects=null;}
+function iaCameraReadControls(){
+ const list=[];
+ if(!(connectedPad&&settings.hideTouch)){
+  for(const el of document.querySelectorAll('#controls [data-control]')){
+   if(el.hidden)continue;const r=el.getBoundingClientRect();
+   if(r.width>0&&r.height>0)list.push({l:r.left,t:r.top,r:r.right,b:r.bottom});
+  }
+ }
+ return list;
+}
+// Keep the target inside the middle half of the screen. Reserve the whole
+// vehicle's footprint (plus camera shake) around touch controls where possible.
+function iaKeepCameraTarget(p,jitter=0){
+ const w=view.w,h=view.h,s=view.s,co=Math.cos(view.rotation),si=Math.sin(view.rotation);
+ const jx=Math.min(w*.25,jitter),jy=Math.min(h*.25,jitter);
+ let l=w*.25+jx,r=w*.75-jx,t=h*.25+jy,b=h*.75-jy;
+ const margin=(p.spec?Math.hypot(p.spec.length,p.spec.width)*.5*s:0)+6+jitter;
+ const rects=iaCameraControlRects??(iaCameraControlRects=iaCameraReadControls());
+ for(const q of rects){
+  const ql=q.l-margin,qr=q.r+margin,qt=q.t-margin,qb=q.b+margin;
+  if(ql>=r||qr<=l||qt>=b||qb<=t)continue;
+  // Retain the largest non-overlapping rectangular area. If a customised
+  // control covers the entire central zone, still respect the quarter limit.
+  let best=0,side=0;
+  const left=(Math.min(r,ql)-l)*(b-t),right=(r-Math.max(l,qr))*(b-t);
+  const top=(Math.min(b,qt)-t)*(r-l),bottom=(b-Math.max(t,qb))*(r-l);
+  if(left>best){best=left;side=1;}if(right>best){best=right;side=2;}
+  if(top>best){best=top;side=3;}if(bottom>best){side=4;}
+  if(side===1)r=Math.min(r,ql);else if(side===2)l=Math.max(l,qr);
+  else if(side===3)b=Math.min(b,qt);else if(side===4)t=Math.max(t,qb);
+ }
+ const dx=p.x-view.cx,dy=p.y-view.cy,x=w*.5+(dx*co-dy*si)*s,y=h*.5+(dx*si+dy*co)*s;
+ const ex=(x-clamp(x,l,r))/s,ey=(y-clamp(y,t,b))/s;
+ view.cx+=ex*co+ey*si;view.cy+=-ex*si+ey*co;
+}
 function resize(){
+  iaInvalidateCameraControls();
   view.w=innerWidth;view.h=innerHeight;view.dpr=settings.renderPreset&&settings.renderPreset!=='auto'?Math.min(Number(settings.renderPreset)/Math.max(view.w,view.h),Number(settings.renderPreset)*.5625/Math.min(view.w,view.h)):Math.min(2.5,Math.min(2,devicePixelRatio||1)*clamp((Number(settings.renderScale)||100)/100,.4,1.5));
   canvas.width=Math.round(view.w*view.dpr);canvas.height=Math.round(view.h*view.dpr);
   view.baseScale=clamp(Math.max(view.w/1040,view.h/620),.51,1.75);
@@ -32,14 +71,15 @@ function updateCamera(dt,snap=false){
     if(follow){const offset=view.h*(view.h>view.w?.15:.10)/view.s;view.cx=p.x-Math.sin(view.rotation)*offset;view.cy=p.y-Math.cos(view.rotation)*offset;}else{view.cx=lerp(view.cx,tx,t);view.cy=lerp(view.cy,ty,t);}view.x=view.w/2-view.cx*view.s;view.y=view.h/2-view.cy*view.s;return;
   }
   if(settings.cameraMode==='follow'){
-    view.rotation=-(p.a||0)-Math.PI/2;const offset=view.h*(view.h>view.w?.15:.10)/view.s;view.cx=p.x-Math.sin(view.rotation)*offset;view.cy=p.y-Math.cos(view.rotation)*offset;view.x=view.w/2;view.y=view.h/2;return;
+    view.rotation=-(p.a||0)-Math.PI/2;const offset=view.h*(view.h>view.w?.15:.10)/view.s;view.cx=p.x-Math.sin(view.rotation)*offset;view.cy=p.y-Math.cos(view.rotation)*offset;if(settings.cameraSafeEdges!==false)iaKeepCameraTarget(p);view.x=view.w/2;view.y=view.h/2;return;
   }
   view.rotation=0;
   let hw=view.w/(2*view.s),hh=view.h/(2*view.s);
   let targetX=hw<W/2?clamp(p.x+p.vx*.22,hw,W-hw):W/2,targetY=hh<H/2?clamp(p.y+p.vy*.22,hh,H-hh):H/2;
   const t=snap?1:1-Math.exp(-dt*7);
   view.cx=lerp(view.cx,targetX,t);view.cy=lerp(view.cy,targetY,t);
-  view.cx=hw<W/2?clamp(view.cx,hw,W-hw):W/2;view.cy=hh<H/2?clamp(view.cy,hh,H-hh):H/2;
+  if(settings.cameraSafeEdges!==false)iaKeepCameraTarget(p,state==='playing'?shake*.5:0);
+  else{view.cx=hw<W/2?clamp(view.cx,hw,W-hw):W/2;view.cy=hh<H/2?clamp(view.cy,hh,H-hh):H/2;}
   view.x=view.w/2-view.cx*view.s;view.y=view.h/2-view.cy*view.s;
 }
 function makeCar(i,x,y,a,type){
@@ -84,7 +124,7 @@ function showMenuScreen(screen){$('sportNotice').hidden=true;
  $('heading').innerHTML=home?'IMPACT <em>ARENA</em>':garage?'ГАРАЖ':'ВЫБОР РЕЖИМА';
  $('eyebrow').hidden=!home;$('eyebrow').textContent='';$('descr').hidden=home||garage;$('descr').textContent='Настрой заезд или подключись к онлайн-комнате.';
  $('play').textContent=home?'Играть':'НАЧАТЬ ЗАЕЗД';$('menuBack').textContent=garage?'ГОТОВ':'Назад';
- $('note').textContent=home?'Выбрано: '+VEHICLES[settings.vehicle].model+' · v33.1.1-perf5':garage?'Машина, цвет и подвеска сохраняются автоматически.':'';
+ $('note').textContent=home?'Выбрано: '+VEHICLES[settings.vehicle].model+' · v'+iaPerfBuild:garage?'Машина, цвет и подвеска сохраняются автоматически.':'';
  $('overlay').querySelector('.panel').scrollTop=0;
  refreshMenuPad();updateHomePreview();
 }
@@ -485,11 +525,62 @@ function renderMap(){
 
 }
 function iaParticleInView(x,y,r,rView){const dx=x-view.cx,dy=y-view.cy,lim=rView+Math.abs(r)+2;return dx*dx+dy*dy<=lim*lim;}
+// The physics wall is M, not the outer background bitmap. 10 metres in
+// the same scale as speed/distance HUD. Keep the effect visual only.
+const IA_EDGE_FADE=10*3.6/SPEED_KMH;
+const iaEdgeView={l:0,r:0,t:0,b:0,visible:false};
+let iaEdgeTextures=null;
+function iaPrepareEdgeView(jx,jy){
+ const e=iaEdgeView;e.visible=false;
+ if(settings.cameraSafeEdges===false||matchMode==='highway')return;
+ const co=view.rotation?Math.abs(Math.cos(view.rotation)):1,si=view.rotation?Math.abs(Math.sin(view.rotation)):0;
+ const hw=(view.w*co+view.h*si)/(2*view.s)+Math.abs(jx)/view.s+2;
+ const hh=(view.w*si+view.h*co)/(2*view.s)+Math.abs(jy)/view.s+2;
+ e.l=view.cx-hw;e.r=view.cx+hw;e.t=view.cy-hh;e.b=view.cy+hh;
+ e.visible=e.l<M||e.r>W-M||e.t<M||e.b>H-M;
+}
+function iaWorldViewTransform(g,jx,jy){
+ if(settings.cameraMode==='follow'||matchMode==='highway'){
+  g.translate(view.w/2,view.h/2);g.rotate(view.rotation);g.scale(view.s,view.s);g.translate(-view.cx,-view.cy);
+ }else{g.translate(view.x+jx,view.y+jy);g.scale(view.s,view.s);}
+}
+// Extend only the visible edge pixels of the existing baked map into the
+// narrow exterior band. No extra map-sized texture and no change to scenery.
+function iaDrawEdgeApron(g){
+ const e=iaEdgeView,d=IA_EDGE_FADE-M;if(!e.visible||d<=0)return;
+ const bw=background.width,bh=background.height;
+ const L=e.l<0,R=e.r>W,T=e.t<0,B=e.b>H;
+ if(L)g.drawImage(background,0,0,1,bh,-d,0,d,H);
+ if(R)g.drawImage(background,bw-1,0,1,bh,W,0,d,H);
+ if(T)g.drawImage(background,0,0,bw,1,0,-d,W,d);
+ if(B)g.drawImage(background,0,bh-1,bw,1,0,H,W,d);
+ if(L&&T)g.drawImage(background,0,0,1,1,-d,-d,d,d);
+ if(R&&T)g.drawImage(background,bw-1,0,1,1,W,-d,d,d);
+ if(L&&B)g.drawImage(background,0,bh-1,1,1,-d,H,d,d);
+ if(R&&B)g.drawImage(background,bw-1,bh-1,1,1,W,H,d,d);
+}
+function iaEdgeTexture(vertical,reverse){
+ const c=document.createElement('canvas');c.width=vertical?1:256;c.height=vertical?256:1;
+ const g=c.getContext('2d'),grad=g.createLinearGradient(0,0,vertical?0:256,vertical?256:0);
+ grad.addColorStop(0,reverse?'#0000':'#000');grad.addColorStop(1,reverse?'#000':'#0000');
+ g.fillStyle=grad;g.fillRect(0,0,c.width,c.height);return c;
+}
+function iaDrawEdgeFade(g,jx,jy){
+ const e=iaEdgeView;if(!e.visible)return;
+ const d=IA_EDGE_FADE,x0=M,x1=W-M,y0=M,y1=H-M,w=e.r-e.l,h=e.b-e.t;
+ const tx=iaEdgeTextures??(iaEdgeTextures=[iaEdgeTexture(false,false),iaEdgeTexture(false,true),iaEdgeTexture(true,false),iaEdgeTexture(true,true)]);
+ g.save();iaWorldViewTransform(g,jx,jy);g.globalAlpha=1;g.globalCompositeOperation='source-over';g.fillStyle='#000';
+ if(e.l<x0){if(e.l<x0-d)g.fillRect(e.l,e.t,x0-d-e.l,h);if(e.r>x0-d)g.drawImage(tx[0],x0-d,e.t,d,h);}
+ if(e.r>x1){if(e.r>x1+d)g.fillRect(x1+d,e.t,e.r-x1-d,h);if(e.l<x1+d)g.drawImage(tx[1],x1,e.t,d,h);}
+ if(e.t<y0){if(e.t<y0-d)g.fillRect(e.l,e.t,w,y0-d-e.t);if(e.b>y0-d)g.drawImage(tx[2],e.l,y0-d,w,d);}
+ if(e.b>y1){if(e.b>y1+d)g.fillRect(e.l,y1+d,w,e.b-y1-d);if(e.t<y1+d)g.drawImage(tx[3],e.l,y1,w,d);}
+ g.restore();
+}
 function render(now){
   iaPlayerLayer.transform=null;iaShadowFrameBegin();iaPoolFrameBegin();
   ctx.setTransform(view.dpr,0,0,view.dpr,0,0);ctx.fillStyle='#0b1017';ctx.fillRect(0,0,view.w,view.h);
   const jx=state==='playing'&&matchMode!=='highway'?(iaVfxRand()-.5)*shake:0,jy=state==='playing'&&matchMode!=='highway'?(iaVfxRand()-.5)*shake:0;
-  ctx.save();if(settings.cameraMode==='follow'||matchMode==='highway'){ctx.translate(view.w/2,view.h/2);ctx.rotate(view.rotation);ctx.scale(view.s,view.s);ctx.translate(-view.cx,-view.cy);}else{ctx.translate(view.x+jx,view.y+jy);ctx.scale(view.s,view.s);}if(matchMode==='highway')drawHighway(ctx);else ctx.drawImage(background,0,0,W,H);if(matchMode==='custom'&&customRun?.survival&&typeof sv29Reflections==='function')sv29Reflections(ctx,now);let iaPhase=iaPerfPhaseStart();v33WorldEffects(ctx,now);iaPerfPhaseEnd(0,iaPhase);
+  iaPrepareEdgeView(jx,jy);ctx.save();iaWorldViewTransform(ctx,jx,jy);if(matchMode==='highway')drawHighway(ctx);else{iaDrawEdgeApron(ctx);ctx.drawImage(background,0,0,W,H);}if(matchMode==='custom'&&customRun?.survival&&typeof sv29Reflections==='function')sv29Reflections(ctx,now);let iaPhase=iaPerfPhaseStart();v33WorldEffects(ctx,now);iaPerfPhaseEnd(0,iaPhase);
   const skidViewR=Math.hypot(view.w,view.h)/(2*view.s)+Math.hypot(jx,jy)/view.s+2;
   for(let s of skids){const r=skidViewR+(s.track||17)+12,dx=s.x-view.cx,dy=s.y-view.cy;if(dx*dx+dy*dy>r*r)continue;ctx.save();ctx.translate(s.x,s.y);ctx.rotate(s.a);ctx.globalAlpha=Math.min(.36,s.life*.10);let tr=s.track||17;rect(-5,-tr-2,13,4,1,'#05090d');rect(-5,tr-2,13,4,1,'#05090d');ctx.restore();}
   if(testMode){ctx.save();ctx.strokeStyle='#93c9d27c';ctx.lineWidth=2;ctx.setLineDash([16,10]);ctx.beginPath();ctx.moveTo(W*.12,H*.67);ctx.lineTo(W*.86,H*.67);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle='#a0c3cc80';ctx.font='800 26px system-ui';ctx.textAlign='center';ctx.fillText('СЛАЛОМ',W*.43,H*.23);ctx.fillText('РАЗГОН / ТАРАН',W*.50,H*.60);ctx.restore();}
@@ -497,7 +588,7 @@ function render(now){
   for(let p of particles){
     if(p.tire){const r=p.size*(1+(1-p.life/p.max)*1.75);if(iaOptAllocs&&!iaParticleInView(p.x,p.y,r*Math.SQRT2,skidViewR))continue;ctx.globalAlpha=clamp(p.life/p.max,0,1)*(p.engine?.75:p.exhaust?(p.dark?.64:.23):.76);ctx.drawImage(p.dark?blackCloud:tireCloud,p.x-r,p.y-r,r*2,r*2);}
     else{const r=p.size*(p.smoke?1+(1-p.life)*1.3:1);if(iaOptAllocs&&!iaParticleInView(p.x,p.y,r,skidViewR))continue;ctx.globalAlpha=clamp(p.life/p.max,0,1)*(p.smoke?.35:1);circle(p.x,p.y,r,p.color);}
-  }ctx.globalAlpha=1;ctx.restore();iaPhase=iaPerfPhaseStart();if(typeof svEnvironmentRender==='function'&&matchMode==='custom'&&customRun?.survival&&customRun.map.mystery?.phase!=='running')svEnvironmentRender(ctx,now);iaPerfPhaseEnd(3,iaPhase);iaPhase=iaPerfPhaseStart();renderMap();drawTachometer(player);updateHudExtras(now);if(typeof survHud==='function')survHud();if(typeof svLightHUD==='function')svLightHUD();if(typeof sv25HUD==='function')sv25HUD();if(typeof sv27HUD==='function')sv27HUD();if(typeof sv29HUD==='function')sv29HUD();if(typeof sv32HUD==='function')sv32HUD();renderHitBadges(ctx,view.w,view.h);iaPerfPhaseEnd(4,iaPhase);
+  }ctx.globalAlpha=1;ctx.restore();iaPhase=iaPerfPhaseStart();if(typeof svEnvironmentRender==='function'&&matchMode==='custom'&&customRun?.survival&&customRun.map.mystery?.phase!=='running')svEnvironmentRender(ctx,now);iaDrawEdgeFade(ctx,jx,jy);iaPerfPhaseEnd(3,iaPhase);iaPhase=iaPerfPhaseStart();renderMap();drawTachometer(player);updateHudExtras(now);if(typeof survHud==='function')survHud();if(typeof svLightHUD==='function')svLightHUD();if(typeof sv25HUD==='function')sv25HUD();if(typeof sv27HUD==='function')sv27HUD();if(typeof sv29HUD==='function')sv29HUD();if(typeof sv32HUD==='function')sv32HUD();renderHitBadges(ctx,view.w,view.h);iaPerfPhaseEnd(4,iaPhase);
   if(now>toastUntil)$('toast').style.opacity=0;
 }
 function loop(now){

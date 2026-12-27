@@ -31,6 +31,7 @@ function applyHUD(){
   if(found)positionControl(hand,{x:found[0],y:found[1],w:size,h:size});
  }
 
+ if(typeof iaInvalidateCameraControls==='function')iaInvalidateCameraControls();
 }
 function freezeCurrent(){
  let orientation=hudSide();let map=hudDraft[orientation]||={};
