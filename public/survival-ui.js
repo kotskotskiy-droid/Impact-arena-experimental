@@ -28,9 +28,9 @@ function survHud(){
  svBar.hidden=!active;survLootPins(active);if(!active){survClearFire();return;}
  if(performance.now()>=svHudFrame){svHudFrame=performance.now()+125;const t=$('tachometer').getBoundingClientRect(),score=$('scoreBar').getBoundingClientRect();let x=t.right+5,y=t.top+3;if(x+116>score.left&&x<score.right&&y+68>score.top)y=score.bottom+5;if(x+116>view.w){x=Math.max(2,t.left);y=t.bottom+42;}svBar.style.left=Math.max(2,Math.min(x,view.w-118))+'px';svBar.style.top=Math.max(4,y)+'px';}
  $('svBots').hidden=customRun.root!==SURV_RANGE;$('svAlert').hidden=!(survGet(player,'locator')?.locator&&player.equipment.battery?.charge>0&&clock<(player.targetedUntil||0));
- $('svCargo').textContent='Багаж '+player.cargo.filter(Boolean).length+'/'+player.cargo.length;
+ iaHudText($('svCargo'),'Багаж '+player.cargo.filter(Boolean).length+'/'+player.cargo.length);
  const k=survActiveSlot(),i=player.equipment[k],d=survDef(i),st=player.weaponState[k],label=k==='left'?'Л':k==='right'?'П':k==='window'?'Окно':k==='trunkWeapon'?'Зад':'К';
- $('svWeapon').textContent=svIsWeapon(i)?label+' · '+d.name+' · '+(st?.reload>0?'Зарядка':survAmmoGauge(player).text):'Нет оружия';
+ iaHudText($('svWeapon'),svIsWeapon(i)?label+' · '+d.name+' · '+(st?.reload>0?'Зарядка':survAmmoGauge(player).text):'Нет оружия');
  $('svWeapon').title='Нажми для выбора следующего оружия';
 }
 function svCaptureBaseline(){v34Slot=null;svBaseline=new Map(cars.filter(c=>c.equipment).map(c=>[c.id,{...c.equipment}]));svScroll={car:0,source:0};for(const id of ['svCarScroll','svSourceScroll']){const el=$(id);if(el)el.scrollTop=0;}}

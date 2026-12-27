@@ -33,11 +33,14 @@ function survReload(c,slot,manual=false){
 }
 function survTarget(c,d,slot='roof'){
  const sight=survGet(c,'sight'),bat=survGet(c,'battery'),powered=(c.equipment.battery?.charge||0)>0,aim=powered?(sight?.aim||0)*(1+(bat?.signal||0)):0,range=Math.min(d.range,powered&&sight?sight.range:d.range),m=svMuzzle(c,slot,d);
+ // Defer expensive visibility until range/cone checks, but only when the
+ // old visibility call cannot initialise the tick's shared light snapshot.
+ const defer=iaOptCombat&&(v33Darkness()<.03||sv32LightCache.stamp===clock&&sv32LightCache.map===customRun?.id);
  let best=null;for(const v of cars){
-  if(v===c||!v.alive||!svHostile(c,v)||c!==player&&!v33BotCanFireAt(c,v))continue;
+  if(v===c||!v.alive||!svHostile(c,v)||!defer&&c!==player&&!v33BotCanFireAt(c,v))continue;
   const origin=slot==='window'?svMuzzle(c,slot,d,Math.atan2(v.y-c.y,v.x-c.x)):m,dx=v.x-origin.x,dy=v.y-origin.y,dist=Math.hypot(dx,dy),bearing=Math.atan2(dy,dx),base=d.id==='tankTurret'?(c.turretA??c.a):slot==='trunkWeapon'?c.a+Math.PI:slot==='window'?c.a+Math.round(angleDiff(bearing,c.a)/(Math.PI/2))*Math.PI/2:c.a,err=angleDiff(bearing,base);
   const cone=d.id==='tankTurret'?Math.PI:slot==='window'?Math.PI/4+.10:slot==='trunkWeapon'?.70:d.id==='rocket'?1.15:d.area?Math.PI:d.id==='rail'?.055:Math.max(.13,d.spread||0)+.10+aim*1.3;
-  if(dist>range||Math.abs(err)>cone||survLineBlocked(origin.x,origin.y,v.x,v.y))continue;
+  if(dist>range||Math.abs(err)>cone||defer&&c!==player&&!v33BotCanFireAt(c,v)||survLineBlocked(origin.x,origin.y,v.x,v.y))continue;
   const score=dist+Math.abs(err)*200;if(!best||score<best.score)best={v,err,dist,score,base,bearing};
  }return best;
 }
@@ -55,7 +58,8 @@ function survWeaponDamage(c,t,n,point){if(!t.alive||t===c)return;damage(t,n,c,{x
 // Collision is swept along the actual travelled segment so fast pellets cannot tunnel.
 function survSegment(c,x,y,a,len){
  const dx=Math.cos(a),dy=Math.sin(a);let hit=null,far=len,wall=false,wallObject=null,person=null;
- for(const o of obstacles){const t=svRayHit(o,x,y,dx,dy,far,false);if(t<far){far=t;wall=true;wallObject=o.object;}}
+ const tx=x+dx*len,ty=y+dy*len,minX=Math.min(x,tx),maxX=Math.max(x,tx),minY=Math.min(y,ty),maxY=Math.max(y,ty);
+ for(const o of obstacles){if(iaOptCombat&&!iaRayCandidate(o,minX,maxX,minY,maxY,false))continue;const t=svRayHit(o,x,y,dx,dy,far,false);if(t<far){far=t;wall=true;wallObject=o.object;}}
  for(const v of cars){if(v===c||!v.alive)continue;const co=Math.cos(v.a),si=Math.sin(v.a),rx=x-v.x,ry=y-v.y,px=rx*co+ry*si,py=-rx*si+ry*co,ux=dx*co+dy*si,uy=-dx*si+dy*co,L=v.spec.length*.47,B=v.spec.width*.48;let t0=0,t1=far;
   for(const [q,u,r] of [[px,ux,L],[py,uy,B]]){if(Math.abs(u)<1e-7){if(Math.abs(q)>r)t1=-1;}else{let lo=(-r-q)/u,hi=(r-q)/u;if(lo>hi)[lo,hi]=[hi,lo];t0=Math.max(t0,lo);t1=Math.min(t1,hi);}}
   if(t0<=t1&&t0<far){far=t0;hit=v;wall=false;}

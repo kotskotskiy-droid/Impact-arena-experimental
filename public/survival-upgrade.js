@@ -35,7 +35,19 @@ function svObstacleContact(c,o){
  }
  const {nx,ny,over}=best;if(c.id!==0){c.v33Contact=clock;c.v33Normal={x:nx,y:ny};}c.x+=nx*(over+.05);c.y+=ny*(over+.05);const dot=c.vx*nx+c.vy*ny;if(dot<0){c.vx-=dot*1.36*nx;c.vy-=dot*1.36*ny;if(dot<-30&&c.cool<=0){const p={x:c.x-nx*B,y:c.y-ny*B};damage(c,impactDamage(-dot)*.87,null,p);c.cool=.25;spark(p.x,p.y,8);}}
 }
-function svRayBlocked(x,y,tx,ty,vision=true){const dx=tx-x,dy=ty-y,d=Math.hypot(dx,dy);if(d<2)return false;return obstacles.some(o=>{if(Math.hypot(o.x-x,o.y-y)>d+o.r+(o.visionR||0))return false;return svRayHit(o,x,y,dx/d,dy/d,d-2,vision)<d-2;});}
+// Conservative AABB rejection for the legacy exact ray test. OBB extents
+// use hx+hy (always >= the rotated bounding radius); the original distance
+// prefilter and strict hit comparisons remain unchanged.
+function iaRayCandidate(o,minX,maxX,minY,maxY,vision){
+ const pad=(o.hx?Math.abs(o.hx)+Math.abs(o.hy):Math.abs(vision&&o.visionR||o.r))+1e-6;
+ return !(o.x+pad<minX||o.x-pad>maxX||o.y+pad<minY||o.y-pad>maxY);
+}
+function svRayBlocked(x,y,tx,ty,vision=true){
+ const dx=tx-x,dy=ty-y,d=Math.hypot(dx,dy);if(d<2)return false;
+ if(!iaOptCombat)return obstacles.some(o=>{if(Math.hypot(o.x-x,o.y-y)>d+o.r+(o.visionR||0))return false;return svRayHit(o,x,y,dx/d,dy/d,d-2,vision)<d-2;});
+ const ux=dx/d,uy=dy/d,max=d-2,minX=Math.min(x,tx),maxX=Math.max(x,tx),minY=Math.min(y,ty),maxY=Math.max(y,ty);
+ for(let i=0;i<obstacles.length;i++){const o=obstacles[i];if(!iaRayCandidate(o,minX,maxX,minY,maxY,vision)||Math.hypot(o.x-x,o.y-y)>d+o.r+(o.visionR||0))continue;if(svRayHit(o,x,y,ux,uy,max,vision)<max)return true;}return false;
+}
 function svLampReach(c){return (c.highBeam?315:190)*(1+clamp(c.pitch||0,-.8,.8)*.20)*(typeof sv29WeatherVision==='function'?sv29WeatherVision():1);}
 function svLampOrigins(c){const d=sprungGeometry(c),arr=[-d.B*.66,d.B*.66].map(y=>{const p=d.project(d.L-1.6,y,d.belt);return {x:p[0],y:p[1],reach:svLampReach(c),width:c.highBeam?70:62};});
  if(c.spec.bodyClass==='pickup'&&!c.barDetached||['lightbar','fogBar'].includes(c.equipment?.roof?.id)){const extra=['lightbar','fogBar'].includes(c.equipment?.roof?.id),z=d.roof+2;for(const y of [-d.B*.60,0,d.B*.60]){const p=d.project(extra?d.rhi-3:d.lo-4,y,z);arr.push({x:p[0],y:p[1],reach:svLampReach(c)*(c.equipment?.roof?.id==='fogBar'&&svWeather()==='fog'?3.1:extra?1.65:1.25),width:extra?112:82,yellow:c.equipment?.roof?.id==='fogBar'});}}return arr;
@@ -59,7 +71,7 @@ function svVisibility(c,v){
  return !svRayBlocked(c.x,c.y,v.x,v.y);
 }
 function svCanSee(c,v){if(v33EntryProtected(v,c))return false;
- if(sv25Hidden(v)&&Math.hypot(v.x-c.x,v.y-c.y)>70)return false;if(c.zone?.fort&&!svNight()&&svWeather()!=='fog'&&customRun.map.objects.some(o=>o.type==='watchtower'&&Math.hypot(o.x-v.x,o.y-v.y)<620&&!svRayBlocked(o.x,o.y,v.x,v.y)))return true;const dx=v.x-c.x,dy=v.y-c.y,d=Math.hypot(dx,dy),speed=Math.hypot(v.vx,v.vy),sound=(40+Math.min(145,speed*.28+(v.throttle||0)*65)+(v.sv32ShotUntil>clock?160:0))*sv32Noise(v)*sv32SoundFactor(c.x,c.y,v.x,v.y);
+ if(sv25Hidden(v)&&Math.hypot(v.x-c.x,v.y-c.y)>70)return false;if(c.zone?.fort&&!svNight()&&svWeather()!=='fog'&&customRun.map.objects.some(o=>o.type==='watchtower'&&Math.hypot(o.x-v.x,o.y-v.y)<620&&!svRayBlocked(o.x,o.y,v.x,v.y)))return true;const dx=v.x-c.x,dy=v.y-c.y,d=Math.hypot(dx,dy),speed=Math.hypot(v.vx,v.vy),unoccluded=(40+Math.min(145,speed*.28+(v.throttle||0)*65)+(v.sv32ShotUntil>clock?160:0))*sv32Noise(v),sound=iaOptCombat&&unoccluded>=0&&d>unoccluded?unoccluded:unoccluded*sv32SoundFactor(c.x,c.y,v.x,v.y);
  if(d<=sound&&!svRayBlocked(c.x,c.y,v.x,v.y,false))return true;
  if(d<=sound*.50)return true;
  const angle=Math.atan2(dy,dx);if(!svNight()&&d>105&&Math.abs(angleDiff(angle,c.a))>1.9)return false;
@@ -115,7 +127,10 @@ function svToggleLights(){if(player?.alive)player.lightsOff=!player.lightsOff;}
 function svToggleBeam(){if(player?.alive)player.highBeam=!player.highBeam;}
 $('svLights').onclick=svToggleLights;$('svBeam').onclick=svToggleBeam;
 addEventListener('keydown',e=>{if(state!=='playing'||e.repeat)return;if(e.code==='KeyL')svToggleLights();if(e.code==='KeyH')svToggleBeam();});
-function svLightHUD(){const active=state==='playing';svLightControls.hidden=!active;if(!active)return;$('svLights').textContent=player.lightsOff?'ФАРЫ OFF':'ФАРЫ ON';$('svLights').classList.toggle('on',!player.lightsOff);$('svBeam').textContent=player.highBeam?'ДАЛЬНИЙ':'БЛИЖНИЙ';$('svBeam').classList.toggle('on',!!player.highBeam);const tape=$('cassettePlayer').getBoundingClientRect(),b=svBar.getBoundingClientRect(),t=$('tachometer').getBoundingClientRect();let x=tape.right+5,y=tape.top;if(customRun?.survival&&x<b.right&&x+125>b.left&&y<b.bottom&&y+27>b.top)y=Math.max(tape.bottom,b.bottom)+3;svLightControls.style.left=Math.min(Math.max(3,x),view.w-132)+'px';svLightControls.style.top=Math.max(3,y)+'px';}
+let iaLightHudAt=0,iaLightHudW=0,iaLightHudH=0;
+function svLightHUD(){const active=state==='playing';svLightControls.hidden=!active;if(!active){iaLightHudAt=0;return;}iaHudText($('svLights'),player.lightsOff?'ФАРЫ OFF':'ФАРЫ ON');$('svLights').classList.toggle('on',!player.lightsOff);iaHudText($('svBeam'),player.highBeam?'ДАЛЬНИЙ':'БЛИЖНИЙ');$('svBeam').classList.toggle('on',!!player.highBeam);
+ const now=performance.now();if(iaOptHud&&now<iaLightHudAt&&view.w===iaLightHudW&&view.h===iaLightHudH)return;iaLightHudAt=now+100;iaLightHudW=view.w;iaLightHudH=view.h;
+ const tape=$('cassettePlayer').getBoundingClientRect(),b=svBar.getBoundingClientRect();let x=tape.right+5,y=tape.top;if(customRun?.survival&&x<b.right&&x+125>b.left&&y<b.bottom&&y+27>b.top)y=Math.max(tape.bottom,b.bottom)+3;iaHudStyle(svLightControls,'left',Math.min(Math.max(3,x),view.w-132)+'px');iaHudStyle(svLightControls,'top',Math.max(3,y)+'px');}
 function svAddHighwayTunnel(m,depth){if(m.highwayRoute||m.id===SURV_RANGE||m.objects.some(o=>o.target?.startsWith('sv-highway-'))||iaGameRand()>=.30)return;const d=mapDims(m);
  const x=d.w*.38,y=d.h*.055;for(let yy=0;yy<Math.min(d.rows,Math.ceil(d.h*.24/MAP_CELL));yy++)for(let xx=0;xx<d.cols;xx++)if(Math.abs((xx+.5)*MAP_CELL-x)<68)m.cells[yy*d.cols+xx]='asphalt';
  m.objects=m.objects.filter(o=>!(Math.abs(o.x-x)<72&&o.y<d.h*.24&&['barrier','tree','wreck'].includes(o.type)));m.objects.push({id:m.id+'-highway',type:'tunnel',x,y,rot:90,name:'Шоссе',role:'none',target:'sv-highway-'+depth});

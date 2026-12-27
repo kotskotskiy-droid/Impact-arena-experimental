@@ -2,11 +2,12 @@
 // Performance diagnostics: numeric accumulators only in the frame loop.
 // Context snapshots and DOM updates at most once per 2 seconds. Storage writes
 // happen on pause, exit, export or when the page is backgrounded, not in driving.
-const iaPerfBuild='33.1.1-perf5.1';
+const iaPerfBuild='33.1.1-perf6';
 // Non-persistent A/B switch: compare identical builds with individual optimisations disabled.
 const iaPerfQuery=new URLSearchParams(location.search),iaOpt=iaPerfQuery.get('opt')||'all';
 const iaOptShadows=iaOpt==='all'||iaOpt==='shadows',iaOptLights=iaOpt==='all'||iaOpt==='lights',iaOptAllocs=iaOpt==='all'||iaOpt==='allocs';
 const iaPerf5Opt=iaPerfQuery.get('perf5')||'all',iaOptV34=iaPerf5Opt==='all'||iaPerf5Opt==='lighting',iaOptNav=iaPerf5Opt==='all'||iaPerf5Opt==='nav',iaOptWeather=iaPerf5Opt==='all'||iaPerf5Opt==='weather';
+const iaPerf6Opt=iaPerfQuery.get('perf6')||'all',iaOptCombat=iaPerf6Opt==='all'||iaPerf6Opt==='combat',iaOptHud=iaPerf6Opt==='all'||iaPerf6Opt==='hud';
 const iaPerfKey='impact-arena-perf-v2';
 const iaPerfHistory=(()=>{try{const a=JSON.parse(localStorage.getItem(iaPerfKey)||'[]');return Array.isArray(a)?a.slice(0,3):[];}catch{return [];}})();
 const iaPerfStat=document.getElementById('iaFpsStat'),iaPerfHud=document.getElementById('iaFps'),iaPerfDownload=document.getElementById('iaPerfDownload'),iaPerfStatus=document.getElementById('iaPerfStatus');
@@ -16,9 +17,9 @@ let iaPerfRun=null,iaPerfLast=null,iaPerfWindow=null;
 // One bounded histogram per active run/window. No frame duplication, no cross-run leakage.
 // 0.25ms bins through 1000ms; the last bin contains larger stalls. Store exact sums for 1% low.
 const iaPerfHistStep=.25,iaPerfHistCap=4000,iaPerfHists=new WeakMap();
-const iaPerfPhaseNames=['worldEffects','groundLights','cars','atmosphere','hud'];
+const iaPerfPhaseNames=['worldEffects','groundLights','cars','atmosphere','hud','minimap','tachometer','hudDom'];
 const iaPerfFramePhases=new Float64Array(iaPerfPhaseNames.length);
-const iaPerfUpdatePhaseNames=['worldTicks','ai','safeControl','drive','obsCollisions','carCollisions','survivalPost','debris','hudUpdate','prepare','extrasGrip','interactions','transition','worldBase','worldWeather','worldEvents','worldPerception'];
+const iaPerfUpdatePhaseNames=['worldTicks','ai','safeControl','drive','obsCollisions','carCollisions','survivalPost','debris','hudUpdate','prepare','extrasGrip','interactions','transition','worldBase','worldWeather','worldEvents','worldPerception','postEvents','postDrivers','postCombat','postOther'];
 const iaPerfUpdatePhases=new Float64Array(iaPerfUpdatePhaseNames.length);
 let iaPerfUpdateFrameTicks=0;
 function iaPerfUpdateTick(){if(iaPerfSampleRender)iaPerfUpdateFrameTicks++;}
@@ -26,7 +27,7 @@ function iaPerfUpdateEnd(i,start){if(iaPerfSampleRender)iaPerfUpdatePhases[i]+=p
 
 let iaPerfSampleRender=false;
 function iaPerfTotals(){
- const t={frames:0,ms:0,max:0,slow33:0,slow50:0,slow100:0,update:0,draw:0,audio:0,ticks:0,maxTickMs:0,phaseSamples:0,phaseSums:[0,0,0,0,0],updatePhaseSamples:0,updatePhaseTicks:0,updatePhaseSums:Array(iaPerfUpdatePhaseNames.length).fill(0)};
+ const t={frames:0,ms:0,max:0,slow33:0,slow50:0,slow100:0,update:0,draw:0,audio:0,ticks:0,maxTickMs:0,phaseSamples:0,phaseSums:Array(iaPerfPhaseNames.length).fill(0),updatePhaseSamples:0,updatePhaseTicks:0,updatePhaseSums:Array(iaPerfUpdatePhaseNames.length).fill(0)};
  iaPerfHists.set(t,{counts:new Uint32Array(iaPerfHistCap+1),sums:new Float64Array(iaPerfHistCap+1)});return t;
 }
 function iaPerfAdd(t,dt,u,r,a,k,maxTick=0){
@@ -56,7 +57,7 @@ function iaPerfContext(){
  const r=typeof customRun==='undefined'?null:customRun,near={},all={};let alive=0,nearby=0;
  for(const c of cars){if(!c.alive||c.sv32Gone)continue;alive++;if(c===player)continue;const f=c.faction||'other';all[f]=(all[f]||0)+1;const dx=c.x-player.x,dy=c.y-player.y;if(dx*dx+dy*dy<=700*700){nearby++;near[f]=(near[f]||0)+1;}}
  const tanker=cars.find(c=>c.tanker);
- return {tanker:tanker?{speedKmh:iaPerfRound(Math.hypot(tanker.vx,tanker.vy)*.28),stopped:!!tanker.tankerStopped,escaped:!!tanker.tankerEscaped,driverHp:tanker.driverHP,x:iaPerfRound(tanker.x),y:iaPerfRound(tanker.y)}:null,map:r?.id||arenaKey,weather:r?.weather||null,hour:r&&Number.isFinite(r.hour)?iaPerfRound(r.hour):null,wetness:r?iaPerfRound(r.wetness||0):null,aliveCars:alive,totalCars:cars.length,nearbyBots:nearby,nearbyFactions:near,allFactions:all,obstacles:obstacles.length,particles:particles.length,skids:skids.length,looseParts:looseParts.length,playerHp:iaPerfRound(player?.hp||0),transition:!!r?.transition,cameraSafeEdges:settings.cameraSafeEdges!==false};
+ return {tanker:tanker?{speedKmh:iaPerfRound(Math.hypot(tanker.vx,tanker.vy)*.28),stopped:!!tanker.tankerStopped,escaped:!!tanker.tankerEscaped,driverHp:tanker.driverHP,x:iaPerfRound(tanker.x),y:iaPerfRound(tanker.y)}:null,map:r?.id||arenaKey,weather:r?.weather||null,hour:r&&Number.isFinite(r.hour)?iaPerfRound(r.hour):null,wetness:r?iaPerfRound(r.wetness||0):null,aliveCars:alive,totalCars:cars.length,nearbyBots:nearby,nearbyFactions:near,allFactions:all,obstacles:obstacles.length,particles:particles.length,skids:skids.length,looseParts:looseParts.length,playerHp:iaPerfRound(player?.hp||0),transition:!!r?.transition,cameraSafeEdges:settings.cameraSafeEdges!==false,cameraMode:settings.cameraMode,playerScreenOffset:[iaPerfRound((player.x-view.cx)*view.s*Math.cos(view.rotation)-(player.y-view.cy)*view.s*Math.sin(view.rotation)),iaPerfRound((player.x-view.cx)*view.s*Math.sin(view.rotation)+(player.y-view.cy)*view.s*Math.cos(view.rotation))],shots:typeof survShots==='undefined'?0:survShots.length};
 }
 function iaPerfRefreshButton(){
  iaPerfDownload.textContent='Скачать журнал FPS · '+iaPerfHistory.length+'/3';
@@ -88,7 +89,7 @@ function iaPerfStop(reason){
 function iaPerfStart(){
  if(iaPerfRun)return;
  const r=typeof customRun==='undefined'?null:customRun;
- iaPerfRun={build:iaPerfBuild,optimizations:{shadows:iaOptShadows,lights:iaOptLights,allocs:iaOptAllocs,lighting5:iaOptV34,nav5:iaOptNav,weather5:iaOptWeather},startedAt:new Date().toISOString(),mode:r?.survival?'survival':matchMode,root:r?.root||arenaKey,settings:{viewport:[view.w,view.h],dpr:view.dpr,canvas:[canvas.width,canvas.height],gameSpeed:settings.gameSpeed,renderScale:settings.renderScale,renderPreset:settings.renderPreset,cameraZoom:settings.cameraZoom,cameraSafeEdges:settings.cameraSafeEdges!==false,shadows:settings.qualityShadows,reflections:settings.qualityReflections,shaders:settings.qualityShaders,sound:!!settings.soundEnabled},totals:iaPerfTotals(),summary:null,windows:[],worst:[],minWindowFps:null};
+ iaPerfRun={build:iaPerfBuild,optimizations:{shadows:iaOptShadows,lights:iaOptLights,allocs:iaOptAllocs,lighting5:iaOptV34,nav5:iaOptNav,weather5:iaOptWeather,combat6:iaOptCombat,hud6:iaOptHud},startedAt:new Date().toISOString(),mode:r?.survival?'survival':matchMode,root:r?.root||arenaKey,settings:{viewport:[view.w,view.h],dpr:view.dpr,canvas:[canvas.width,canvas.height],gameSpeed:settings.gameSpeed,renderScale:settings.renderScale,renderPreset:settings.renderPreset,cameraZoom:settings.cameraZoom,cameraSafeEdges:settings.cameraSafeEdges!==false,shadows:settings.qualityShadows,reflections:settings.qualityReflections,shaders:settings.qualityShaders,sound:!!settings.soundEnabled},totals:iaPerfTotals(),summary:null,windows:[],worst:[],minWindowFps:null};
  iaPerfHistory.unshift(iaPerfRun);iaPerfHistory.length=Math.min(3,iaPerfHistory.length);
  iaPerfLast=null;iaPerfWindow=null;iaPerfHud.textContent='…';iaPerfHud.style.color='#8ff4cf';iaPerfStat.hidden=false;
  iaPerfRefreshButton();
@@ -119,7 +120,7 @@ function iaPerfExport(){
  if(iaPerfRun){iaPerfFlush();iaPerfRun.summary=iaPerfSummary(iaPerfRun.totals);}
  const saved=iaPerfSave(),runs=iaPerfHistory.map(r=>({...r,summary:iaPerfHists.has(r.totals)?iaPerfSummary(r.totals):r.summary||iaPerfSummary(r.totals)}));
  let previous=[];try{const old=JSON.parse(localStorage.getItem('impact-arena-perf-v1')||'[]');if(Array.isArray(old))previous=old.slice(0,3);}catch{}
- const data={schema:4,build:iaPerfBuild,exportedAt:new Date().toISOString(),runs,previousPerf1Runs:previous,storageSaved:saved,units:{interval:'ms',cpu:'wall time in JavaScript; GPU rendering time is not measured directly',percentiles:'0.25 ms histogram through 1000 ms; overflow averaged in final bin',low1Fps:'1000 / mean frame time of slowest ceil(1%) frames; approximated only at histogram bin boundary',renderPhaseMs:'sampled wall time, every 30 measured frames',updatePhaseMs:'sampled custom-map update phase wall time per sampled frame with >=1 custom tick; worldBase, worldWeather, worldEvents and worldPerception are included in worldTicks (do not sum twice)',updatePhaseMsPerTick:'same samples divided by number of sampled custom-map ticks'}};
+ const data={schema:4,build:iaPerfBuild,exportedAt:new Date().toISOString(),runs,previousPerf1Runs:previous,storageSaved:saved,units:{interval:'ms',cpu:'wall time in JavaScript; GPU rendering time is not measured directly',percentiles:'0.25 ms histogram through 1000 ms; overflow averaged in final bin',low1Fps:'1000 / mean frame time of slowest ceil(1%) frames; approximated only at histogram bin boundary',renderPhaseMs:'sampled wall time, every 30 measured frames; minimap, tachometer and hudDom are included in hud',updatePhaseMs:'sampled custom-map update phase wall time per sampled frame with >=1 custom tick; worldBase, worldWeather, worldEvents and worldPerception are included in worldTicks; postEvents, postDrivers, postCombat and postOther are included in survivalPost; do not sum twice',updatePhaseMsPerTick:'same samples divided by number of sampled custom-map ticks'}};
  if(!runs.length&&!previous.length){iaPerfStatus.textContent='Сначала начни заезд и вернись в паузу.';return;}
  try{
   const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'})),link=document.createElement('a');

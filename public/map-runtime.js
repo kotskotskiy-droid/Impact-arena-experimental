@@ -89,9 +89,18 @@ function tickCustomMap(dt){
  if(r.serviceLock){const o=r.map.objects.find(o=>o.id===r.serviceLock);if(!o||Math.hypot(p.x-mapMarker(o).x,p.y-mapMarker(o).y)>60)r.serviceLock=null;}
  if(p.alive){if(r.survival)survConsume(p,dt,control);else r.fuel=Math.max(0,r.fuel-dt*(.00028+speed*SPEED_KMH/3.6*(.000075+control.gas*.000055+(control.boost?.00005:0))));if(!r.survival)r.tires=Math.max(5,r.tires-dt*(Math.abs(p.slip||0)*speed*.0009+(control.handbrake||0)*.035));}
  syncObstacleGrid();iaPerfUpdateEnd(9,iaUp);
+ // Static obstacle geometry is unchanged in this vehicle loop. The exact
+ // grid sync above is still run every tick; live car poses are not cached.
+ const obsPass=iaOptCombat&&r.survival;if(obsPass){iaObstacleReadPass=true;v34BeginPass();}try{
  for(const c of cars){iaUp=iaPerfPhaseStart();tickVehicleExtras(c,dt);engineSmoke(c,dt);if(c.alive){c.customGrip=r.survival?svGrip(c,dt):customSurface(c)*(c===p?.65+.35*r.tires/100:1);iaPerfUpdateEnd(10,iaUp);iaUp=iaPerfPhaseStart();let cc=c===p?control:customEnemyControl(c,dt);iaPerfUpdateEnd(1,iaUp);iaUp=iaPerfPhaseStart();if(c.v34Person&&!c.v34Person.dead){cc={gas:0,brake:1,steer:0};}if(r.survival&&c!==p&&!c.bossTank)v33SafeControl(c,cc,dt);iaPerfUpdateEnd(2,iaUp);iaUp=iaPerfPhaseStart();if(r.survival)cc.boost=false;if(c.stunnedUntil>clock){Object.assign(cc,{gas:0,brake:0,steer:0,boost:false,handbrake:0});}if(r.survival&&(sv32Vehicle(c,cc,dt)||sv29VehicleTick(c,cc,dt))){}else if(c.bossTank)sv25TankDrive(c,dt);else drive(c,cc,dt);contactWall(c);iaPerfUpdateEnd(3,iaUp);iaUp=iaPerfPhaseStart();resolveObstacleCollisions(c);iaPerfUpdateEnd(4,iaUp);}else{c.vx*=Math.exp(-5*dt);c.vy*=Math.exp(-5*dt);c.x+=c.vx*dt;c.y+=c.vy*dt;iaPerfUpdateEnd(10,iaUp);}}
+ }finally{if(obsPass){iaObstacleReadPass=false;v34EndPass();}}
  iaUp=iaPerfPhaseStart();resolveCarCollisions();iaPerfUpdateEnd(5,iaUp);
- iaUp=iaPerfPhaseStart();if(r.survival){sv25Tick(dt);v34DriverTick(dt);survCombatTick(dt,control);sv27Tick(dt);v34Cash();v34HighwayTick(r);}iaPerfUpdateEnd(6,iaUp);iaUp=iaPerfPhaseStart();
+ iaUp=iaPerfPhaseStart();if(r.survival){
+  let sub=iaPerfPhaseStart();sv25Tick(dt);iaPerfUpdateEnd(17,sub);
+  sub=iaPerfPhaseStart();v34DriverTick(dt);iaPerfUpdateEnd(18,sub);
+  sub=iaPerfPhaseStart();if(iaOptCombat){v34BeginPass();try{survCombatTick(dt,control);}finally{v34EndPass();}}else survCombatTick(dt,control);iaPerfUpdateEnd(19,sub);
+  sub=iaPerfPhaseStart();sv27Tick(dt);v34Cash();v34HighwayTick(r);iaPerfUpdateEnd(20,sub);
+ }iaPerfUpdateEnd(6,iaUp);iaUp=iaPerfPhaseStart();
  for(const q of pickups)if(Math.hypot(p.x-q.x,p.y-q.y)<42&&customPickup(q))q.life=0;if(!iaOptAllocs||pickups.some(q=>!(q.life>0)))pickups=pickups.filter(q=>q.life>0);iaPerfUpdateEnd(11,iaUp);iaUp=iaPerfPhaseStart();updateDebris(dt);iaPerfUpdateEnd(7,iaUp);iaUp=iaPerfPhaseStart();
  if(r.parts.includes('Армор'))p.armorUntil=clock+.2;
  if(!p.alive){openMenu('results');$('heading').textContent=r.survival?'ПОТРАЧЕНО':'ТЕСТ ЗАВЕРШЁН';$('descr').textContent='Машина разбита. Можно начать заново.';$('play').textContent='РЕСТАРТ';$('mainMenu').textContent=r.editor?'В РЕДАКТОР':'В ГЛАВНОЕ МЕНЮ';iaPerfUpdateEnd(11,iaUp);return;}

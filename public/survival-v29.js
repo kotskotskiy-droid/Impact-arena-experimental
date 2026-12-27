@@ -134,7 +134,7 @@ function sv29HUD(){
  const r=customRun,c=player,p=r.sv29Push,w=svWeather(),wind=r.sv29Wind,hot=c.sv29Temp||0,info=[];
  if(w==='heat'||c.sv29Breakdown>0)info.push(c.sv29Breakdown>0?'ОСТЫВАЕТ '+Math.ceil(c.sv29Breakdown)+' с':'МОТОР '+Math.round(hot)+'%'+(sv29InShade(c)?' · ТЕНЬ':''));
  if(c.sv29Charged)info.push('⚡ +60%');if(wind)info.push('ВЕТЕР '+['→','↘','↓','↙','←','↖','↑','↗'][Math.round((wind.a+TAU)%TAU/(TAU/8))%8]+' '+Math.round(wind.strength*20)+' км/ч');
- const text=$('sv29Telemetry');text.textContent=info.join(' · ');text.classList.toggle('hot',hot>=70||c.sv29Breakdown>0);
+ const text=$('sv29Telemetry');const line=info.join(' · ');iaHudText(text,iaOptHud?line+' · БРУТ '+sv32Brut(player):line);text.classList.toggle('hot',hot>=70||c.sv29Breakdown>0);
  const btn=$('sv29PushButton'),prompt=$('sv29PushPrompt');btn.hidden=!(p||c.sv29Stuck||r.fuel<=.01)||c.sv29Breakdown>0;btn.textContent=p?'СЕСТЬ В МАШИНУ':'ТОЛКНУТЬ';prompt.hidden=!p;if(p)prompt.textContent=(p.cool>0?'ЖДИ…':p.next==='gas'?'НАЖМИ ГАЗ':'НАЖМИ ТОРМОЗ')+' · '+(p.reason==='mud'?Math.min(6,p.steps)+'/6':'РУЛИ К АЗС')+' · '+p.hits+'/3';
 }
 function sv29DrawWorld(g){if(!customRun.sv29Push)return;const c=player,gap=c.spec.length*.5+12;g.save();g.translate(c.x-Math.cos(c.a)*gap,c.y-Math.sin(c.a)*gap);g.rotate(c.a);g.strokeStyle='#313b42';g.lineWidth=3;g.lineCap='round';g.beginPath();g.moveTo(-5,-4);g.lineTo(2,-4+Math.sin(clock*10)*2);g.moveTo(-5,4);g.lineTo(2,4-Math.sin(clock*10)*2);g.stroke();g.fillStyle='#727f6b';g.fillRect(-3,-5,7,10);g.fillStyle='#d7b191';g.beginPath();g.arc(4,0,3,0,TAU);g.fill();g.restore();}
