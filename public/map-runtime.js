@@ -9,10 +9,11 @@ function customCapacity(){if(customRun?.survival&&player?.equipment)return survC
 function customStats(){const r=customRun;return 'Бак '+r.fuel.toFixed(1)+' / '+customCapacity()+' л · Канистра '+(r.canister==null?'нет':r.canister.toFixed(1)+' / 20 л')+' · Кузов '+Math.ceil(player.hp)+'% · Шины '+Math.round(r.tires)+'%';}
 function startCustomTest(id,survival=false,editor=true){
  const m=userMaps.find(m=>m.id===id);if(!m){meMessage('Сначала сохрани карту');return;}
+ iaPerfStop('restart');
  mapEditorActive=false;mapEditor.hidden=true;settingsOpen=false;$('settingsOverlay').hidden=true;$('overlay').hidden=true;clearInput();resetDeath();document.body.classList.remove('in-front-menu');
  customRun={root:id,survival,editor,id:null,map:null,fuel:0,canister:null,tires:100,hour:8,tireType:'normal',money:0,discovered:{},generated:{},inventory:Array(8).fill(null),warehouse:Array(12).fill(null),arsenal:Array(8).fill(null),parts:Array(4).fill(null),maps:{},cool:1.7,serviceLock:null,initial:true,loading:0,transition:null};
  if(survival){customRun.hour=svRand(0,24);customRun.weather=sv25NextWeather();customRun.nextWeather=sv25NextWeather();customRun.weatherTimer=svRand(100,190);customRun.inventory=[];customRun.warehouse=Array(24).fill(null);customRun.arsenal=Array(20).fill(null);survShots=[];survFx=[];survLoot=[];survClearFire();}else{customRun.arsenal[0]='Армор';customRun.warehouse[0]='Комплект шин';customRun.warehouse[1]='Канистра';customRun.warehouse[2]='Ремкомплект';customRun.inventory[0]='Ремкомплект';}
- matchMode='custom';testMode=false;state='playing';clock=0;gameAudioReset();gameAudioStart();customLoadMap(id,null,true);customRun.fuel=customCapacity();customRun.initial=false;prev=performance.now();accum=0;notify((survival?'ВЫЖИВАНИЕ · ':'ТЕСТ КАРТЫ · ')+m.name);updateHUD();
+ matchMode='custom';testMode=false;state='playing';clock=0;gameAudioReset();gameAudioStart();customLoadMap(id,null,true);customRun.fuel=customCapacity();customRun.initial=false;prev=performance.now();accum=0;notify((survival?'ВЫЖИВАНИЕ · ':'ТЕСТ КАРТЫ · ')+m.name);updateHUD();iaPerfStart();
 }
 function restartCustomTest(){const id=customRun?.root;if(id)startCustomTest(id,customRun.survival,customRun.editor);}
 function exitCustomTest(){
@@ -81,15 +82,15 @@ function tickCustomMap(dt){
  const r=customRun,p=player;if(!r)return;
  if(r.transition){r.transition.time-=dt;if(r.transition.time<=0){const to=r.transition.to,from=r.id;r.transition=null;if(customLoadMap(to,from)){if(!r.map.bossSpawn&&!r.map.tankerEvent)notify('КАРТА: '+r.map.name);}else notify('КАРТА НЕ НАЙДЕНА');}updateHUD();return;}
  if(r.survival&&sv27SceneTick(dt)){updateHUD();return;}
- r.cool=Math.max(0,r.cool-dt);r.hour=(r.hour+dt/120)%24;if(r.survival){svWorldTick(dt);sv29WorldTick(r,dt);sv32WorldTick(r,dt);v33WorldTick(r,dt);}shake*=Math.pow(.002,dt);
+ r.cool=Math.max(0,r.cool-dt);r.hour=(r.hour+dt/120)%24;let perfAt=iaPerfMark();if(r.survival){svWorldTick(dt);sv29WorldTick(r,dt);sv32WorldTick(r,dt);v33WorldTick(r,dt);}iaPerfSection('worldTick',perfAt);shake*=Math.pow(.002,dt);
  const control=mergedInput(),speed=Math.hypot(p.vx,p.vy);if(r.survival){control.boost=false;pickups=pickups.filter(q=>q.kind!=='boost');}
  if(r.survival)sv29PrepareControl(r,control,dt);else if(r.fuel<=0){control.gas=0;control.boost=false;}
  if(r.serviceLock){const o=r.map.objects.find(o=>o.id===r.serviceLock);if(!o||Math.hypot(p.x-mapMarker(o).x,p.y-mapMarker(o).y)>60)r.serviceLock=null;}
  if(p.alive){if(r.survival)survConsume(p,dt,control);else r.fuel=Math.max(0,r.fuel-dt*(.00028+speed*SPEED_KMH/3.6*(.000075+control.gas*.000055+(control.boost?.00005:0))));if(!r.survival)r.tires=Math.max(5,r.tires-dt*(Math.abs(p.slip||0)*speed*.0009+(control.handbrake||0)*.035));}
  syncObstacleGrid();
- for(const c of cars){tickVehicleExtras(c,dt);engineSmoke(c,dt);if(c.alive){c.customGrip=r.survival?svGrip(c,dt):customSurface(c)*(c===p?.65+.35*r.tires/100:1);let cc=c===p?control:customEnemyControl(c,dt);if(c.v34Person&&!c.v34Person.dead){cc={gas:0,brake:1,steer:0};}if(r.survival&&c!==p&&!c.bossTank)v33SafeControl(c,cc,dt);if(r.survival)cc.boost=false;if(c.stunnedUntil>clock){Object.assign(cc,{gas:0,brake:0,steer:0,boost:false,handbrake:0});}if(r.survival&&(sv32Vehicle(c,cc,dt)||sv29VehicleTick(c,cc,dt))){}else if(c.bossTank)sv25TankDrive(c,dt);else drive(c,cc,dt);contactWall(c);resolveObstacleCollisions(c);}else{c.vx*=Math.exp(-5*dt);c.vy*=Math.exp(-5*dt);c.x+=c.vx*dt;c.y+=c.vy*dt;}}
- resolveCarCollisions();
- if(r.survival){sv25Tick(dt);v34DriverTick(dt);survCombatTick(dt,control);sv27Tick(dt);v34Cash();v34HighwayTick(r);}
+ for(const c of cars){tickVehicleExtras(c,dt);engineSmoke(c,dt);if(c.alive){c.customGrip=r.survival?svGrip(c,dt):customSurface(c)*(c===p?.65+.35*r.tires/100:1);perfAt=iaPerfMark();let cc=c===p?control:customEnemyControl(c,dt);if(c.v34Person&&!c.v34Person.dead){cc={gas:0,brake:1,steer:0};}if(r.survival&&c!==p&&!c.bossTank)v33SafeControl(c,cc,dt);iaPerfSection('ai',perfAt);if(r.survival)cc.boost=false;if(c.stunnedUntil>clock){Object.assign(cc,{gas:0,brake:0,steer:0,boost:false,handbrake:0});}if(r.survival&&(sv32Vehicle(c,cc,dt)||sv29VehicleTick(c,cc,dt))){}else if(c.bossTank)sv25TankDrive(c,dt);else drive(c,cc,dt);contactWall(c);perfAt=iaPerfMark();resolveObstacleCollisions(c);iaPerfSection('collisions',perfAt);}else{c.vx*=Math.exp(-5*dt);c.vy*=Math.exp(-5*dt);c.x+=c.vx*dt;c.y+=c.vy*dt;}}
+ perfAt=iaPerfMark();resolveCarCollisions();iaPerfSection('collisions',perfAt);
+ perfAt=iaPerfMark();if(r.survival){sv25Tick(dt);v34DriverTick(dt);survCombatTick(dt,control);sv27Tick(dt);v34Cash();v34HighwayTick(r);}iaPerfSection('combatAndEvents',perfAt);
  for(const q of pickups)if(Math.hypot(p.x-q.x,p.y-q.y)<42&&customPickup(q))q.life=0;pickups=pickups.filter(q=>q.life>0);updateDebris(dt);
  if(r.parts.includes('Армор'))p.armorUntil=clock+.2;
  if(!p.alive){openMenu('results');$('heading').textContent=r.survival?'ПОТРАЧЕНО':'ТЕСТ ЗАВЕРШЁН';$('descr').textContent='Машина разбита. Можно начать заново.';$('play').textContent='РЕСТАРТ';$('mainMenu').textContent=r.editor?'В РЕДАКТОР':'В ГЛАВНОЕ МЕНЮ';return;}

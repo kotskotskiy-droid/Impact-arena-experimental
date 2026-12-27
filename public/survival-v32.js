@@ -62,7 +62,18 @@ function sv32Sight(c,x,y){
 function sv32GroundLights(g){v34GroundLights(g);}
 function sv32NightMask(q,g,scale,night,flash){v34NightMask(q,g,scale,night,flash);}
 function sv32SeesLight(c,v){if(v33Darkness()<.2||v.lightsOff||!v.alive||Math.hypot(v.x-c.x,v.y-c.y)>v33LightNotice(v))return false;for(const l of sv32Emitters(v)){for(const t of [.40,.72,.92]){const x=l.x+Math.cos(l.a)*l.r*t,y=l.y+Math.sin(l.a)*l.r*t;if(Math.hypot(c.x-x,c.y-y)<260&&v34Clear(l.x,l.y,x,y,v)&&v34Clear(c.x,c.y,x,y,c))return true;}}return false;}
-function sv32SoundFactor(x,y,tx,ty){const dx=tx-x,dy=ty-y,d=Math.hypot(dx,dy);if(d<1)return 1;return obstacles.some(o=>o.object?.type==='tree'&&svRayHit(o,x,y,dx/d,dy/d,d,true)<d)? .34:1;}
+function sv32SoundFactor(x,y,tx,ty){
+ const dx=tx-x,dy=ty-y,d=Math.hypot(dx,dy);if(d<1)return 1;
+ const ux=dx/d,uy=dy/d,x0=Math.min(x,tx),x1=Math.max(x,tx),y0=Math.min(y,ty),y1=Math.max(y,ty);
+ for(const o of obstacles){
+  if(o.object?.type!=='tree')continue;
+  // Conservative segment bounds: also retain the legacy ray's near-origin cases.
+  const pad=2*(o.visionR||o.r)+1e-6;
+  if(!o.hx&&(o.x<x0-pad||o.x>x1+pad||o.y<y0-pad||o.y>y1+pad))continue;
+  if(svRayHit(o,x,y,ux,uy,d,true)<d)return .34;
+ }
+ return 1;
+}
 function sv32Noise(c){return (1+(survGet(c,'exhaust')?.noise||0)+(c.sv32RevUntil>clock?(c.sv32RevNoise||0):0));}
 // Extra equipment uses the same catalog, slots, loot and installation flow.
 Object.assign(SURV_SLOTS,{exhaust:'Выхлоп',headlights:'Оптика фар'});

@@ -36,7 +36,8 @@ function v33SettingsUI(){
 // Weather is a continuous mixture, even while weather events keep discrete identities.
 const V33_WEATHERS=['clear','rain','storm','snow','fog','heat'];
 function v33WeatherWeights(){const w=svWeather();return customRun?.v33WeatherWeights||{[w]:1};}
-function v33WeatherVision(){const rates={clear:1,rain:.90,storm:.83,snow:.95,fog:.85,heat:1};let f=0;for(const [key,value] of Object.entries(v33WeatherWeights()))f+=(rates[key]??1)*value;return f||1;}
+const V33_VISION_RATES={clear:1,rain:.90,storm:.83,snow:.95,fog:.85,heat:1};
+function v33WeatherVision(){const weights=v33WeatherWeights();let f=0;for(const key in weights)if(Object.prototype.hasOwnProperty.call(weights,key))f+=(V33_VISION_RATES[key]??1)*weights[key];return f||1;}
 function v33WeatherGrip(t,s,w){let f=0;for(const [key,value] of Object.entries(v33WeatherWeights()))f+=svTireGrip(t,s,key)*value;return f||svTireGrip(t,s,w);}
 function v33Smooth(x){x=clamp(x,0,1);return x*x*(3-2*x);}
 function v33Sun(){const h=customRun?.hour??12;if(settings.survNight)return 0;return v33Smooth((h-4.7)/2.3)*v33Smooth((21-h)/2.7);}
@@ -49,7 +50,7 @@ function v33Atmosphere(g,now){
  const twilight=v33Twilight();if(twilight>.01){const glow=g.createLinearGradient(0,0,view.w,view.h);glow.addColorStop(0,'rgba(255,159,83,'+(.19*twilight)+')');glow.addColorStop(1,'rgba(79,101,182,'+(.15*twilight)+')');g.fillStyle=glow;g.fillRect(0,0,view.w,view.h);}
  if(weights.fog>.001){g.fillStyle='rgba(160,176,183,'+weights.fog*(.23-.10*dark)+')';g.fillRect(0,0,view.w,view.h);}
  const rain=(weights.rain||0)+(weights.storm||0),snow=weights.snow||0,storm=weights.storm||0,t=now/1000;
- if(rain>.005){g.save();g.fillStyle='rgba(93,119,138,'+rain*(.10-.04*dark)+')';g.fillRect(0,0,view.w,view.h);const count=Math.min(svRainDrops.length,Math.ceil(view.w*view.h/1900*(1+storm*.7))),wind=r.sv29Wind;for(let i=0;i<count;i++){const p=svRainDrops[i],x=((p.x+t*p.v*(-.115+(wind?.strength||0)*.05*Math.cos(wind?.a||0)))%1+1)%1*view.w,y=(p.y+t*p.v*.63)%1*view.h;g.globalAlpha=rain*p.a*(1-dark*.35);g.strokeStyle='#d2e5f2';g.lineWidth=.45+p.phase*.45;g.beginPath();g.moveTo(x,y);g.lineTo(x-3-p.len*.35,y+7+p.len*.75+storm*6);g.stroke();}g.restore();}
+ if(rain>.005){g.save();g.fillStyle='rgba(93,119,138,'+rain*(.10-.04*dark)+')';g.fillRect(0,0,view.w,view.h);const count=Math.min(svRainDrops.length,Math.ceil(view.w*view.h/1900*(1+storm*.7))),wind=r.sv29Wind,windX=-.115+(wind?.strength||0)*.05*Math.cos(wind?.a||0);g.strokeStyle='#d2e5f2';for(let i=0;i<count;i++){const p=svRainDrops[i],x=((p.x+t*p.v*windX)%1+1)%1*view.w,y=(p.y+t*p.v*.63)%1*view.h;g.globalAlpha=rain*p.a*(1-dark*.35);g.lineWidth=.45+p.phase*.45;g.beginPath();g.moveTo(x,y);g.lineTo(x-3-p.len*.35,y+7+p.len*.75+storm*6);g.stroke();}g.restore();}
  if(snow>.005){g.save();const count=Math.min(500,Math.ceil(view.w*view.h/2300));for(let i=0;i<count;i++){const p=svRainDrops[i],x=((p.x+t*p.v*.013)%1+1)%1*view.w+Math.sin(t+p.phase*TAU)*7,y=(p.y+t*p.v*.035)%1*view.h;g.globalAlpha=snow*p.a*(1-dark*.45);g.fillStyle='#eef4f8';g.beginPath();g.arc(x,y,.8+p.phase*1.9,0,TAU);g.fill();}g.restore();}
  if(flash>0){g.fillStyle='rgba(215,232,255,'+flash*.16+')';g.fillRect(0,0,view.w,view.h);}
 }
