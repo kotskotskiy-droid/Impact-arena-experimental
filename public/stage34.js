@@ -3,12 +3,12 @@
 let v34SightCache=null;
 const V34_GRID_SIZE=200,V34_GRID_THRESHOLD=16;
 const _v34ObsGrid=new Map(),_v34ObsBuckets=[],_v34ObsIdx=[],_v34CarPool=[],_v34Angles=[],_v34Meta=[];
-let _v34ObsRef=null,_v34ObsLen=-1,_v34ObsVer=0,_v34ObsUsed=0,_v34CheckedPhase=0;
+let _v34ObsRef=null,_v34ObsLen=-1,_v34ObsVer=0,_v34ObsUsed=0;
 let _v34SnapX=new Float64Array(0),_v34SnapY=new Float64Array(0),_v34SnapVR=new Float64Array(0),_v34SnapR=new Float64Array(0),_v34SnapHX=new Float64Array(0),_v34SnapHY=new Float64Array(0),_v34SnapA=new Float64Array(0),_v34SnapNC=new Uint8Array(0);
 let _v34Stamp=new Int32Array(0),_v34StampId=0;
 function _v34Key(cx,cy){return ((cx+0x20000)&0x3ffff)*0x40000+((cy+0x20000)&0x3ffff);}
 function _v34Cmp(a,b){return a-b;}
-function v34InvalidateCache(){_v34ObsRef=null;_v34ObsLen=-1;_v34CheckedPhase=0;v34SightCache=null;_v34ObsVer++;}
+function v34InvalidateCache(){_v34ObsRef=null;_v34ObsLen=-1;v34SightCache=null;_v34ObsVer++;}
 function _v34Insert(key,idx){
  let b=_v34ObsGrid.get(key);
  if(!b){if(_v34ObsUsed<_v34ObsBuckets.length){b=_v34ObsBuckets[_v34ObsUsed];b.length=0;}else{b=[];_v34ObsBuckets.push(b);}_v34ObsUsed++;_v34ObsGrid.set(key,b);}
@@ -36,9 +36,7 @@ function _v34RebuildObsGrid(){
 function _v34SyncObsGrid(){
  const len=obstacles.length;
  if(len<V34_GRID_THRESHOLD){if(_v34ObsRef!==obstacles||_v34ObsLen!==len){_v34ObsRef=obstacles;_v34ObsLen=len;_v34ObsVer++;}return;}
- if(_v34ObsRef!==obstacles||_v34ObsLen!==len){_v34RebuildObsGrid();_v34CheckedPhase=iaObstaclePhase;return;}
- if(iaObstaclePhase&&_v34CheckedPhase===iaObstaclePhase)return;
- _v34CheckedPhase=iaObstaclePhase;
+ if(_v34ObsRef!==obstacles||_v34ObsLen!==len){_v34RebuildObsGrid();return;}
  for(let i=0;i<len;i++){
   const o=obstacles[i],x=o?o.x:0,y=o?o.y:0,vr=o&&o.visionR?o.visionR:0,r=o&&o.r?o.r:0,hx=o&&o.hx?o.hx:0,hy=o&&o.hy?o.hy:0,a=o&&o.a?o.a:0,nc=o&&o.noCollision?1:0;
   if(x!==_v34SnapX[i]||y!==_v34SnapY[i]||vr!==_v34SnapVR[i]||r!==_v34SnapR[i]||hx!==_v34SnapHX[i]||hy!==_v34SnapHY[i]||a!==_v34SnapA[i]||nc!==_v34SnapNC[i]){_v34RebuildObsGrid();return;}
@@ -117,8 +115,7 @@ function v34SurfaceEnd(m,dx,dy,entry,limit){
  return Math.max(entry,end);
 }
 function v34Clip(g,x,y,reach,near,start=-Math.PI,end=Math.PI,rangeFn=null,surface=null){
- const N=Math.max(32,Math.ceil((end-start)*30)),span=end-start,endT=start+TAU,center=(start+end)*.5;
- const withinBeam=(d,a,r)=>span>=Math.PI||!Number.isFinite(r)||d<=r+1e-6||Math.abs(angleDiff(a,center))<=span*.5+Math.asin(Math.min(1,r/d))+.01;
+ const N=Math.max(32,Math.ceil((end-start)*30)),span=end-start,endT=start+TAU;
  _v34Angles.length=0;_v34Meta.length=0;
  for(let i=0;i<=N;i++)_v34Angles.push(start+span*i/N);
  const add=(a)=>{while(a<start)a+=TAU;while(a>endT)a-=TAU;if(a>=start&&a<=end)_v34Angles.push(a);};
@@ -128,11 +125,11 @@ function v34Clip(g,x,y,reach,near,start=-Math.PI,end=Math.PI,rangeFn=null,surfac
    const co=Math.cos(o.a),si=Math.sin(o.a),hx=o.hx,hy=o.hy,rx=-dx,ry=-dy;
    const p=rx*co+ry*si,q=-rx*si+ry*co;
    for(let sx=-1;sx<=1;sx+=2)for(let sy=-1;sy<=1;sy+=2){const xx=sx*hx,yy=sy*hy,b=Math.atan2(dy+xx*si+yy*co,dx+xx*co-yy*si);add(b-.002);add(b+.002);}
-   if(withinBeam(d,a,o.r))_v34Meta.push({hx,hy,ca:co,sa:si,p,q,tx:dx,ty:dy,br:o.r,br2:o.r*o.r});
+   _v34Meta.push({hx,hy,ca:co,sa:si,p,q,tx:dx,ty:dy,br:o.r,br2:o.r*o.r});
   }else{
    const rad=o.visionR||o.r;
    if(d>rad){const b=Math.asin(rad/d);add(a-b-.002);add(a-b+.002);add(a+b-.002);add(a+b+.002);}
-   if(!(o.visionR&&d<rad)&&withinBeam(d,a,rad))_v34Meta.push({hx:0,tx:dx,ty:dy,br:rad,br2:rad*rad});
+   if(!(o.visionR&&d<rad))_v34Meta.push({hx:0,tx:dx,ty:dy,br:rad,br2:rad*rad});
   }
  }
  _v34Angles.sort(_v34Cmp);
@@ -165,8 +162,8 @@ function v34Path(g,pts,origin=null){g.beginPath();v34Trace(g,pts,origin);}
 function v34SightClip(g,withSurface=false){
  _v34SyncObsGrid();const p=player,mapId=customRun.id,c=v34SightCache;
  if(!c||c.map!==mapId||c.clock!==clock||c.cx!==view.cx||c.cy!==view.cy||c.s!==view.s||c.rot!==view.rotation||c.w!==view.w||c.h!==view.h||c.px!==p.x||c.py!==p.y||c.obsVer!==_v34ObsVer){
-  const span=Math.hypot(view.w,view.h)/view.s+60,surface=[],weatherVision=sv29WeatherVision();
-  const pts=v34Clip(g,p.x,p.y,span,v34Blockers(p.x,p.y,span,p),-Math.PI,Math.PI,a=>sv29ScreenRay(p,a,weatherVision)+3,surface);
+  const span=Math.hypot(view.w,view.h)/view.s+60,surface=[];
+  const pts=v34Clip(g,p.x,p.y,span,v34Blockers(p.x,p.y,span,p),-Math.PI,Math.PI,a=>sv29ScreenRay(p,a,sv29WeatherVision())+3,surface);
   v34SightCache={map:mapId,clock,cx:view.cx,cy:view.cy,s:view.s,rot:view.rotation,w:view.w,h:view.h,px:p.x,py:p.y,obsVer:_v34ObsVer,pts,surface};
  }
  v34Path(g,withSurface?v34SightCache.surface:v34SightCache.pts);g.clip();

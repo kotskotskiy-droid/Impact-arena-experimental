@@ -19,7 +19,7 @@ function sv25Obstacles(o){
  if(b.big)return [part(-b.w+3,0,3,b.h),part(b.w-3,0,3,b.h),part(0,-b.h+3,b.w,3),part(-b.w+6,b.h-3,6,3),part(-b.w/3,b.h-3,4,3),part(b.w*2/3,b.h-3,b.w/3,4)];
  return [part(-b.w+3,0,3,b.h),part(b.w-3,0,3,b.h),part(0,-b.h+3,b.w,3),part(-b.w*.84,b.h-3,b.w*.16,3),part(b.w*.84,b.h-3,b.w*.16,3)];
 }
-function sv25Hidden(c){return !!c.lightsOff&&Math.hypot(c.vx,c.vy)<32&&!!customRun?.map?.objects.some(o=>o.type==='bush'&&Math.hypot(c.x-o.x,c.y-o.y)<43);}
+function sv25Hidden(c){return !!customRun?.map?.objects.some(o=>o.type==='bush'&&Math.hypot(c.x-o.x,c.y-o.y)<43)&&!!c.lightsOff&&Math.hypot(c.vx,c.vy)<32;}
 function sv25PaintBuilding(g,o,label=false){
  const b=sv25Shape(o),bush=o.type==='bush',tower=o.type==='watchtower';if(!b&&!bush&&!tower)return false;
  g.save();g.translate(o.x,o.y);g.rotate((o.rot||0)*Math.PI/180);
