@@ -10,8 +10,17 @@ function sv32BeamTexture(angle,color='#ffffff'){
  g.putImageData(im,0,0);sv32BeamTextures.set(key,cv);return cv;
 }
 function sv32Emitters(c){
- const d=sprungGeometry(c),a=SV32_ARC[c.equipment?.headlights?.id||'beamStock']||.4,out=[],reach=svLampReach(c)*(c.equipment?.headlights?.id==='beamPoint'?1.24:c.equipment?.headlights?.id==='beamWide'?.85:1),co=Math.cos(c.a),si=Math.sin(c.a);
+ const a=SV32_ARC[c.equipment?.headlights?.id||'beamStock']||.4,out=[],reach=svLampReach(c)*(c.equipment?.headlights?.id==='beamPoint'?1.24:c.equipment?.headlights?.id==='beamWide'?.85:1),co=Math.cos(c.a),si=Math.sin(c.a);
  function lamp(x,y,dir,r,arc,color,alpha=1){out.push({x:c.x+x*co-y*si,y:c.y+x*si+y*co,a:c.a+dir,r,arc,color,alpha,owner:c});}
+ if(c.tanker){
+  if(c.tankerEscaped)return out;
+  // Truck art: cab front +92, lamp centres y +/-13. No pickup roof bar.
+  for(const side of [-1,1]){
+   if(c.alive&&!c.lightsOff)lamp(91,side*13,side*.035,reach,c.highBeam?a*.82:a,'#eaf5ff',.96);
+   const brake=c.brakeLights||0;if(c.alive&&(!c.lightsOff||brake>.05))lamp(-91,side*14,Math.PI,brake>.1?65:45,.68,'#ff4341',.55+brake*.35);
+  }return out;
+ }
+ const d=sprungGeometry(c);
  if(c.alive&&!c.lightsOff){
   for(const side of [-1,1]){const p=d.project(d.L-1,side*d.B*.73,d.belt);lamp(p[0],p[1],side*.035,reach,c.highBeam?a*.82:a,c.sv32Chupa?'#ff2724':'#eaf5ff',.96);}
   const id=c.equipment?.roof?.id,extra=['lightbar','fogBar'].includes(id);if(extra||c.spec.bodyClass==='pickup'&&!c.barDetached){

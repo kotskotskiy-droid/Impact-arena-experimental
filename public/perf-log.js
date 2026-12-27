@@ -2,7 +2,7 @@
 // Performance diagnostics: numeric accumulators only in the frame loop.
 // Context snapshots and DOM updates at most once per 2 seconds. Storage writes
 // happen on pause, exit, export or when the page is backgrounded, not in driving.
-const iaPerfBuild='33.1.1-perf2';
+const iaPerfBuild='33.1.1-perf3';
 const iaPerfKey='impact-arena-perf-v2';
 const iaPerfHistory=(()=>{try{const a=JSON.parse(localStorage.getItem(iaPerfKey)||'[]');return Array.isArray(a)?a.slice(0,3):[];}catch{return [];}})();
 const iaPerfStat=document.getElementById('iaFpsStat'),iaPerfHud=document.getElementById('iaFps'),iaPerfDownload=document.getElementById('iaPerfDownload'),iaPerfStatus=document.getElementById('iaPerfStatus');
@@ -22,7 +22,8 @@ function iaPerfSummary(t){
 function iaPerfContext(){
  const r=typeof customRun==='undefined'?null:customRun,near={},all={};let alive=0,nearby=0;
  for(const c of cars){if(!c.alive||c.sv32Gone)continue;alive++;if(c===player)continue;const f=c.faction||'other';all[f]=(all[f]||0)+1;const dx=c.x-player.x,dy=c.y-player.y;if(dx*dx+dy*dy<=700*700){nearby++;near[f]=(near[f]||0)+1;}}
- return {map:r?.id||arenaKey,weather:r?.weather||null,hour:r&&Number.isFinite(r.hour)?iaPerfRound(r.hour):null,wetness:r?iaPerfRound(r.wetness||0):null,aliveCars:alive,totalCars:cars.length,nearbyBots:nearby,nearbyFactions:near,allFactions:all,obstacles:obstacles.length,particles:particles.length,skids:skids.length,looseParts:looseParts.length,playerHp:iaPerfRound(player?.hp||0),transition:!!r?.transition};
+ const tanker=cars.find(c=>c.tanker);
+ return {tanker:tanker?{speedKmh:iaPerfRound(Math.hypot(tanker.vx,tanker.vy)*.28),stopped:!!tanker.tankerStopped,escaped:!!tanker.tankerEscaped,driverHp:tanker.driverHP,x:iaPerfRound(tanker.x),y:iaPerfRound(tanker.y)}:null,map:r?.id||arenaKey,weather:r?.weather||null,hour:r&&Number.isFinite(r.hour)?iaPerfRound(r.hour):null,wetness:r?iaPerfRound(r.wetness||0):null,aliveCars:alive,totalCars:cars.length,nearbyBots:nearby,nearbyFactions:near,allFactions:all,obstacles:obstacles.length,particles:particles.length,skids:skids.length,looseParts:looseParts.length,playerHp:iaPerfRound(player?.hp||0),transition:!!r?.transition};
 }
 function iaPerfRefreshButton(){
  iaPerfDownload.textContent='Скачать журнал FPS · '+iaPerfHistory.length+'/3';
