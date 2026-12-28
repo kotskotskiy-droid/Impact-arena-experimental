@@ -6,7 +6,7 @@
 const SV25_WEATHER_POOL=['clear','clear','rain','storm','snow','heat'];
 function sv25Extreme(w){return w==='snow'||w==='blizzard'||w==='heat';}
 function sv25WeatherAllowed(r,w){
- if(w==='blizzard')w='snow';if(!SV25_WEATHER_POOL.includes(w))return false;if(!sv25Extreme(w)||!r?.id)return true;
+ if(r?.map?.desert&&w!=='clear'&&w!=='heat')return false;if(w==='blizzard')w='snow';if(!SV25_WEATHER_POOL.includes(w))return false;if(!sv25Extreme(w)||!r?.id)return true;
  const history=r.sv25ClimateMaps,opposite=w==='snow'?'heat':'snow';
  if(history?.[r.id]===opposite||history?.[r.sv25ClimatePrevious]===opposite)return false;
  if(r.sv25ClimateLast===opposite&&(r.sv25ClimateVisit||0)-(r.sv25ClimateLastVisit||0)<2)return false;
@@ -23,8 +23,9 @@ function sv25ClimateEnter(r){
  const previous=r.sv25ClimateMap;r.sv25SnowPreviousVisit=!!(previous&&r.sv25SnowThisVisit);r.sv25SnowThisVisit=false;r.sv25ClimatePrevious=previous;r.sv25ClimateMap=r.id;r.sv25ClimateVisit=(r.sv25ClimateVisit||0)+1;
  // Leave extreme precipitation/heat behind when travelling. A compatible
  // weather event can still start later in the new territory.
+ if(r.map?.desert&&r.weather!=='clear'&&r.weather!=='heat')r.weather='clear';
  if((previous&&sv25Extreme(r.weather))||(r.weather!=='fog'&&!sv25WeatherAllowed(r,r.weather)))r.weather='clear';
- if(previous)r.v33WeatherWeights={[settings.survWeather==='auto'?r.weather:settings.survWeather||'clear']:1};
+ if(previous)r.v33WeatherWeights={[svWeather()]:1};
  sv25RecordExtreme(r,r.weather);
  if(!sv25WeatherAllowed(r,r.nextWeather))r.nextWeather=sv25NextWeather(r);
 }
@@ -33,6 +34,7 @@ function sv25WeatherRoll(r){
  r.weather=w==='snow'&&r.sv25SnowPreviousVisit?'blizzard':w;sv25RecordExtreme(r,r.weather);r.nextWeather=sv25NextWeather(r);r.weatherTimer=svRand(100,190);
 }
 function sv25WeatherTick(r){
+ if(r.map?.desert){r.lastHour=r.hour;return;}
  if(r.hour<(r.lastHour??r.hour)){r.wetYesterday=!!r.wetDay;r.wetDay=false;r.morningRolled=false;}
  if(r.weather==='rain'||r.weather==='storm')r.wetDay=true;
  const morning=r.hour>=5&&r.hour<9;
@@ -47,11 +49,13 @@ function sv25WeatherTick(r){
  }
  r.lastHour=r.hour;
 }
-function sv25Shape(o){const r=MAP_OBJECTS[o.type]?.[1]||48;return o.role==='fuel'?{w:r*1.45,h:r*1.06,kind:'fuel'}:o.role==='garage'||o.type==='bigGarage'?{w:o.type==='bigGarage'?112:r*.79,h:o.type==='bigGarage'?70:r*.65,kind:'garage',big:o.type==='bigGarage'}:o.role==='shop'?{w:r*.79,h:r*.62,kind:'shop'}:null;}
+function sv25Shape(o){const r=MAP_OBJECTS[o.type]?.[1]||48;return o.role==='fuel'?{w:r*2.90,h:r*2.12,kind:'fuel'}:o.role==='garage'||o.type==='bigGarage'?{w:o.type==='bigGarage'?168:r*1.185,h:o.type==='bigGarage'?105:r*.975,kind:'garage',big:o.type==='bigGarage'}:o.role==='shop'?{w:r*2.37,h:r*1.86,kind:'shop'}:null;}
+function sv711ObjectRadius(o){const r=MAP_OBJECTS[o.type]?.[1]||20;return o.role==='fuel'?r*3.593:o.type==='bigGarage'?199:o.role==='garage'?r*1.535:o.role==='shop'?r*3.013:r;}
+function sv711MarkerDistance(o){const b=sv25Shape(o);return (b?b.h:(MAP_OBJECTS[o.type]?.[1]||20)*.62)+42;}
 function sv25Local(o,x,y){const a=(o.rot||0)*Math.PI/180,co=Math.cos(a),si=Math.sin(a),dx=x-o.x,dy=y-o.y;return {x:dx*co+dy*si,y:-dx*si+dy*co};}
 function sv25Inside(o,c){const b=sv25Shape(o);if(!b)return false;const p=sv25Local(o,c.x,c.y);return Math.abs(p.x)<b.w&&p.y>-b.h&&p.y<b.h+(b.kind==='garage'?37:0);}
 function sv25Obstacles(o){
- if(o.v34ExitSign)return [];
+ if(o.v34ExitSign||o.type==='dryBush')return [];
  if(o.type==='bush')return [{x:o.x,y:o.y,r:51,visionR:51,noCollision:true,custom:true,object:o}];
  const b=sv25Shape(o);if(!b||b.kind==='shop')return [svObstacle(o)];
  const a=(o.rot||0)*Math.PI/180,co=Math.cos(a),si=Math.sin(a);

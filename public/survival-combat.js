@@ -40,7 +40,7 @@ function survTarget(c,d,slot='roof'){
   if(v===c||!v.alive||!svHostile(c,v)||!defer&&c!==player&&!v33BotCanFireAt(c,v))continue;
   const origin=slot==='window'?svMuzzle(c,slot,d,Math.atan2(v.y-c.y,v.x-c.x)):m,dx=v.x-origin.x,dy=v.y-origin.y,dist=Math.hypot(dx,dy),bearing=Math.atan2(dy,dx),base=d.id==='tankTurret'?(c.turretA??c.a):slot==='trunkWeapon'?c.a+Math.PI:slot==='window'?c.a+Math.round(angleDiff(bearing,c.a)/(Math.PI/2))*Math.PI/2:c.a,err=angleDiff(bearing,base);
   const cone=d.id==='tankTurret'?Math.PI:slot==='window'?Math.PI/4+.10:slot==='trunkWeapon'?.70:d.id==='rocket'?1.15:d.area?Math.PI:d.id==='rail'?.055:Math.max(.13,d.spread||0)+.10+aim*1.3;
-  if(dist>range*sv79Detection()||Math.abs(err)>cone||defer&&c!==player&&!v33BotCanFireAt(c,v)||survLineBlocked(origin.x,origin.y,v.x,v.y))continue;
+  if(dist>range*sv79Detection()||Math.abs(err)>cone||defer&&c!==player&&!v33BotCanFireAt(c,v)||sv711DustBlocked(origin.x,origin.y,v.x,v.y)||survLineBlocked(origin.x,origin.y,v.x,v.y))continue;
   const score=dist+Math.abs(err)*200;if(!best||score<best.score)best={v,err,dist,score,base,bearing};
  }return best;
 }

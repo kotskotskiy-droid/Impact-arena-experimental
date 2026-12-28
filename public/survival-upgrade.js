@@ -3,7 +3,7 @@
 function svObstacle(o){
  const r=MAP_OBJECTS[o.type][1],k=o.type,a=(o.rot||0)*Math.PI/180;
  let hx=0,hy=0,rad=r;
- if(mapBuilding(k)){hx=r*.79;hy=r*.62;}
+ if(mapBuilding(k)){const b=typeof sv25Shape==='function'?sv25Shape(o):null;hx=b?.w||r*.79;hy=b?.h||r*.62;}
  else if(/truck|cabover/i.test(k)){hx=r;hy=19;}
  else if(k==='wreck'){hx=r;hy=r*.4;}
  else if(k==='barrier'||k==='box'){hx=r;hy=r*.6;}else if(k==='dumpster'||k==='bench'){hx=r;hy=r*.48;}else if(k==='sign'){hx=r;hy=r*.45;}
@@ -54,7 +54,7 @@ function svLampOrigins(c){const d=sprungGeometry(c),arr=[-d.B*.66,d.B*.66].map(y
 }
 function svWorldTransform(q){if(settings.cameraMode==='follow'||matchMode==='highway'){q.translate(view.w/2,view.h/2);q.rotate(view.rotation);q.scale(view.s,view.s);q.translate(-view.cx,-view.cy);}else{q.translate(view.x,view.y);q.scale(view.s,view.s);}}
 function svVisibility(c,v){const dx=v.x-c.x,dy=v.y-c.y;return Math.hypot(dx,dy)<1||sv32Sight(c,v.x,v.y);}
-function svCanSee(c,v){if(v33EntryProtected(v,c))return false;
+function svCanSee(c,v){if(v33EntryProtected(v,c)||sv711DustBlocked(c.x,c.y,v.x,v.y))return false;
  const weatherDetect=sv79Detection();if(v===player&&c!==player&&svWeather()==='blizzard'&&Math.hypot(c.x-v.x,c.y-v.y)>sv710BlizzardRadius())return false;
  if(sv25Hidden(v)&&Math.hypot(v.x-c.x,v.y-c.y)>70*weatherDetect)return false;if(c.zone?.fort&&!svNight()&&svWeather()!=='fog'&&customRun.map.objects.some(o=>o.type==='watchtower'&&Math.hypot(o.x-v.x,o.y-v.y)<620*weatherDetect&&!svRayBlocked(o.x,o.y,v.x,v.y)))return true;const dx=v.x-c.x,dy=v.y-c.y,d=Math.hypot(dx,dy),speed=Math.hypot(v.vx,v.vy),unoccluded=(40+Math.min(145,speed*.28+(v.throttle||0)*65)+(v.sv32ShotUntil>clock?160:0))*sv32Noise(v)*weatherDetect,sound=iaOptCombat&&unoccluded>=0&&d>unoccluded?unoccluded:unoccluded*sv32SoundFactor(c.x,c.y,v.x,v.y);
  if(d<=sound&&!svRayBlocked(c.x,c.y,v.x,v.y,false))return true;
@@ -79,7 +79,7 @@ function svVisibleCars(nightTags=null){
  }
  return visible;
 }
-function svGhosts(g,visible){const seen=customRun?.seenCars;if(!seen)return;for(const [id,p] of seen){if(visible.some(c=>c.id===id)||clock-p.time>1){if(clock-p.time>1)seen.delete(id);continue;}g.save();g.translate(p.x,p.y);g.rotate(p.a);g.globalAlpha=.5*(1-(clock-p.time));g.strokeStyle='#aac1c8';g.lineWidth=2;g.setLineDash([4,4]);g.strokeRect(-p.spec.length/2,-p.spec.width/2,p.spec.length,p.spec.width);g.restore();}}
+function svGhosts(g,visible){const seen=customRun?.seenCars;if(!seen)return;for(const [id,p] of seen){if(sv711DustBlocked(player.x,player.y,p.x,p.y)||visible.some(c=>c.id===id)||clock-p.time>1){if(clock-p.time>1)seen.delete(id);continue;}g.save();g.translate(p.x,p.y);g.rotate(p.a);g.globalAlpha=.5*(1-(clock-p.time));g.strokeStyle='#aac1c8';g.lineWidth=2;g.setLineDash([4,4]);g.strokeRect(-p.spec.length/2,-p.spec.width/2,p.spec.length,p.spec.width);g.restore();}}
 function svReveal(){
  const r=customRun,m=r.map;if(m.builtin||!view.w||!view.h)return;
  const d=mapDims(m),p=player,span=Math.hypot(view.w,view.h)/view.s,rad=Math.ceil(span/MAP_CELL),cx=Math.floor(p.x/MAP_CELL),cy=Math.floor(p.y/MAP_CELL);

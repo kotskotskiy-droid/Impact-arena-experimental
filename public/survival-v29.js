@@ -25,17 +25,17 @@ const sv29Hash=(x,y,n=0)=>{const v=Math.sin(x*127.1+y*311.7+n*74.7)*43758.545312
 // A union of irregular overlapping organic patches, shared by rendering and collision.
 function sv29Terrain(m){
  if(m.sv29Terrain)return m.sv29Terrain;
- const {cols,rows}=mapDims(m),cells=new Map(),water=[],mud=[];
+ const {cols,rows}=mapDims(m),cells=new Map(),water=[],mud=[],sand=[];
  for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
-  const k=m.cells[j*cols+i];if(k!=='water'&&k!=='mud')continue;
+  const k=m.cells[j*cols+i];if(k!=='water'&&k!=='mud'&&k!=='fineSand')continue;
   const p={i,j,k,x:(i+.5)*MAP_CELL+(sv29Hash(i,j,3)-.5)*7,y:(j+.5)*MAP_CELL+(sv29Hash(i,j,4)-.5)*7,rx:MAP_CELL*(.58+sv29Hash(i,j,5)*.09),ry:MAP_CELL*(.53+sv29Hash(i,j,6)*.13),phase:sv29Hash(i,j,7)*TAU};
   if(k==='water'&&m.v34Vector){const road=v34RoadSurfaceAt(m,p.x,p.y);p.road=road||null;p.dirty=road==='dirt';if(road){p.rx*=.52;p.ry*=.43;}else{p.rx*=1.24;p.ry*=1.12;}}
-  p.rads=Array.from({length:24},(_,n)=>1+.10*Math.sin(n*TAU/24*3+p.phase)+.045*Math.sin(n*TAU/24*7+p.phase*2));cells.set(j*cols+i,p);(k==='water'?water:mud).push(p);
+  p.rads=Array.from({length:24},(_,n)=>1+.10*Math.sin(n*TAU/24*3+p.phase)+.045*Math.sin(n*TAU/24*7+p.phase*2));cells.set(j*cols+i,p);(k==='water'?water:k==='fineSand'?sand:mud).push(p);
  }
  // Connectivity uses the same cells as the overlapping water silhouettes.
  let group=0;for(const p of water){if(p.group)continue;p.group=++group;const stack=[p];while(stack.length){const a=stack.pop();for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const i=a.i+dx,j=a.j+dy;if(i<0||i>=cols||j<0||j>=rows)continue;const b=cells.get(j*cols+i);if(b?.k==='water'&&!b.group){b.group=group;stack.push(b);}}}}
  // Non-enumerable cache keeps saves/maps small.
- Object.defineProperty(m,'sv29Terrain',{value:{cells,water,mud},configurable:true});return m.sv29Terrain;
+ Object.defineProperty(m,'sv29Terrain',{value:{cells,water,mud,sand},configurable:true});return m.sv29Terrain;
 }
 function sv29InsidePatch(p,x,y,k=1){
  const dx=(x-p.x)/p.rx,dy=(y-p.y)/p.ry,a=(Math.atan2(dy,dx)+TAU)%TAU,t=a/TAU*24,i=Math.floor(t)%24,r=lerp(p.rads[i],p.rads[(i+1)%24],t-Math.floor(t));return Math.hypot(dx,dy)<=r*k;
@@ -50,9 +50,9 @@ function sv29Ground(m,i,j){
 }
 function sv29Surface(m,x,y){
  const d=mapDims(m),cx=clamp(Math.floor(x/MAP_CELL),0,d.cols-1),cy=clamp(Math.floor(y/MAP_CELL),0,d.rows-1),k=m.cells[cy*d.cols+cx]||'grass';
- const p=sv29PatchAt(m,x,y,'water')||sv29PatchAt(m,x,y,'mud');
+ const p=sv29PatchAt(m,x,y,'water')||sv29PatchAt(m,x,y,'mud')||sv29PatchAt(m,x,y,'fineSand');
  if(m.v34Vector&&!p){
-  if(typeof v34RoadSurfaceAt==='function')return v34RoadSurfaceAt(m,x,y)||'grass';
+  if(typeof v34RoadSurfaceAt==='function')return v34RoadSurfaceAt(m,x,y)||(m.desert?'sand':'grass');
   for(const type of ['asphalt','dirt'])for(let rI=0;rI<m.roads.length;rI++){const r=m.roads[rI];if(r.type!==type)continue;const hw=r.width*.5;for(let i=1;i<r.p.length;i++)if(v34DistSeg(x,y,r.p[i-1],r.p[i])<hw)return type;}
   return 'grass';
  }
@@ -62,7 +62,7 @@ function sv29Path(g,patches,scale=1){
  g.beginPath();for(const p of patches){for(let n=0;n<24;n++){const a=n*TAU/24,r=p.rads[n]*scale,x=p.x+Math.cos(a)*p.rx*r,y=p.y+Math.sin(a)*p.ry*r;n?g.lineTo(x,y):g.moveTo(x,y);}g.closePath();}
 }
 function sv29PaintTerrain(g,m){
- const t=sv29Terrain(m);for(const [list,kind] of [[t.mud,'mud'],[t.water,'water']]){
+ const t=sv29Terrain(m);if(t.sand.length){g.save();sv29Path(g,t.sand,1.05);g.fillStyle='#d0b785';g.fill();sv29Path(g,t.sand);g.fillStyle='#ddc698';g.fill();g.restore();}for(const [list,kind] of [[t.mud,'mud'],[t.water,'water']]){
   if(!list.length)continue;g.save();sv29Path(g,list,1.09);g.fillStyle=kind==='water'?'#5b5544':'#665840';g.fill();g.strokeStyle=kind==='water'?'#706b5248':'#927d5940';g.lineWidth=1.4;g.stroke();
   sv29Path(g,list);g.fillStyle=kind==='water'?'#46514b':'#594938';g.fill();g.clip();
   for(const p of list){const {x,y,rx,ry,i,j}=p,grad=g.createRadialGradient(x-rx*.22,y-ry*.28,3,x,y,Math.max(rx,ry)*1.12);
@@ -86,7 +86,7 @@ function sv29Reflections(g,now){
 }
 function sv29InShade(c){return customRun.map.objects.some(o=>!o.destroyed&&sv25Shape(o)?.kind!=='shop'&&sv25Inside(o,c));}
 function sv29Enter(r){
- r.wetness??=0;r.sv29Wind??={a:iaGameRand()*TAU,strength:.25+iaGameRand()*.75,target:iaGameRand()*TAU,timer:35};r.sv29StormClock??=0;r.sv29Push=null;r.sv29Raw=null;player.sv29Stuck=false;player.mudSink=0;
+ if(r.map.desert)r.wetness=0;r.wetness??=0;r.sv29Wind??={a:iaGameRand()*TAU,strength:.25+iaGameRand()*.75,target:iaGameRand()*TAU,timer:35};r.sv29StormClock??=0;r.sv29Push=null;r.sv29Raw=null;player.sv29Stuck=false;player.mudSink=0;
  if(r.map.id===SURV_RANGE)r.sv29Test=true;
 }
 function sv29WorldTick(r,dt){
@@ -119,7 +119,7 @@ function sv29PushTick(c,dt){
  const gas=(ctrl.gas||0)>.25,brake=(ctrl.brake||0)>.25,pressed=gas&&!p.gas? 'gas':brake&&!p.brake?'brake':null;p.gas=gas;p.brake=brake;
  if(pressed){if(pressed===p.next&&p.cool<=0){p.next=p.next==='gas'?'brake':'gas';p.cool=.30;p.speed=Math.min(25,p.speed+11);p.steps++;p.feedback='✓';}else {p.speed*=.55;p.feedback='РИТМ';}}
  c.a+=clamp(ctrl.steer||0,-1,1)*dt*.65;c.vx=Math.cos(c.a)*p.speed;c.vy=Math.sin(c.a)*p.speed;c.x+=c.vx*dt;c.y+=c.vy*dt;p.speed*=Math.exp(-1.6*dt);c.throttle=0;c.rpm=0;c.yawRate=0;
- if(c.sv29Stuck&&p.steps>=6){c.mudSink=Math.max(0,c.mudSink-.8);c.sv29Stuck=false;c.sv29Escape=7;notify('МАШИНА ВЫБРАЛАСЬ ИЗ ГРЯЗИ');r.sv29Push=null;clearInput();}
+ if(c.sv29Stuck&&p.steps>=6){c.mudSink=Math.max(0,c.mudSink-.8);c.sv29Stuck=false;c.sv29Escape=7;notify(c.sv710Surface==='fineSand'?'МАШИНА ВЫБРАЛАСЬ ИЗ ПЕСКА':'МАШИНА ВЫБРАЛАСЬ ИЗ ГРЯЗИ');r.sv29Push=null;clearInput();}
  if(r.fuel>.01&&!c.sv29Stuck&&p.reason==='fuel'){r.sv29Push=null;clearInput();}
 }
 function sv29VehicleTick(c,ctrl,dt){
@@ -135,7 +135,7 @@ function sv29VehicleTick(c,ctrl,dt){
  }else c.sv29Temp=Math.max(0,(c.sv29Temp||0)-dt*12);
  c.sv29Escape=Math.max(0,(c.sv29Escape||0)-dt);
  if((w==='blizzard'||c.spec.drive==='AWD'&&!c.svAwdMudTrap)&&c.sv29Stuck){c.sv29Stuck=false;c.mudSink=0;if(isPlayer&&r.sv29Push?.reason==='mud'){r.sv29Push=null;clearInput();}}
- if((c.mudSink||0)>.96&&(c.spec.drive==='AWD'?c.svAwdMudTrap&&Math.hypot(c.vx,c.vy)<5:c.svMonoMudTrap)&&!c.sv29Escape&&!c.sv29Stuck){c.sv29Stuck=true;c.sv29StuckTime=isPlayer?Infinity:svRand(14,24);if(isPlayer)notify('ЗАСТРЯЛ В ГРЯЗИ · НУЖНО ТОЛКНУТЬ');}
+ if((c.mudSink||0)>.96&&(c.spec.drive==='AWD'?c.svAwdMudTrap&&Math.hypot(c.vx,c.vy)<5:c.svMonoMudTrap)&&!c.sv29Escape&&!c.sv29Stuck){c.sv29Stuck=true;c.sv29StuckTime=isPlayer?Infinity:svRand(14,24);if(isPlayer)notify(c.sv710Surface==='fineSand'?'ЗАСТРЯЛ В ПЕСКЕ · НУЖНО ТОЛКНУТЬ':'ЗАСТРЯЛ В ГРЯЗИ · НУЖНО ТОЛКНУТЬ');}
  if(isPlayer&&r.sv29Push){sv29PushTick(c,dt);return true;}
  if(c.sv29Stuck){if(!isPlayer){c.sv29StuckTime-=dt;if(c.sv29StuckTime<=0){c.sv29Stuck=false;c.mudSink=0;c.sv29Escape=8;c.vx=Math.cos(c.a)*22;c.vy=Math.sin(c.a)*22;return false;}}sv29Stop(c,dt);return true;}
  if(isPlayer&&r.fuel<=.01){sv29Stop(c,dt);return true;}
@@ -275,6 +275,7 @@ function sv710WaterLights(g){
  }g.restore();
 }
 function sv710OccludedCar(c){
+ if(sv711DustBlocked(player.x,player.y,c.x,c.y))return false;
  const dx=c.x-player.x,dy=c.y-player.y,d=Math.hypot(dx,dy);if(d>sv29ScreenRay(player,Math.atan2(dy,dx),sv29WeatherVision())||!v34Clear(player.x,player.y,c.x,c.y,player,c,true)||v34Clear(player.x,player.y,c.x,c.y,player,c))return false;
  if(v33Darkness()<.15)return true;
  // Only show in the player's own headlight cone, never through a wall.
@@ -315,8 +316,11 @@ function sv710Junctions(g,m){
  for(const {p,rays} of nodes.values()){const asphalt=rays.filter(r=>r.type==='asphalt');if(asphalt.length<3)continue;for(const a of asphalt){const off=Math.max(...asphalt.map(q=>q.w))*.56+10;if(a.l<off+20)continue;const x=p.x+a.x*off,y=p.y+a.y*off;g.moveTo(x,y);g.lineTo(x-a.y*a.w*.40,y+a.x*a.w*.40);}}
  g.stroke();
  // Static paint at dirt/asphalt crossings: feathered shoulder and twin muddy tyre traces.
- for(const r of m.roads){if(r.type!=='dirt')continue;for(let i=1;i<r.p.length;i++){const a=r.p[i-1],b=r.p[i],len=Math.hypot(b.x-a.x,b.y-a.y);if(len<1)continue;const ux=(b.x-a.x)/len,uy=(b.y-a.y)/len;let was=v34RoadSurfaceAt(m,a.x,a.y)==='asphalt';for(let t=10;t<len;t+=10){const x=a.x+ux*t,y=a.y+uy*t,is=v34RoadSurfaceAt(m,x,y)==='asphalt';if(is!==was){const dir=is?1:-1;g.save();g.translate(x,y);g.rotate(Math.atan2(uy*dir,ux*dir));const grad=g.createLinearGradient(-12,0,47,0);grad.addColorStop(0,'#90734c90');grad.addColorStop(1,'#90734c00');g.fillStyle=grad;g.fillRect(-12,-r.width*.42,45,r.width*.84);for(const side of [-1,1])g.fillRect(0,side*12-3,62,6);g.restore();}was=is;}}}
+ for(const r of m.roads){if(r.type!=='dirt')continue;for(let i=1;i<r.p.length;i++){const a=r.p[i-1],b=r.p[i],len=Math.hypot(b.x-a.x,b.y-a.y);if(len<1)continue;const ux=(b.x-a.x)/len,uy=(b.y-a.y)/len;let was=v34RoadSurfaceAt(m,a.x,a.y)==='asphalt';for(let t=10;t<len;t+=10){const x=a.x+ux*t,y=a.y+uy*t,is=v34RoadSurfaceAt(m,x,y)==='asphalt';if(is!==was){const dir=is?1:-1;g.save();g.translate(x,y);g.rotate(Math.atan2(uy*dir,ux*dir));const grad=g.createLinearGradient(-12,0,47,0);grad.addColorStop(0,m.desert?'#b49b7190':'#90734c90');grad.addColorStop(1,'#90734c00');g.fillStyle=grad;g.fillRect(-12,-r.width*.42,45,r.width*.84);for(const side of [-1,1])g.fillRect(0,side*12-3,62,6);g.restore();}was=is;}}}
  // Mark bays near shop access where asphalt parking area exists.
- for(const o of m.objects){if(o.role!=='shop')continue;const a=(o.rot||0)*Math.PI/180,q=mapMarker(o);g.save();g.translate(q.x,q.y);g.rotate(a);g.strokeStyle='#e6e1cd9c';g.lineWidth=2;g.beginPath();for(let i=-2;i<=2;i++){const x=i*24,y=-34;g.moveTo(x,y);g.lineTo(x,y+30);}g.moveTo(-48,-34);g.lineTo(48,-34);g.stroke();g.restore();}
+ sv711ParkingMarks(g,m);
  g.restore();
+}
+function sv711ParkingMarks(g,m){
+ for(const o of m.objects){if(o.role!=='shop')continue;const a=(o.rot||0)*Math.PI/180,q=mapMarker(o);g.save();g.translate(q.x,q.y);g.rotate(a);g.strokeStyle='#e6e1cd9c';g.lineWidth=2;g.beginPath();for(let i=-2;i<=2;i++){const x=i*64,y=12;g.moveTo(x,y);g.lineTo(x,y+140);}g.moveTo(-128,12);g.lineTo(128,12);g.stroke();g.restore();}
 }

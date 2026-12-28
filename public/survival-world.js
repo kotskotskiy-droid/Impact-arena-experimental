@@ -4,34 +4,36 @@ const SV_TIRES={normal:'Обычные шины',stud:'Шипованные',rai
 const SV_FACTIONS={highway:{name:'Шоссейная банда',color:'#f3a760'},law:{name:'ЛАВ',color:'#d4e6f1'},snp:{name:'СНП',color:'#45f3e1'},scav:{name:'Падальщики',color:'#a96345'},wander:{name:'Бродяга',color:'#b5bd91'}};
 const svPick=a=>a[Math.floor(iaGameRand()*a.length)],svRand=(a,b)=>a+iaGameRand()*(b-a),svInt=(a,b)=>Math.floor(svRand(a,b+1));
 const svTireName=k=>SV_TIRES[k]||SV_TIRES.normal;
-function svWeather(){const r=customRun;return r?.root===SURV_RANGE&&r.svRangeWeather?r.svRangeWeather:settings.survWeather==='auto'?(r?.weather||'clear'):settings.survWeather||'clear';}
+function svWeather(){const r=customRun;if(r?.map?.desert){const w=settings.survWeather==='auto'?r.weather:settings.survWeather;return w==='heat'&&sv25WeatherAllowed(r,'heat')?'heat':'clear';}return r?.root===SURV_RANGE&&r.svRangeWeather?r.svRangeWeather:settings.survWeather==='auto'?(r?.weather||'clear'):settings.survWeather||'clear';}
 function svNight(){return !!settings.survNight||!!customRun&&v33Darkness()>.5;}
 function svTireGrip(t,surface,w){
  if(surface==='ice')return .01;if(w==='blizzard'&&surface==='mud')return .72;if(w==='blizzard'&&surface==='snow')return ({normal:.35,stud:.85,mud:.70,rain:.35})[t]??.35;
  if(w==='blizzard')w='snow';
- const category=surface==='mud'||(surface==='dirt'||surface==='grass')&&['rain','storm'].includes(w)?'mud':surface==='snow'||w==='snow'?'snow':['rain','storm'].includes(w)||surface==='water'?'rain':'dry';
+ const category=surface==='mud'||surface==='fineSand'||surface==='grass'&&['rain','storm'].includes(w)?'mud':surface==='snow'||w==='snow'?'snow':['rain','storm'].includes(w)||surface==='water'?'rain':'dry';
  const table={normal:{dry:1,rain:.70,snow:.48,mud:.48},stud:{dry:.40,rain:.40,snow:1,mud:.90},rain:{dry:.85,rain:1,snow:.60,mud:.60},mud:{dry:.70,rain:.40,snow:.85,mud:1}};
  const k=table[t]||table.normal;if(surface==='grass'&&(w==='rain'||w==='storm'))return k.dry*.75;return k[category]*(w==='storm'&&category==='rain'?.86:1);
 }
 function svSurfaceType(m,x,y){if(m.builtin)return 'asphalt';if(svWeather()==='blizzard'){const surface=sv29Surface(m,x,y);if(surface==='water')return 'ice';return sv79SnowAt(m,x,y)?'snow':surface;}if(sv79SnowAt(m,x,y))return 'snow';if(typeof sv29Surface==='function')return sv29Surface(m,x,y);const d=mapDims(m);return m.cells[clamp(Math.floor(y/MAP_CELL),0,d.rows-1)*d.cols+clamp(Math.floor(x/MAP_CELL),0,d.cols-1)]||'grass';}
 function svAwdMudTrap(c,s,w,t){return c.spec.drive==='AWD'&&s==='mud'&&(w==='rain'||w==='storm')&&t==='normal'&&c.equipment?.wheels?.id!=='bigfootWheels';}
 function svGrip(c,dt){
- const m=customRun.map,s=svSurfaceType(m,c.x,c.y),w=svWeather(),t=c===player?customRun.tireType||'normal':c.tireType||'normal',grip=v33WeatherGrip(t,s==='dirt'&&(customRun.wetness||0)>.65?'mud':s,w),base={asphalt:1,concrete:1,dirt:.90,grass:.88,sand:.75,gravel:.90,mud:1,snow:1,water:.75}[s]||.8;
+ const m=customRun.map,s=svSurfaceType(m,c.x,c.y),w=svWeather(),t=c===player?customRun.tireType||'normal':c.tireType||'normal',grip=v33WeatherGrip(t,s,w),base={asphalt:1,concrete:1,dirt:.90,grass:.88,sand:.75,fineSand:.65,gravel:.90,mud:1,snow:1,water:.75}[s]||.8;
  c.sv710Surface=s;
- const muddy=w!=='blizzard'&&(s==='mud'||s==='dirt'&&(customRun.wetness||0)>.65),speed=Math.hypot(c.vx,c.vy);
+ const speed=Math.hypot(c.vx,c.vy),wet=w==='rain'||w==='storm',soft=s==='fineSand',risk=s==='dirt'&&wet&&(customRun.wetness||0)>.65&&sv29Hash(Math.floor(c.x/MAP_CELL),Math.floor(c.y/MAP_CELL),c.id+17)<.20;
+ c.sv711DirtSink=risk?clamp((c.sv711DirtSink||0)+dt*(speed*SPEED_KMH<15?.32:-1.2),0,1):0;
+ const muddy=w!=='blizzard'&&(s==='mud'||soft||risk&&c.sv711DirtSink>.95);
  // Rolling resistance increases as a slow car sinks; fast entry retains momentum.
- const awd=c.spec.drive==='AWD',trap=svAwdMudTrap(c,s,w,t);
+ const awd=c.spec.drive==='AWD',trap=svAwdMudTrap(c,s,w,t)||awd&&soft;
  const drag=muddy?(1-grip)*(.16+1.8/(1+speed/42))+(1-grip)*.36: s==='water'?.23:0;
  c.svAwdMudTrap=trap;
  if(w==='blizzard'){c.mudSink=0;c.surfaceDrag=0;c.svAwdMudTrap=false;c.svMonoMudTrap=false;sv710GroundEffects(c,dt,s,w,speed);return s==='ice'?.01:base*grip*(c===player?.65+.35*customRun.tires/100:1)*(c.equipment?.wheels?.id==='wheelUp'?1.12:1);}
- c.svMonoMudTrap=!awd&&muddy&&(w==='rain'||w==='storm')&&speed*SPEED_KMH<50;
+ c.svMonoMudTrap=!awd&&muddy&&(wet||soft)&&speed*SPEED_KMH<(soft?22:50);
  if(awd){
   // A moving AWD can pull through mud; only a stopped vehicle on road tyres
   // in an actual rain-soaked mud patch may accumulate sink.
   c.mudSink=trap?clamp((c.mudSink||0)+dt*(speed<5?.20+(customRun.wetness||0)*.20:-1.6),0,1):0;
   c.surfaceDrag=muddy?Math.min(drag,.14)+(trap?c.mudSink*.85:0):drag;
- }else{c.surfaceDrag=drag;c.mudSink=c.svMonoMudTrap&&!c.sv29Escape?1:muddy?Math.max(0,(c.mudSink||0)-dt*.55):0;if(muddy&&c.mudSink>0)c.surfaceDrag+=c.mudSink*(1-grip)*(1.0+(customRun.wetness||0)*2.4);}
- svGroundSpray(c,dt,s,w,speed);sv710GroundEffects(c,dt,s,w,speed);
+ }else{c.surfaceDrag=drag;c.mudSink=c.svMonoMudTrap&&!c.sv29Escape?(soft?clamp((c.mudSink||0)+dt*.65,0,1):1):muddy?Math.max(0,(c.mudSink||0)-dt*.55):0;if(muddy&&c.mudSink>0)c.surfaceDrag+=c.mudSink*(1-grip)*(1.0+(customRun.wetness||0)*2.4);}
+ if(!m.desert)svGroundSpray(c,dt,s,w,speed);if(!m.desert)sv710GroundEffects(c,dt,s,w,speed);
  return base*(awd&&muddy&&!trap?Math.max(grip,.75):grip)*(c===player?.65+.35*customRun.tires/100:1)*(c.equipment?.wheels?.id==='wheelUp'?1.12:1);
 }
 function svGroundSpray(c,dt,s,w,speed){
@@ -54,7 +56,7 @@ function svFactionZones(m){
  if(m.id===SURV_RANGE||m.zones.length)return m;
  const d=mapDims(m),types=['law','snp','scav'].sort(()=>iaGameRand()-.5).slice(0,svInt(1,3));m=meClone(m);
  const used=[],entry=m.spawn||{x:d.w*.18,y:d.h*.5},starter=m.id===SURV_CITY;
- const land=(x,y,spread=true)=>{let best=null,dist=Infinity;for(let yy=1;yy<d.rows-1;yy++)for(let xx=1;xx<d.cols-1;xx++){const s=m.cells[yy*d.cols+xx];if(!['asphalt','dirt','concrete','gravel'].includes(s))continue;const px=(xx+.5)*MAP_CELL,py=(yy+.5)*MAP_CELL,dd=Math.hypot(px-x,py-y);if(dd<dist&&(!starter||Math.hypot(px-entry.x,py-entry.y)>=50*SV32_M+150&&(!spread||used.every(v=>Math.hypot(v.x-px,v.y-py)>420)))&& !m.objects.some(o=>Math.hypot(o.x-px,o.y-py)<(MAP_OBJECTS[o.type]?.[1]||20)+35)){dist=dd;best={x:px,y:py};}}return best||(starter&&spread?land(x,y,false):starter?null:{x,y});};
+ const land=(x,y,spread=true)=>{let best=null,dist=Infinity;for(let yy=1;yy<d.rows-1;yy++)for(let xx=1;xx<d.cols-1;xx++){const s=m.cells[yy*d.cols+xx];if(!['asphalt','dirt','concrete','gravel'].includes(s))continue;const px=(xx+.5)*MAP_CELL,py=(yy+.5)*MAP_CELL,dd=Math.hypot(px-x,py-y);if(dd<dist&&(!starter||Math.hypot(px-entry.x,py-entry.y)>=50*SV32_M+150&&(!spread||used.every(v=>Math.hypot(v.x-px,v.y-py)>420)))&& !m.objects.some(o=>Math.hypot(o.x-px,o.y-py)<sv711ObjectRadius(o)+35)){dist=dd;best={x:px,y:py};}}return best||(starter&&spread?land(x,y,false):starter?null:{x,y});};
  for(const f of [...types,...(iaGameRand()<.75?['wander']:[])]){
   let pool=m.objects.filter(o=>f==='law'?['police','hospital','admin'].includes(o.role):f==='snp'?/^(house|flat)/.test(o.type):f==='scav'?['wreck','tree','truckBox','camp'].includes(o.type)||o.role==='camp':mapBuilding(o.type));
   pool=pool.filter(o=>Math.hypot(o.x-(m.spawn?.x||d.w*.18),o.y-(m.spawn?.y||d.h*.5))>380&&used.every(v=>Math.hypot(v.x-o.x,v.y-o.y)>420));
@@ -148,7 +150,7 @@ function svFactionAI(c,dt){
 }
 function svExplored(x,y){const r=customRun;if(!r?.survival||r.map.builtin)return true;const d=mapDims(r.map);return !!r.discovered?.[r.id]?.has(Math.floor(y/MAP_CELL)*d.cols+Math.floor(x/MAP_CELL));}
 function svDrawDiscovery(g,s,ox,oy){const r=customRun;if(!r?.survival||r.map.builtin)return;const d=mapDims(r.map),set=r.discovered?.[r.id];if(!set)return;for(const i of set){const x=i%d.cols,y=Math.floor(i/d.cols);g.fillStyle=MAP_SURFACES[r.map.cells[i]]?.[1]||'#2d3f35';g.fillRect(ox+x*MAP_CELL*s,oy+y*MAP_CELL*s,MAP_CELL*s+.3,MAP_CELL*s+.3);}}
-function svWorldTick(dt){const r=customRun;if(!r?.survival)return;r.weatherTimer=(r.weatherTimer||0)-dt;if(r.weatherTimer<=0&&!(r.root===SURV_RANGE&&r.svRangeWeather)){sv25WeatherRoll(r);}r.revealTick=(r.revealTick||0)-dt;if(r.revealTick<=0){r.revealTick=.15;svReveal();}
+function svWorldTick(dt){const r=customRun;if(!r?.survival)return;sv711DustTick(r,dt);r.weatherTimer=(r.weatherTimer||0)-dt;if(r.weatherTimer<=0&&!(r.root===SURV_RANGE&&r.svRangeWeather)){sv25WeatherRoll(r);}r.revealTick=(r.revealTick||0)-dt;if(r.revealTick<=0){r.revealTick=.15;svReveal();}
  if(!(r.root===SURV_RANGE&&r.svRangeWeather))sv25WeatherTick(r);sv79SnowTick(r,dt);r.thunder=Math.max(0,(r.thunder||0)-dt);if(svWeather()==='storm'){r.nextThunder=(r.nextThunder??svRand(7,18))-dt;if(r.nextThunder<=0){r.thunder=.42;r.nextThunder=svRand(8,23);svThunder();}}else r.nextThunder=null;
 }
 function svThunder(){if(!settings.soundEnabled||!audioCtx||!audioMaster)return;try{const sec=1.9,n=Math.floor(audioCtx.sampleRate*sec),buf=audioCtx.createBuffer(1,n,audioCtx.sampleRate),a=buf.getChannelData(0);let v=0;for(let i=0;i<n;i++){v=v*.94+(iaAudioRand()*2-1)*.06;a[i]=v*Math.exp(-i/n*4)*Math.min(1,i/800);}const b=audioCtx.createBufferSource(),filter=audioCtx.createBiquadFilter(),gain=audioCtx.createGain();b.buffer=buf;filter.type='lowpass';filter.frequency.value=400;gain.gain.value=.75;b.connect(filter).connect(gain).connect(audioMaster);b.start(audioCtx.currentTime+.35);}catch{}}
@@ -175,18 +177,39 @@ function svEnsureRackCarrier(m){
  m.zones.push({id:'wander-rack-'+match[1],faction:'wander',x:best.x-45,y:best.y-45,w:90,h:90,count:1,strength:1,vision:440,home:best,rackCarrier:true});return m;
 }
 function svPrepareMap(m){
- if(m.sv32Hunt||m.highwayRoute)return m;if(m.id===SURV_RANGE){sv32Canopies(m);return m;}
+ if(m.sv32Hunt||m.highwayRoute)return m;if(m.desert)return svEnsureRackCarrier(svFactionZones(m));if(m.id===SURV_RANGE){sv32Canopies(m);return m;}
  // Preserve hand-made encounter zones; first settlement exits into generated territory.
  if(m.id===SURV_CITY){m=meClone(m);const tunnel=m.objects.find(o=>o.type==='tunnel');if(tunnel&&!tunnel.target)tunnel.target='sv-gen-2';}
  if(customRun.hostage?.state==='escort'&&customRun.hostage.target===m.id)return sv27MysteryPrepare(m);
- sv32Canopies(m);return svEnsureRackCarrier(sv32Prepare(sv25Prepare(svMaybeAmbush(svFactionZones(m)))));
+ sv32Canopies(m);if(m.id===SURV_CITY)sv711StarterAccess(m);return svEnsureRackCarrier(sv32Prepare(sv25Prepare(svMaybeAmbush(svFactionZones(m)))));
 }
 
 function svDrawRoadDetails(g,m){
- if(!m.procedural)return;if(m.v34Vector&&!m.highwayRoute){v34RoadDetails(g,m);return;}const d=mapDims(m),y=m.highwayY;
+ if(!m.procedural){if(m.v34Vector)v34RoadDetails(g,m);else if(m.id===SURV_RANGE)sv711ParkingMarks(g,m);return;}if(m.v34Vector&&!m.highwayRoute){v34RoadDetails(g,m);return;}const d=mapDims(m),y=m.highwayY;
  if(m.highwayRoute){g.save();for(const off of [-180,-108,-36,36,108,180]){g.strokeStyle=Math.abs(off)===180?'#d9d7c3':'#c6c3a9';g.lineWidth=Math.abs(off)===180?3:2;g.setLineDash(Math.abs(off)===180?[]:[25,30]);g.beginPath();for(let yy=100;yy<d.h-80;yy+=20){const xx=svHighwayCenter(m,yy)+off;if(m.tankerEvent&&off===-180&&v34TankerExitNear(m,yy)){g.moveTo(xx,yy);continue;}yy===100||(m.tankerEvent&&off===-180&&v34TankerExitNear(m,yy-20))?g.moveTo(xx,yy):g.lineTo(xx,yy);}g.stroke();}g.restore();return;}
  g.save();g.strokeStyle='#c8c5ac99';g.lineWidth=2;g.setLineDash([15,23]);for(const road of m.roads||[]){if(road.type!=='asphalt'||road.width>=190)continue;g.beginPath();road.p.forEach((p,i)=>i?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y));g.stroke();}g.restore();
  g.save();g.strokeStyle='#c4c1a5';g.lineWidth=2;g.setLineDash([24,28]);for(const yy of [y-35,y+35]){g.beginPath();g.moveTo(d.w*.02,yy);g.lineTo(d.w*.98,yy);g.stroke();}g.setLineDash([]);g.strokeStyle='#d7d5c0';g.lineWidth=3;
  for(const yy of [y-91,y+91]){g.beginPath();let a=d.w*.02;for(const j of m.junctions||[]){g.moveTo(a,yy);g.lineTo(j-85,yy);a=j+85;}g.moveTo(a,yy);g.lineTo(d.w*.98,yy);g.stroke();}
  g.restore();
+}
+// Bounded, world-space dust shared by rendering and both sides' perception.
+const SV711_DUST_MAX=150;
+let sv711DustCanvas=null;
+function sv711DustTick(r,dt){
+ if(!r.map.desert)return;const a=r.sv711Dust??(r.sv711Dust=[]),wind=r.sv29Wind,wx=Math.cos(wind?.a||0)*(wind?.strength||0)*9,wy=Math.sin(wind?.a||0)*(wind?.strength||0)*9;
+ let n=0;for(const p of a){p.life-=dt;if(p.life<=0)continue;p.x+=wx*dt;p.y+=wy*dt;p.r+=dt*p.grow;a[n++]=p;}a.length=n;
+ for(const c of cars){if(!c.alive||c.sv32Gone)continue;const speed=Math.hypot(c.vx,c.vy);if(speed<12){c.sv711DustAt=0;continue;}c.sv711DustAt=(c.sv711DustAt||0)+dt;if(c.sv711DustAt<.15)continue;c.sv711DustAt=0;
+  const k=clamp(speed/220,.08,1),life=1.6+k*2.3,dx=c.vx/speed,dy=c.vy/speed,off=c.spec.length*.55+8;
+  if(a.length>=SV711_DUST_MAX)a.shift();a.push({x:c.x-dx*off,y:c.y-dy*off,r:12+k*36,grow:5+k*17,life,max:life,alpha:.20+k*.64});
+ }
+}
+function sv711DustBlocked(x,y,tx,ty){
+ const a=customRun?.map?.desert&&customRun.sv711Dust;if(!a?.length)return false;
+ const dx=tx-x,dy=ty-y,d2=dx*dx+dy*dy;if(d2<25*25)return false;
+ let depth=0;for(const p of a){const rx=p.x-x,ry=p.y-y,t=clamp((rx*dx+ry*dy)/d2,0,1),ex=rx-t*dx,ey=ry-t*dy,k=(ex*ex+ey*ey)/(p.r*p.r);if(k>=1)continue;depth+=p.alpha*Math.min(1,p.life/p.max*2)*(1-k);if(depth>.85)return true;}return false;
+}
+function sv711DrawDust(g){
+ const a=customRun?.map?.desert&&customRun.sv711Dust;if(!a?.length)return;
+ if(!sv711DustCanvas){const c=sv711DustCanvas=document.createElement('canvas');c.width=c.height=96;const q=c.getContext('2d'),gr=q.createRadialGradient(48,48,4,48,48,48);gr.addColorStop(0,'#d4bc91');gr.addColorStop(.42,'#d4bc91d9');gr.addColorStop(1,'#d4bc9100');q.fillStyle=gr;q.fillRect(0,0,96,96);}
+ const span=Math.hypot(view.w,view.h)/(2*Math.max(.01,view.s));g.save();for(const p of a){if(Math.abs(p.x-view.cx)>span+p.r||Math.abs(p.y-view.cy)>span+p.r)continue;g.globalAlpha=p.alpha*Math.min(1,p.life/p.max*2);g.drawImage(sv711DustCanvas,p.x-p.r,p.y-p.r,p.r*2,p.r*2);}g.restore();
 }

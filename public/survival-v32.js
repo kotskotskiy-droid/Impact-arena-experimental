@@ -89,7 +89,7 @@ function sv32Sight(c,x,y,lightRequired=true){
  const dx=x-c.x,dy=y-c.y,wv=sv29WeatherVision(),d2=dx*dx+dy*dy;
  if(c!==player){const maxR=svWeather()==='blizzard'?sv710BlizzardRadius():490*wv;if(d2>maxR*maxR)return false;if(c.spec.bodyClass==='van'&&Math.abs(angleDiff(Math.atan2(dy,dx),c.a))>.85&&d2>(maxR*.76)*(maxR*.76))return false;}
  else{const d=Math.sqrt(d2);if(d>sv29ScreenRay(c,Math.atan2(dy,dx),wv))return false;}
- return v34Clear(c.x,c.y,x,y,c)&&(!lightRequired||sv32LightAt(x,y,c));
+ return !sv711DustBlocked(c.x,c.y,x,y)&&v34Clear(c.x,c.y,x,y,c)&&(!lightRequired||sv32LightAt(x,y,c));
 }
 function sv32GroundLights(g){v34GroundLights(g);}
 function sv32NightMask(q,g,scale,night,flash){v34NightMask(q,g,scale,night,flash);}
