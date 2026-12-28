@@ -117,7 +117,7 @@ function survCombatTick(dt,control={}){
  }
  survShots=survShots.filter(p=>p.life>0);
  survFx=survFx.filter(f=>(f.life-=dt)>0).slice(-250);
- for(const c of cars)if(c!==player&&!c.alive&&!c.lootDropped&&c.equipment){c.lootDropped=true;const items=[...c.cargo,...Object.values(c.equipment)].filter(i=>i&&!['stockTank','stockSuspension','trunkReserved'].includes(i.id));if(c.sv32Bigfoot){items.length=0;items.push(survItem('bigfootWheels'));sv32FinishEvent();}else if(c.bossTank){items.length=0;items.push(survItem('tankTurret'));}else if(c.faction&&iaGameRand()<.05){const ammo=survItem('tankShellAmmo');ammo.n=svInt(1,5);items.push(ammo);}if(items.length||c.cash>0)survLoot.push({x:c.x,y:c.y,items,car:c,cash:c.cash||0});}
+ for(const c of cars)if(c!==player&&!c.alive&&!c.lootDropped&&c.equipment){c.lootDropped=true;const racks=[];for(const slot of ['trunkWeapon','roof'])if(svHasRack(c,slot))racks.push(svPackRack(c,slot));const items=[...c.cargo,...Object.values(c.equipment),...racks].filter(i=>i&&!['stockTank','stockSuspension','trunkReserved'].includes(i.id));if(c.sv32Bigfoot){items.length=0;items.push(survItem('bigfootWheels'));sv32FinishEvent();}else if(c.bossTank){items.length=0;items.push(survItem('tankTurret'));}else if(c.faction&&iaGameRand()<.05){const ammo=survItem('tankShellAmmo');ammo.n=svInt(1,5);items.push(ammo);}if(c.faction==='law'&&!c.bossTank&&!c.sv32Bigfoot)items.push(survItem('searchlight'));if(items.length||c.cash>0)survLoot.push({x:c.x,y:c.y,items,car:c,cash:c.cash||0});}
 }
 function drawSurvivalWorld(g){
  if(!customRun?.survival)return;const c=player,slot=survActiveSlot(),weapon=survGet(c,slot),s=survGet(c,'sight');

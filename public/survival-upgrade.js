@@ -60,8 +60,8 @@ function svVisionRange(c,a){
  const screen=c===player?sv29ScreenRay(c,a,factor):Infinity;
  if(!night)return c===player?screen:490*factor*(van?(rel>2.35?1.22:rel>.85?.73:1.04):1);
  let reach=(c.lightsOff?77*factor:rel<.68?svLampReach(c)+25*factor:rel<1.12?95*factor:67*factor)* (van&&rel>.85?.8:1);
- if(!c.lightsOff&&rel<.55&&(c.spec.bodyClass==='pickup'&&!c.barDetached||['lightbar','fogBar'].includes(c.equipment?.roof?.id)))reach*=1.65;
- if(svWeather()==='fog'&&c.equipment?.roof?.id==='fogBar'&&!c.lightsOff&&rel<.55)reach*=1.3;
+ if(svBarOn(c)&&rel<.55)reach=Math.max(reach,svLampReach(c)*1.65);
+ if(svWeather()==='fog'&&svBarItem(c)?.id==='fogBar'&&svBarOn(c)&&rel<.55)reach*=1.3;
  return Math.min(screen,reach);
 }
 function svVisibility(c,v){
@@ -142,15 +142,21 @@ function svFrameMove(c,from,to,item,old){
  if(old){svMessage('Выбери пустую ячейку');return false;}if(from.kind!=='catalog')svSet(from,null,c);svSet(to,item,c);return true;
 }
 function svTrunkImpact(c){if(iaGameRand()>=.30)return;const items=[c.equipment.trunkFrame,c.equipment.trunkWeapon].filter(Boolean);c.equipment.trunkFrame=c.equipment.trunkWeapon=null;for(let i=0;i<c.cargo.length;i++)if(c.cargo[i]?.id==='trunkReserved')c.cargo[i]=null;delete c.weaponState.trunkWeapon;const recover=iaGameRand()>=.60,x=c.x-Math.cos(c.a)*(c.spec.length*.5+15),y=c.y-Math.sin(c.a)*(c.spec.length*.5+15);if(recover)survLoot.push({x,y,items,cash:0});looseParts.push({x,y,a:c.a,vx:c.vx*.2,vy:c.vy*.2,spin:2,w:19,h:15,color:'#59616a',kind:'armor'});if(c===player)notify(recover?'РАМКА ВЫПАЛА · МОЖНО ПОДОБРАТЬ':'РАМКА РАЗРУШЕНА');}
-const svLightControls=document.createElement('div');svLightControls.id='svLightControls';svLightControls.hidden=true;svLightControls.innerHTML='<button id="svLights" aria-label="Включить или выключить фары">ФАРЫ</button><button id="svBeam" aria-label="Ближний или дальний свет">БЛИЖНИЙ</button>';document.body.appendChild(svLightControls);
-function svToggleLights(){if(player?.alive)player.lightsOff=!player.lightsOff;}
-function svToggleBeam(){if(player?.alive)player.highBeam=!player.highBeam;}
-$('svLights').onclick=svToggleLights;$('svBeam').onclick=svToggleBeam;
-addEventListener('keydown',e=>{if(state!=='playing'||e.repeat)return;if(e.code==='KeyL')svToggleLights();if(e.code==='KeyH')svToggleBeam();});
+const svLightControls=document.createElement('div');svLightControls.id='svLightControls';svLightControls.hidden=true;svLightControls.innerHTML='<button id="svLights" aria-label="Включить или выключить фары">ФАРЫ</button><button id="svBeam" aria-label="Ближний или дальний свет">БЛИЖНИЙ</button><button id="svBarLight" aria-label="Включить или выключить люстру" hidden>ЛЮСТРА</button><button id="svSearchLight" aria-label="Включить или выключить все фары-искатели" hidden>ИСКАТЕЛИ</button>';document.body.appendChild(svLightControls);
+function svToggleLights(){if(player?.alive){if(customRun?.survival&&svHasBar(player)&&player.svBarEnabled==null)player.svBarEnabled=svBarOn(player);player.lightsOff=!player.lightsOff;sv32LightCache.stamp=-1;}}
+function svToggleBeam(){if(player?.alive){player.highBeam=!player.highBeam;sv32LightCache.stamp=-1;}}
+function svToggleBar(){if(customRun?.survival&&player?.alive&&svHasBar(player)){player.svBarEnabled=!svBarOn(player);sv32LightCache.stamp=-1;}}
+function svToggleSearch(){if(customRun?.survival&&player?.alive&&svHasSearchlight(player)){player.svSearchEnabled=!svSearchOn(player);sv32LightCache.stamp=-1;}}
+$('svLights').onclick=svToggleLights;$('svBeam').onclick=svToggleBeam;$('svBarLight').onclick=svToggleBar;$('svSearchLight').onclick=svToggleSearch;
+addEventListener('keydown',e=>{if(state!=='playing'||e.repeat)return;if(e.code==='KeyL')svToggleLights();if(e.code==='KeyH')svToggleBeam();else if(e.code==='KeyJ')svToggleBar();else if(e.code==='KeyK')svToggleSearch();});
 let iaLightHudAt=0,iaLightHudW=0,iaLightHudH=0;
 function svLightHUD(){const active=state==='playing';svLightControls.hidden=!active;if(!active){iaLightHudAt=0;return;}iaHudText($('svLights'),player.lightsOff?'ФАРЫ OFF':'ФАРЫ ON');$('svLights').classList.toggle('on',!player.lightsOff);iaHudText($('svBeam'),player.highBeam?'ДАЛЬНИЙ':'БЛИЖНИЙ');$('svBeam').classList.toggle('on',!!player.highBeam);
+ const bar=$('svBarLight'),seek=$('svSearchLight'),hasBar=!!customRun?.survival&&svHasBar(player),hasSeek=!!customRun?.survival&&svHasSearchlight(player);
+ if(bar.hidden===hasBar||seek.hidden===hasSeek)iaLightHudAt=0;bar.hidden=!hasBar;seek.hidden=!hasSeek;
+ if(hasBar){iaHudText(bar,'ЛЮСТРА '+(svBarOn(player)?'ON':'OFF'));bar.classList.toggle('on',svBarOn(player));}
+ if(hasSeek){iaHudText(seek,'ИСКАТЕЛИ '+(svSearchOn(player)?'ON':'OFF'));seek.classList.toggle('on',svSearchOn(player));}
  const now=performance.now();if(iaOptHud&&now<iaLightHudAt&&view.w===iaLightHudW&&view.h===iaLightHudH)return;iaLightHudAt=now+100;iaLightHudW=view.w;iaLightHudH=view.h;
- const tape=$('cassettePlayer').getBoundingClientRect(),b=svBar.getBoundingClientRect();let x=tape.right+5,y=tape.top;if(customRun?.survival&&x<b.right&&x+125>b.left&&y<b.bottom&&y+27>b.top)y=Math.max(tape.bottom,b.bottom)+3;iaHudStyle(svLightControls,'left',Math.min(Math.max(3,x),view.w-132)+'px');iaHudStyle(svLightControls,'top',Math.max(3,y)+'px');}
+ const tape=$('cassettePlayer').getBoundingClientRect(),b=svBar.getBoundingClientRect();let x=tape.right+5,y=tape.top;const width=Math.max(125,svLightControls.offsetWidth),height=Math.max(27,svLightControls.offsetHeight);if(customRun?.survival&&x<b.right&&x+width>b.left&&y<b.bottom&&y+height>b.top)y=Math.max(tape.bottom,b.bottom)+3;iaHudStyle(svLightControls,'left',Math.max(3,Math.min(x,view.w-width-3))+'px');iaHudStyle(svLightControls,'top',Math.max(3,y)+'px');}
 function svAddHighwayTunnel(m,depth){if(m.highwayRoute||m.id===SURV_RANGE||m.objects.some(o=>o.target?.startsWith('sv-highway-'))||iaGameRand()>=.30)return;const d=mapDims(m);
  const x=d.w*.38,y=d.h*.055;for(let yy=0;yy<Math.min(d.rows,Math.ceil(d.h*.24/MAP_CELL));yy++)for(let xx=0;xx<d.cols;xx++)if(Math.abs((xx+.5)*MAP_CELL-x)<68)m.cells[yy*d.cols+xx]='asphalt';
  m.objects=m.objects.filter(o=>!(Math.abs(o.x-x)<72&&o.y<d.h*.24&&['barrier','tree','wreck'].includes(o.type)));m.objects.push({id:m.id+'-highway',type:'tunnel',x,y,rot:90,name:'Шоссе',role:'none',target:'sv-highway-'+depth});

@@ -34,15 +34,41 @@ const SURV_CARGO={hatch:3,coupe:2,sedan:4,wagon:6,suv:5,pickup:7,van:10,budget:4
 const SURV_SLOTS={left:'Левое крыло',right:'Правое крыло',roof:'Крыша',front:'Передняя броня',rear:'Задняя броня',sideL:'Левый борт',sideR:'Правый борт',engine:'Двигатель',gearbox:'КПП',wheels:'Колёса',drive:'Приводы',radar1:'Радар врагов / АЗС',radar2:'Радар бонусов / магазинов',radar3:'Радар гаражей / тоннелей',sight:'Прицел · капот',locator:'Локатор · зад',battery:'Аккумулятор',tank:'Бензобак'};
 const SURV_ITEMS={};
 function si(id,name,cat,slots,desc,extra={}){SURV_ITEMS[id]={id,name,cat,slots,desc,...extra};}
-si('roofRack','Путишественник','parts',['roof'],'Багажник на крыше · +2 ячейки',{rackSlots:2});
-si('deckRack','Деревенщина','parts',['trunkWeapon'],'Багажник на крышке багажника · +2 ячейки',{rackSlots:2});
+si('roofRack','Путишественник','parts',['roof'],'+3 ячейки · отдельная люстра и 3 фары-искателя · добыча с универсала Бродяг на чётных картах · хранение только на складе',{rackSlots:3,rare:true,noCargo:true});
+si('deckRack','Деревенщина','parts',['trunkWeapon'],'Багажник на крышке багажника · +2 ячейки · 3 фары-искателя',{rackSlots:2});
+const SV_RACK_MOUNTS={roof:['rackBar','roofSeekRear','roofSeekLeft','roofSeekRight'],trunkWeapon:['deckSeekRear','deckSeekLeft','deckSeekRight']};
+const SV_SEEK_SLOTS=[...SV_RACK_MOUNTS.roof.slice(1),...SV_RACK_MOUNTS.trunkWeapon];
+Object.assign(SURV_SLOTS,{rackBar:'Люстра · крыша',roofSeekRear:'Искатель · крыша · назад',roofSeekLeft:'Искатель · крыша · влево',roofSeekRight:'Искатель · крыша · вправо',deckSeekRear:'Искатель · багажник · назад',deckSeekLeft:'Искатель · багажник · влево',deckSeekRight:'Искатель · багажник · вправо'});
+si('searchlight','Фара-искатель','parts',SV_SEEK_SLOTS,'Один направленный луч · добыча только с ЛАВ · общая отдельная кнопка',{rare:true});
+function svRackParent(slot){if(SV_RACK_MOUNTS.roof.includes(slot))return 'roof';if(SV_RACK_MOUNTS.trunkWeapon.includes(slot))return 'trunkWeapon';return null;}
+function svIsRack(item){return !!SURV_ITEMS[item?.id]?.rackSlots;}
+function svHasRack(c,slot){return svIsRack(c.equipment?.[slot]);}
+function svBarItem(c){const e=c.equipment;return ['lightbar','fogBar'].includes(e?.roof?.id)?e.roof:svHasRack(c,'roof')&&['lightbar','fogBar'].includes(e?.rackBar?.id)?e.rackBar:null;}
+function svHasBar(c){return !!svBarItem(c)||c.spec.bodyClass==='pickup'&&!c.barDetached;}
+function svBarOn(c){return c.alive&&svHasBar(c)&&(c.svBarEnabled??!c.lightsOff);}
+function svHasSearchlight(c){const e=c.equipment;if(!e)return false;for(const slot of SV_SEEK_SLOTS)if(e[slot]?.id==='searchlight'&&svHasRack(c,svRackParent(slot)))return true;return false;}
+function svSearchOn(c){return c.alive&&c.svSearchEnabled===true&&svHasSearchlight(c);}
+function svPackRack(c,slot){
+ const item=c.equipment[slot],range=svRackRanges(c)[slot];if(!range)return null;
+ item.rackCargo=c.cargo.splice(range.start,range.n);item.rackMounts={};
+ for(const key of SV_RACK_MOUNTS[slot]){if(c.equipment[key])item.rackMounts[key]=c.equipment[key];c.equipment[key]=null;}
+ c.equipment[slot]=null;return item;
+}
+function svInstallRack(c,slot,item){
+ c.equipment[slot]=item;const r=svRackRanges(c)[slot],stored=item.rackCargo||[];
+ c.cargo.splice(r.start,0,...Array.from({length:r.n},(_,i)=>stored[i]||null));
+ for(const key of SV_RACK_MOUNTS[slot])c.equipment[key]=item.rackMounts?.[key]||null;
+ delete item.rackCargo;delete item.rackMounts;
+}
+function svRackLoaded(item){return !!item?.rackCargo?.some(Boolean);}
+
 function svExteriorTrunk(c){return ['coupe','sedan'].includes(c.spec.bodyClass);}
 function svBaseCargo(c){return SURV_CARGO[c.spec.bodyClass]||4;}
 function svRackRanges(c){let start=svBaseCargo(c);const result={};for(const slot of ['roof','trunkWeapon']){const n=SURV_ITEMS[c.equipment?.[slot]?.id]?.rackSlots||0;if(n){result[slot]={start,n};start+=n;}}return result;}
 function svCargoLabel(c,index){const ranges=svRackRanges(c);for(const slot of ['roof','trunkWeapon']){const r=ranges[slot];if(r&&index>=r.start&&index<r.start+r.n)return (slot==='roof'?'Крыша ':'Деревенщина ')+(index-r.start+1);}return 'Ячейка '+(index+1);}
-function svSlotAllowed(c,slot,item){const d=survDef(item);if(!d?.slots.includes(slot))return false;if(slot==='trunkFrame')return !svExteriorTrunk(c);if(slot==='trunkWeapon'&&item.id==='deckRack')return svExteriorTrunk(c);return true;}
+function svSlotAllowed(c,slot,item){const d=survDef(item);if(!d?.slots.includes(slot))return false;const parent=svRackParent(slot);if(parent&&!svHasRack(c,parent))return false;if(slot==='trunkFrame')return !svExteriorTrunk(c);if(slot==='trunkWeapon'&&item.id==='deckRack')return svExteriorTrunk(c);return true;}
 const wing=['left','right'];
-si('lightbar','Люстра LED','parts',['roof'],'Дальность и ширина света ночью · вместо супероружия');
+si('lightbar','Люстра LED','parts',['roof','rackBar'],'Дальность и ширина света ночью · отдельная кнопка · на крыше или багажнике');
 si('shotgun','Дробовик','weapon',wing,'6 патронов · перезарядка по 1 / 0,5 с',{ammo:'shell',mag:6,delay:.65,reload:.5,range:185,spread:.25,damage:13,pellets:7,single:true});
 si('sawn','Обрез’анн','weapon',wing,'2 патрона · широкий близкий залп',{ammo:'shell',mag:2,delay:.55,reload:2.3,range:125,spread:.39,damage:22,pellets:9});
 si('rifle','Автомат','weapon',wing,'35 патронов · высокий темп',{ammo:'rifleAmmo',mag:35,delay:.11,reload:1.3,range:340,spread:.15,damage:4.5});
@@ -85,7 +111,7 @@ for(const [id,name,torque,rpm,hp,fuel] of [['spitEngine','Вертел',1.25,1,1
 si('stockSuspension','Стандарт','parts',['suspension'],'Штатный выворот колёс');
 si('angleSuspension','Выворот','parts',['suspension'],'Выворот +30% на малой скорости · меньше радиус разворота',{steer:1.30});
 
-si('fogBar','Люстра жёлтого света','parts',['roof'],'Жёлтые противотуманные фары · повышенная видимость в тумане');
+si('fogBar','Люстра жёлтого света','parts',['roof','rackBar'],'Жёлтые противотуманные фары · отдельная кнопка · повышенная видимость в тумане');
 si('syncFire','Синхронизатор «Дуплет»','parts',['roof'],'Одинаковые пушки на обоих крыльях стреляют одновременно');
 si('tankTurret','Оторванная башня танка','super',['roof'],'Добыча с босса · 50% автоприцел · 5 секунд',{ammo:'tankShellAmmo',mag:1,delay:5,reload:5,range:850,spread:.11,damage:60,rare:true});
 si('tankShellAmmo','Танковые снаряды','other',[],'До 50 в ячейке · редкая добыча',{stack:50,rare:true});

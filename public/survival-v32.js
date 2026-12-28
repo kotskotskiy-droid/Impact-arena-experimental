@@ -23,11 +23,13 @@ function sv32Emitters(c){
  const d=sprungGeometry(c);
  if(c.alive&&!c.lightsOff){
   for(const side of [-1,1]){const p=d.project(d.L-1,side*d.B*.73,d.belt);lamp(p[0],p[1],side*.035,reach,c.highBeam?a*.82:a,c.sv32Chupa?'#ff2724':'#eaf5ff',.96);}
-  const id=c.equipment?.roof?.id,extra=['lightbar','fogBar'].includes(id);if(extra||c.spec.bodyClass==='pickup'&&!c.barDetached){
-   const yellow=id==='fogBar',r=reach*(yellow&&svWeather()==='fog'?2.7:extra?2.35:1.65);
-   for(let i=0;i<3;i++){const f=i-1,p=d.project(extra&&c.spec.bodyClass!=='pickup'?d.rhi-4:d.lo-4,f*d.B*.78,d.roof+2);lamp(p[0],p[1],f*.22,r*(1-Math.abs(f)*.14),.40,yellow?'#ffd25a':'#e9f7ff',.86);}
-  }
  }
+ if(svBarOn(c)){
+  const id=svBarItem(c)?.id,extra=!!id,yellow=id==='fogBar',r=reach*(yellow&&svWeather()==='fog'?2.7:extra?2.35:1.65);
+  const mount=c.equipment?.rackBar===svBarItem(c)&&extra?svMount(c,'rackBar',d):null;
+  for(let i=0;i<3;i++){const f=i-1,p=d.project(mount?mount.x:extra&&c.spec.bodyClass!=='pickup'?d.rhi-4:d.lo-4,mount?f*20*mount.sy:f*d.B*.78,mount?mount.z:d.roof+2);lamp(p[0],p[1],f*.22,r*(1-Math.abs(f)*.14),.40,yellow?'#ffd25a':'#e9f7ff',.86);}
+ }
+ if(svSearchOn(c))for(const slot of SV_SEEK_SLOTS){if(c.equipment[slot]?.id!=='searchlight'||!svHasRack(c,svRackParent(slot)))continue;const m=svSearchMount(c,slot,d),p=d.project(m.x+Math.cos(m.dir)*4,m.y+Math.sin(m.dir)*4,m.z);lamp(p[0],p[1],m.dir,460*sv29WeatherVision(),.24,'#eefaff',.94);}
  const hazard=!c.alive&&Math.floor(clock*2.5)%2===0,brake=c.brakeLights||0;
  if(c.alive&&(!c.lightsOff||brake>.05)||hazard){for(const side of [-1,1]){const p=d.project(-d.L+1,side*d.B*.73,d.belt);lamp(p[0],p[1],Math.PI,brake>.1?65:45,.68,hazard?'#ffb13b':'#ff4341',hazard?.85:.55+brake*.35);if(hazard){const f=d.project(d.L-1,side*d.B*.75,d.belt);lamp(f[0],f[1],0,48,.72,'#ffb13b',.85);}}}
  if(c.alive&&c.vx*co+c.vy*si<-3)for(const side of [-1,1]){const p=d.project(-d.L,side*d.B*.52,d.belt);lamp(p[0],p[1],Math.PI,65,.4,'#edf7ff',.72);}
@@ -92,7 +94,7 @@ function sv32Sight(c,x,y,lightRequired=true){
 }
 function sv32GroundLights(g){v34GroundLights(g);}
 function sv32NightMask(q,g,scale,night,flash){v34NightMask(q,g,scale,night,flash);}
-function sv32SeesLight(c,v){if(v33Darkness()<.2||v.lightsOff||!v.alive||Math.hypot(v.x-c.x,v.y-c.y)>v33LightNotice(v))return false;for(const l of sv32Emitters(v)){for(const t of [.40,.72,.92]){const x=l.x+Math.cos(l.a)*l.r*t,y=l.y+Math.sin(l.a)*l.r*t;if(Math.hypot(c.x-x,c.y-y)<260&&v34Clear(l.x,l.y,x,y,v)&&v34Clear(c.x,c.y,x,y,c))return true;}}return false;}
+function sv32SeesLight(c,v){if(v33Darkness()<.2||(v.lightsOff&&!svBarOn(v)&&!svSearchOn(v))||!v.alive||Math.hypot(v.x-c.x,v.y-c.y)>v33LightNotice(v))return false;for(const l of sv32Emitters(v)){for(const t of [.40,.72,.92]){const x=l.x+Math.cos(l.a)*l.r*t,y=l.y+Math.sin(l.a)*l.r*t;if(Math.hypot(c.x-x,c.y-y)<260&&v34Clear(l.x,l.y,x,y,v)&&v34Clear(c.x,c.y,x,y,c))return true;}}return false;}
 function sv32SoundFactor(x,y,tx,ty){const dx=tx-x,dy=ty-y,d=Math.hypot(dx,dy);if(d<1)return 1;
  if(!iaOptCombat)return obstacles.some(o=>o.object?.type==='tree'&&svRayHit(o,x,y,dx/d,dy/d,d,true)<d)? .34:1;
  const ux=dx/d,uy=dy/d,minX=Math.min(x,tx),maxX=Math.max(x,tx),minY=Math.min(y,ty),maxY=Math.max(y,ty);
@@ -109,7 +111,7 @@ si('bigfootWheels','Ноги Бигфута','parts',['wheels'],'Брут +30 ·
 for(const [id,name,slot] of [['chupaFront','Клыки ЧупаКаприса · перед','front'],['chupaRear','Клыки ЧупаКаприса · зад','rear']])si(id,name,'armor',[slot],'15–40 урона · вампиризм 50% · не защищает · снимается только ночью',{rare:true,fang:true,brut:8});
 function sv32Brut(c){const e=c.equipment||{},w={shotgun:5,sawn:20,pistol:1,rifle:6,sniper:10,smg:3},a={hardhead:2,rugbyhead:4,coffin:6,heaven:8,ironass:2,rugbyass:4,grave:6,hell:8,latch:2,private:4,hermit:6};let b=100+(survGet(c,'exhaust')?.brut||0)+(survGet(c,'wheels')?.brut||0);
  b+=e.left?.id&&e.left.id===e.right?.id?4:(w[e.left?.id]||0)+(w[e.right?.id]||0);for(const slot of ['front','rear','sideL','sideR'])b+=a[e[slot]?.id]||survGet(c,slot)?.brut||0;if(e.front?.id==='heaven'&&e.rear?.id==='hell')b+=4;
- b+=survGet(c,'roof')?.cat==='super'?7:e.roof?.id==='lightbar'?4:e.roof?.id==='fogBar'?6:0;if(e.window)b+=2+(w[e.window.id]||0);if(e.trunkWeapon)b+=w[e.trunkWeapon.id]||0;if(c.sv32RevUntil>clock)b+=c.sv32RevBrut||0;return b;}
+ b+=survGet(c,'roof')?.cat==='super'?7:svBarItem(c)?.id==='lightbar'?4:svBarItem(c)?.id==='fogBar'?6:0;if(e.window)b+=2+(w[e.window.id]||0);if(e.trunkWeapon)b+=w[e.trunkWeapon.id]||0;if(c.sv32RevUntil>clock)b+=c.sv32RevBrut||0;return b;}
 function sv32Fear(c,dt){const p=player;if(!c.alert||c.sv32Chupa||c.bossTank||c.sv32Bigfoot||customRun.root===SURV_RANGE)return null;let n;if(iaOptNav){n=0;for(const v of cars)if(v!==p&&v.alive&&v.alert&&svHostile(v,p)&&Math.hypot(v.x-p.x,v.y-p.y)<430)n++;}else n=cars.filter(v=>v!==p&&v.alive&&v.alert&&svHostile(v,p)&&Math.hypot(v.x-p.x,v.y-p.y)<430).length;const b=sv32Brut(p),dist=Math.hypot(c.x-p.x,c.y-p.y);if(n>=3||dist>460){c.sv32Scared=false;c.sv32FearRolled=false;return null;}if(b<120||n===2&&b<130)return null;if(!c.sv32FearRolled&&dist<315){c.sv32FearRolled=true;const weak=c.hp*c.spec.mass*(c.equipment?.roof?1.35:1)<p.hp*p.spec.mass*1.25;if(weak&&iaGameRand()<Math.min(1,(b-100)/100)){c.sv32Scared=true;notify('БРУТ '+b+' · ПРОТИВНИК ОТСТУПАЕТ');}}if(!c.sv32Scared)return null;const a=Math.atan2(c.y-p.y,c.x-p.x);return botSteer(c,clamp(c.x+Math.cos(a)*350,M+50,W-M-50),clamp(c.y+Math.sin(a)*350,M+50,H-M-50),dt,{speed:220,avoidCars:true});}
 function sv32FireFlare(c,target,angle,x,y){
  if(target){const q=survSegment(c,x,y,angle,190);if(q.hit){q.hit.burn=10;q.hit.burnSource=c;q.hit.flameUntil=clock+.2;spark(q.x,q.y,12,'#ff9b43',77);}survFx.push({type:'muzzle',x,y,a:angle,life:.15,max:.15,big:true,owner:c});return;}

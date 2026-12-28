@@ -37,24 +37,54 @@ function svCaptureBaseline(){v34Slot=null;svBaseline=new Map(cars.filter(c=>c.eq
 function svOpen(source,loot=null){if(!customRun?.survival||!player.alive||highway?.delivery||customRun?.map?.mystery?.phase==='running')return;customRun.svLootBox=source==='loot'?(loot||survNearestLoot()):null;if(source==='loot'&&!customRun.svLootBox)return;svCar=0;svSelected=null;svSource=source==='bots'?'catalog':source;svPage=source==='bots'?'bots':'equipment';svTargetKind=source;svFilter='all';customServiceObject=null;customServiceOpen=true;customService.hidden=false;state='custom-service';clearInput();survClearFire();gameAudioQuiet();svCaptureBaseline();svRender();}
 function svCurrent(){return cars.find(c=>c.id===svCar)||player;}
 const SV_CATS=[['all','Все'],['weapon','Оружие'],['armor','Броня'],['super','Супероружие'],['parts','Детали авто'],['other','Прочее']];
-function svItemText(item){const d=survDef(item);if(!d)return 'Свободно';return d.name+(d.stack?' ×'+item.n:d.dur?' · '+Math.ceil(item.hp)+'/'+d.dur:d.mag!=null?' · '+Math.ceil(item.ammo)+'/'+d.mag:d.charge&&d.cat!=='super'?' · '+Math.round(item.charge)+'%':item.id==='can'?' · '+(item.fuel||0).toFixed(1)+' л':'');}
+function svItemText(item){const d=survDef(item);if(!d)return 'Свободно';return d.name+(d.rackSlots&&item.rackCargo?' · '+item.rackCargo.filter(Boolean).length+'/'+d.rackSlots:d.stack?' ×'+item.n:d.dur?' · '+Math.ceil(item.hp)+'/'+d.dur:d.mag!=null?' · '+Math.ceil(item.ammo)+'/'+d.mag:d.charge&&d.cat!=='super'?' · '+Math.round(item.charge)+'%':item.id==='can'?' · '+(item.fuel||0).toFixed(1)+' л':'');}
 function svResolve(ref,c=svCurrent(),purchase=false){if(ref.kind==='catalog')return survItem(ref.id,purchase?iaGameRand:iaVfxRand);if(ref.kind==='cargo')return c.cargo[ref.index];if(ref.kind==='equip')return c.equipment[ref.slot];if(ref.kind==='warehouse')return customRun.warehouse[ref.index];if(ref.kind==='arsenal')return customRun.arsenal[ref.index];if(ref.kind==='loot')return customRun.svLootBox?.items[ref.index];return null;}
 function svSet(ref,item,c=svCurrent()){if(ref.kind==='cargo')c.cargo[ref.index]=item;else if(ref.kind==='equip')c.equipment[ref.slot]=item;else if(ref.kind==='warehouse')customRun.warehouse[ref.index]=item;else if(ref.kind==='arsenal')customRun.arsenal[ref.index]=item;else if(ref.kind==='loot'){const p=customRun.svLootBox,old=p.items[ref.index];p.items[ref.index]=item;if(p.car&&old!==item){for(const k of Object.keys(p.car.equipment||{}))if(p.car.equipment[k]===old)p.car.equipment[k]=null;if(p.car.cargo)for(let i=0;i<p.car.cargo.length;i++)if(p.car.cargo[i]===old)p.car.cargo[i]=null;}}}
-function svAccept(ref,item){return ref.kind==='equip'?!!item&&survDef(item)?.slots.includes(ref.slot):['cargo','warehouse','arsenal','loot'].includes(ref.kind);}
+function svAccept(ref,item){if(ref.kind==='equip')return !!item&&survDef(item)?.slots.includes(ref.slot);if(item?.id==='roofRack')return ['warehouse','loot'].includes(ref.kind);if(ref.kind==='cargo'&&svRackLoaded(item))return false;return ['cargo','warehouse','arsenal','loot'].includes(ref.kind);}
+function svRackMove(c,from,to,item,old){
+ const ranges=svRackRanges(c),out=[];
+ if(from.kind==='equip'&&svIsRack(item))out.push({slot:from.slot,...ranges[from.slot]});
+ if(to.kind==='equip'&&svIsRack(old))out.push({slot:to.slot,...ranges[to.slot]});
+ const inside=(ref)=>ref.kind==='cargo'&&out.some(r=>ref.index>=r.start&&ref.index<r.start+r.n);
+ if(inside(from)||inside(to)){svMessage('Сначала перенеси выбранную вещь в другую ячейку');return false;}
+ const loaded=(rack,ref)=>ref.kind==='cargo'&&svIsRack(rack)&&(svRackLoaded(rack)||out.some(r=>c.equipment[r.slot]===rack&&c.cargo.slice(r.start,r.start+r.n).some(Boolean)));
+ if(loaded(item,to)||(old&&from.kind!=='catalog'&&loaded(old,from))){svMessage('Загруженный багажник нельзя положить внутрь машины');return false;}
+ const keepBar=to.kind==='equip'&&to.slot==='roof'&&item.id==='roofRack'&&['lightbar','fogBar'].includes(old?.id)&&!item.rackMounts?.rackBar;
+ // A catalogue replacement cannot discard a removed rack or its fittings.
+ let stash=null;
+ if(from.kind==='catalog'&&old&&!keepBar&&old.id!=='stockTank'){
+  if(old.id!=='roofRack'){
+   const i=c.cargo.findIndex((v,index)=>!v&&!inside({kind:'cargo',index}));if(i>=0&&!loaded(old,{kind:'cargo',index:i}))stash={kind:'cargo',index:i};
+  }
+  if(!stash&&customServiceObject?.role==='garage'){const i=customRun.warehouse.indexOf(null);if(i>=0)stash={kind:'warehouse',index:i};}
+  if(!stash){svMessage(old.id==='roofRack'?'Сними Путишественник на склад гаража или выброси':'Нет свободного места для снятой детали');return false;}
+ }
+ const adjust=ref=>ref.kind==='cargo'?{...ref,index:ref.index-out.reduce((n,r)=>n+(ref.index>=r.start+r.n?r.n:0),0)}:ref;
+ const a=adjust(from),b=adjust(to),dest=stash&&adjust(stash);
+ for(const r of out.sort((a,b)=>b.start-a.start))svPackRack(c,r.slot);
+ const put=(ref,v)=>{if(ref.kind==='equip'&&svIsRack(v))svInstallRack(c,ref.slot,v);else svSet(ref,v,c);};
+ if(from.kind!=='catalog')put(a,keepBar?null:old||null);else if(dest)put(dest,old);
+ put(b,item);if(keepBar)c.equipment.rackBar=old;
+ if(from.kind==='equip')delete c.weaponState[from.slot];if(to.kind==='equip')delete c.weaponState[to.slot];
+ sv32LightCache.stamp=-1;survApplySpec(c);if(c===player)customRun.fuel=Math.min(customRun.fuel,survCapacity(c));return true;
+}
+function svDropRack(c,slot){
+ if(!svHasRack(c,slot))return false;const item=svPackRack(c,slot);delete c.weaponState[slot];
+ survLoot.push({x:c.x,y:c.y,items:[item],cash:0});sv32LightCache.stamp=-1;survApplySpec(c);return true;
+}
 function svMove(from,to){
  if(!from||!to||JSON.stringify(from)===JSON.stringify(to)||to.kind==='catalog')return false;const c=svCurrent(),item=svResolve(from,c,true),old=svResolve(to,c);if(!svNight()&&((from.kind==='equip'&&survDef(item)?.fang)||(to.kind==='equip'&&survDef(old)?.fang))){svMessage('Клыки можно снять только ночью');return false;}if(item?.id==='trunkReserved'||old?.id==='trunkReserved'&&from.slot!=='trunkFrame'){svMessage('Ячейка занята рамкой');return false;}
  if(item?.id==='trunkFrame'||from.slot==='trunkFrame'||to.slot==='trunkFrame')return svFrameMove(c,from,to,item,old);
  if(to.slot==='trunkWeapon'&&!svExteriorTrunk(c)&&!c.equipment.trunkFrame){svMessage('Сначала установи рамку для оружия');return false;}
- if(!item||!svAccept(to,item)||(to.kind==='equip'&&!svSlotAllowed(c,to.slot,item))){svMessage('Предмет не подходит к этому слоту');return false;}
+ if(!item||!svAccept(to,item)||(to.kind==='equip'&&!svSlotAllowed(c,to.slot,item))){svMessage(item?.id==='roofRack'?'Путишественник можно установить, оставить на складе или выбросить':'Предмет не подходит к этому слоту');return false;}if(from.kind==='catalog'&&survDef(item)?.rare&&customRun.root!==SURV_RANGE){svMessage('Только добыча');return false;}
  if(from.kind==='equip'&&from.slot==='tank'){svMessage('Бензобак нельзя снять без замены');return false;}
  if(old&&survDef(old)?.stack&&old.id===item.id&&to.kind!=='equip'){const cap=survDef(old).stack,n=Math.min(cap-old.n,item.n);if(n<=0){svMessage('Ячейка заполнена');return false;}old.n+=n;if(from.kind!=='catalog'){item.n-=n;if(item.n<=0)svSet(from,null,c);}return true;}
  if(old&&from.kind!=='catalog'&&(!svAccept(from,old)||(from.kind==='equip'&&!svSlotAllowed(c,from.slot,old)))){svMessage('Освободи совместимую ячейку');return false;}
- const ranges=svRackRanges(c),removed=[];for(const slot of ['roof','trunkWeapon']){const range=ranges[slot];if(!range)continue;const replacement=from.kind==='equip'&&from.slot===slot?old:to.kind==='equip'&&to.slot===slot?item:c.equipment[slot];if(!SURV_ITEMS[replacement?.id]?.rackSlots){if(c.cargo.slice(range.start,range.start+range.n).some(Boolean)||to.kind==='cargo'&&to.index>=range.start&&to.index<range.start+range.n){svMessage('Освободи ячейки снимаемого багажника');return false;}removed.push(range);}}
- if(old&&from.kind==='catalog'&&to.kind==='cargo'){svMessage('Выбери свободную ячейку или объедини одинаковые патроны');return false;}if(old&&from.kind==='catalog'&&to.kind==='equip'&&old.id!=='stockTank'){const free=c.cargo.findIndex((v,i)=>!v&&!removed.some(r=>i>=r.start&&i<r.start+r.n));if(free<0&&customRun.root!==SURV_RANGE){svMessage('Нет места для снятой детали');return false;}if(free>=0)c.cargo[free]=old;}
+ if((from.kind==='equip'||to.kind==='equip')&&(svIsRack(item)||svIsRack(old)))return svRackMove(c,from,to,item,old);
+ if(old&&from.kind==='catalog'&&to.kind==='cargo'){svMessage('Выбери свободную ячейку или объедини одинаковые патроны');return false;}if(old&&from.kind==='catalog'&&to.kind==='equip'&&old.id!=='stockTank'){const free=c.cargo.indexOf(null);if(free<0&&customRun.root!==SURV_RANGE){svMessage('Нет места для снятой детали');return false;}if(free>=0)c.cargo[free]=old;}
  if(from.kind==='equip'&&from.slot==='wheels'&&item.id==='bigfootWheels')item.wear=c.sv32TireWear??100;if(to.slot==='wheels'&&old?.id==='bigfootWheels')old.wear=c.sv32TireWear??100;if(from.kind!=='catalog')svSet(from,old||null,c);svSet(to,item,c);if(to.slot==='wheels'&&item.id==='bigfootWheels')c.sv32TireWear=item.wear??100;
  if(from.kind==='equip')delete c.weaponState[from.slot];if(to.kind==='equip')delete c.weaponState[to.slot];
- for(const r of removed.sort((a,b)=>b.start-a.start))c.cargo.splice(r.start,r.n);for(const [slot,r] of Object.entries(svRackRanges(c)))if(!ranges[slot])c.cargo.splice(r.start,0,...Array(r.n).fill(null));
- survApplySpec(c);if(c===player)customRun.fuel=Math.min(customRun.fuel,survCapacity(c));return true;
+ sv32LightCache.stamp=-1;survApplySpec(c);if(c===player)customRun.fuel=Math.min(customRun.fuel,survCapacity(c));return true;
 }
 function svMessage(t){const e=$('svMsg');if(e)e.textContent=t;}
 function svSelect(ref){if(ref.kind==='equip'&&!svSelected){if(v34Slot===ref.slot&&svResolve(ref)){svSelected=ref;svRender();}else v34SelectSlot(ref.slot);return;}if(svSelected){const same=JSON.stringify(svSelected)===JSON.stringify(ref);if(same){svSelected=null;svRender();return;}if(svMove(svSelected,ref)){svSelected=null;v34Slot=null;svRender();return;}if(ref.kind==='equip')return;if(svResolve(ref)){svSelected=ref;svRender();}return;}if(svResolve(ref)){svSelected=ref;svRender();}}
@@ -83,7 +113,7 @@ function svRender(){
  const left=svNode('div','sv-scroll','',l);left.id='svCarScroll';
  const preview=svNode('canvas','sv-preview','',left);preview.width=240;preview.height=88;let g=preview.getContext('2d');g.save();g.translate(120,44);let scale=Math.min(1.3,165/c.spec.length);g.scale(scale,scale);paintVehicle(g,c.spec,c.color);drawSurvivalEquipment(g,{...c,roll:0,pitch:0});g.restore();
  if(svSource!=='cargo'){svNode('h4','','Багажник',left);const cg=svNode('div','sv-cargogrid','',left);c.cargo.forEach((i,index)=>svCell(cg,{kind:'cargo',index},svCargoLabel(c,index),i));}
- const groups=[['Оружие',['left','right','roof','window','trunkFrame','trunkWeapon']],['Защита',['front','rear','sideL','sideR']],['Механика',['engine','gearbox','wheels','drive','suspension','tank','exhaust','headlights']],['Электроника',['battery','sight','locator','radar1','radar2','radar3']]];
+ const groups=[['Оружие',['left','right','roof','window','trunkFrame','trunkWeapon']],['Защита',['front','rear','sideL','sideR']],['Механика',['engine','gearbox','wheels','drive','suspension','tank','exhaust','headlights']],['Электроника',['battery','sight','locator','radar1','radar2','radar3']],...(svHasRack(c,'roof')?[['Путишественник',SV_RACK_MOUNTS.roof]]:[]),...(svHasRack(c,'trunkWeapon')?[['Деревенщина',SV_RACK_MOUNTS.trunkWeapon]]:[])];
  for(const [name,slots] of groups){svNode('h4','',name,left);const grid=svNode('div','sv-slotgrid','',left);for(const slot of slots){if(slot==='trunkFrame'&&svExteriorTrunk(c)&&!c.equipment.trunkFrame)continue;svCell(grid,{kind:'equip',slot},slot==='trunkWeapon'&&svExteriorTrunk(c)?'На крышке багажника':SURV_SLOTS[slot],c.equipment[slot]);}}
  const rh=svNode('div','sv-pane-head','',rcol);svNode('h3','',svTargetKind==='loot'?'Рюкзак противника':svTargetKind==='garage'?'Гараж':svTargetKind==='shop'?'Магазин':customRun.root===SURV_RANGE?'Полигон · запчасти':'Предметы',rh);
  const service=customServiceObject?.role,available=svPage==='bots'||customRun.root===SURV_RANGE||service==='garage'||service==='shop';
@@ -98,7 +128,11 @@ function svRender(){
  const details=svNode('div','sv-detail','',rcol);const item=svSelected&&svResolve(svSelected),def=survDef(item);
  if(def){svNode('strong','',def.name,details);svNode('small','',def.desc,details);}else svNode('small','','Выбери предмет и нажми на нужный слот. Можно перетаскивать за картинку.',details);
  const actions=svNode('div','sv-row sv-actions','',body);if(svTargetKind==='loot'&&r.svLootBox?.cash>0)csButton('Забрать деньги · $'+r.svLootBox.cash,()=>{r.money=(r.money||0)+r.svLootBox.cash;r.svLootBox.cash=0;svRender();},actions);if(c===player){csButton('Ремонт',()=>{let i=c.cargo.findIndex(x=>x?.id==='repairkit');if(i>=0){customRepair(32);c.cargo[i]=null;svRender();}else svMessage('Нет ремкомплекта');},actions);csButton('Шины',()=>{let i=c.cargo.findIndex(x=>x?.id==='tirekit');if(i>=0){if(c.equipment?.wheels?.id==='bigfootWheels'){svMessage('Ноги Бигфута не заменяются');return;}r.tires=c.sv32TireWear=100;c.sv32Puncture=null;c.sv32SpareUsed=false;c.cargo[i]=null;svRender();}else svMessage('Нет комплекта шин');},actions);csButton('Канистра',()=>{const i=c.cargo.find(x=>x?.id==='can');if(!i){svMessage('Канистры нет');return;}let n=Math.min(i.fuel,survCapacity(c)-r.fuel);r.fuel+=n;i.fuel-=n;svRender();},actions);}
- if(svSelected?.kind==='loot'&&svResolve(svSelected))csButton('Забрать в багажник',v34QuickLoot,actions);if(svSelected?.kind==='cargo'&&svResolve(svSelected)&&svResolve(svSelected).id!=='trunkReserved')csButton('Выбросить',()=>{svSet(svSelected,null);svSelected=null;svRender();},actions);
+ if(svSelected?.kind==='loot'&&svResolve(svSelected)){if(item?.id==='roofRack')csButton('Установить на крышу',()=>{if(svMove(svSelected,{kind:'equip',slot:'roof'})){svSelected=null;v34Slot=null;svRender();}},actions);else csButton('Забрать в багажник',v34QuickLoot,actions);}
+ if(svSelected?.kind==='equip'&&svIsRack(svResolve(svSelected))){
+  if(customServiceObject?.role==='garage')csButton('Снять на склад',()=>{const i=customRun.warehouse.indexOf(null);if(i<0){svMessage('Склад заполнен');return;}if(svMove(svSelected,{kind:'warehouse',index:i})){svSelected=null;v34Slot=null;svRender();}},actions);
+  if(c===player)csButton('Выбросить багажник',()=>{if(svDropRack(c,svSelected.slot)){svSelected=null;v34Slot=null;svRender();}},actions);
+ }if(svSelected?.kind==='cargo'&&svResolve(svSelected)&&svResolve(svSelected).id!=='trunkReserved')csButton('Выбросить',()=>{svSet(svSelected,null);svSelected=null;svRender();},actions);
  if(customServiceObject)csButton('К зданию',showCustomService,actions);
  const note=svNode('p','sv-message','',body);note.id='svMsg';note.setAttribute('role','status');
  for(const [head,scroll] of [[lh,left],[rh,source]]){const step=svNode('div','sv-scroll-nav','',head);for(const [txt,dir] of [['▲',-1],['▼',1]])csButton(txt,()=>{scroll.scrollTop+=dir*Math.max(65,scroll.clientHeight*.72);},step);}
@@ -106,9 +140,9 @@ function svRender(){
  if(def&&['catalog','arsenal','warehouse','loot'].includes(svSelected?.kind)){
   let first=null,free=null,replace=null;
   for(const el of left.querySelectorAll('[data-sv-ref]')){
-   const ref=JSON.parse(el.dataset.svRef);if(ref.kind!=='equip'||!def.slots.includes(ref.slot))continue;
+   const ref=JSON.parse(el.dataset.svRef);if(ref.kind!=='equip'||!svSlotAllowed(c,ref.slot,item))continue;
    const old=c.equipment[ref.slot];el.classList.add(old?'sv-flash-red':'sv-flash-yellow');first??=el;
-   if(ref.slot==='trunkWeapon'&&!c.equipment.trunkFrame||old?.id==='trunkReserved'||!svNight()&&survDef(old)?.fang)continue;
+   if(ref.slot==='trunkWeapon'&&!svExteriorTrunk(c)&&!c.equipment.trunkFrame||old?.id==='trunkReserved'||!svNight()&&survDef(old)?.fang)continue;
    if(!old){if(ref.slot!=='trunkFrame'||c.cargo.filter(i=>!i).length>=2)free??=el;}
    else if(ref.slot!=='trunkFrame'&&(svSelected.kind!=='catalog'||old.id==='stockTank'||c.cargo.some(i=>!i)||r.root===SURV_RANGE))replace??=el;
   }

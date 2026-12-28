@@ -11,6 +11,7 @@ function svArt(g,id){
  const bolt=(x,y)=>{dot(x,y,1.25,'#19262b');dot(x-.3,y-.3,.65,'#d2d8d5');};
  const tube=(x1,y1,x2,y2,w,chrome=false)=>{line([[x1,y1],[x2,y2]],'#1e272c',w+1.3);line([[x1,y1],[x2,y2]],chrome?'#9eafb6':'#58666c',w);line([[x1,y1-.6],[x2,y2-.6]],chrome?'#edf3f3':'#9fa9a9',Math.max(.55,w*.23));};
  if(d.rackSlots){box(-19,-12,38,24,'#30383a');for(const x of [-14,-7,0,7,14])box(x-1,-11,2,22,'#808c8b');g.strokeStyle='#a3aaa4';g.lineWidth=1.5;g.strokeRect(-19,-12,38,24);}
+ else if(id==='searchlight'){box(-10,-7,19,14,'#353e43');box(4,-6,7,12,'#849ba8');box(8,-5,3,10,'#f4f1d5');bolt(-6,0);}
  else if(d.fang){tube(-8,-21,4,-21,4);tube(4,-21,4,21,5,true);tube(4,21,-8,21,4);for(const y of [-16,-6,6,16])poly([[3,y-3],[17,y],[3,y+3]],'#c5c6bb','#482a28',1.1);}else if(d.slots.includes('exhaust')){tube(-25,0,-13,0,5,true);box(-13,-9,29,18,metal(-9,9));tube(16,0,28,0,6,true);for(let x=-10;x<14;x+=5)line([[x,-8],[x,8]],'#b9c5c3',.7);if(id==='exHole')for(const x of [-7,7])dot(x,0,3,'#15181a');}else if(d.slots.includes('headlights')){for(const x of [-13,13]){box(x-10,-8,20,16,metal(-8,8));dot(x,0,7,'#dbe7e8');dot(x,0,4,id==='beamPoint'?'#fff8cc':'#91bacb');for(let y=-5;y<=5;y+=3)line([[x-6,y],[x+6,y]],'#b8d7e0',.7);}}else if(id==='bigfootWheels'){for(const x of [-12,12]){box(x-10,-22,20,44,'#151d21');for(let y=-19;y<20;y+=7)line([[x-8,y],[x+8,y+4]],'#6d7774',2);}}else if(id==='flareGun'){box(-8,-6,26,12,metal(-6,6,'#b65b36'));box(-6,5,7,10,'#654c34');tube(16,0,26,0,5,true);}else if(id==='flareAmmo'){for(const y of [-6,6]){box(-14,y-3,28,6,'#bd5b39');box(-14,y-3,5,6,'#d6c491');}}else if(id==='syncFire'){box(-13,-12,26,24,metal(-12,12));for(const y of [-8,8]){tube(-10,y,12,y,3,true);dot(0,y,2,'#7fddce');}line([[-6,-8],[5,0],[-6,8]],'#c9dedd',2);}else if(id==='tankTurret'){box(-18,-13,36,26,metal(-13,13,'#78805a'));dot(0,0,10,'#65714b');tube(6,0,32,0,6);box(26,-4,8,8,'#333c32');}else if(id==='lightbar'||id==='fogBar'){box(-5,-23,10,46,metal(-23,23));for(let y=-19;y<=19;y+=8){box(-3,y-3,6,6,id==='fogBar'?'#ffe47a':'#e2f4fa');line([[2,y-2],[2,y+2]],'#fff',1.3);}bolt(-3,-21);bolt(-3,21);}
  else if(d.cat==='weapon'||d.cat==='super'){
   box(-13,-5,24,10,metal(-5,5));for(const x of [-10,7])for(const y of [-3,3])bolt(x,y);
@@ -45,12 +46,18 @@ function svArt(g,id){
 function svIcon(id){
  if(survIcons.has(id))return survIcons.get(id);const canvas=document.createElement('canvas');canvas.width=112;canvas.height=82;const g=canvas.getContext('2d');g.translate(56,41);g.scale(1.45,1.45);if(SURV_ITEMS[id]?.cat==='armor'&&SURV_ITEMS[id].slots.includes('front'))g.rotate(-Math.PI/2);svArt(g,id);survIcons.set(id,canvas);return canvas;
 }
+function svSearchMount(c,slot,d=sprungGeometry(c)){
+ const parent=svRackParent(slot),m=svMount(c,parent,d),rear=slot.endsWith('Rear'),left=slot.endsWith('Left'),dir=rear?Math.PI:left?-Math.PI/2:Math.PI/2;
+ return {x:m.x+(rear?-19*m.sx:0),y:m.y+(rear?0:(left?-1:1)*12*m.sy),z:m.z+2.5,dir,sx:.40,sy:.40,flip:1};
+}
 function svMount(c,slot,d=sprungGeometry(c)){
  const {L,B,belt,roof,widthAt,rlo,rhi}=d;let x=0,y=0,z=belt,flip=1,sx=1,sy=1;
  if(slot==='left'||slot==='right'){x=L*.38;y=(slot==='left'?-1:1)*widthAt(x)*.77;z=d.heightAt(x)+1.4;sx=.58;sy=.58;}
  else if(slot==='window'){x=rhi-2;y=-B*.92;z=roof-3;sx=sy=.32;}
  else if(slot==='trunkWeapon'){x=-L*.72;y=0;z=belt+2;flip=-1;sx=sy=.45;}
  else if(slot==='roof'){x=(rlo+rhi)*.5;y=0;z=roof+1.4;sx=.70;sy=.70;if(['lightbar','fogBar'].includes(c.equipment?.roof?.id)){x=c.spec.bodyClass==='pickup'?d.lo-4:rhi-4;sx=.58;sy=B/25;}else if(c.spec.bodyClass==='pickup'&&d&&survGet(c,'roof')?.cat==='super'){x=(-L+d.lo)*.5;z=belt+7;}}
+ else if(slot==='rackBar'){const m=svMount(c,'roof',d);x=m.x+17*m.sx;z=m.z+2;sx=.48;sy=Math.min(.63,d.B/25);}
+ else if(SV_SEEK_SLOTS.includes(slot))return svSearchMount(c,slot,d);
  else if(slot==='front'||slot==='rear'){flip=slot==='rear'?-1:1;x=flip*(L+3);z=belt*.47;sx=.69;sy=(B+1)/23;}
  else if(slot==='sideL'||slot==='sideR'){x=0;y=(slot==='sideL'?-1:1)*(B+1.6);z=belt*.45;sx=L*.76/27;sy=.45;}
  else if(slot==='sight'){x=L*.49;z=d.heightAt(x)+1.1;sx=sy=.21;}
@@ -60,10 +67,10 @@ function svMount(c,slot,d=sprungGeometry(c)){
 }
 function drawSurvivalEquipment(g,c,d=sprungGeometry(c)){
  if(!c.equipment)return;
- for(const slot of ['sideL','sideR','front','rear','left','right','roof','trunkWeapon','sight','locator','radar1','radar2','radar3']){
+ for(const slot of ['sideL','sideR','front','rear','left','right','roof','trunkWeapon',...SV_RACK_MOUNTS.roof,...SV_RACK_MOUNTS.trunkWeapon,'sight','locator','radar1','radar2','radar3']){
   const item=c.equipment[slot];if(!item)continue;const {x,y,z,flip,sx,sy}=svMount(c,slot,d),p=d.project(x,y,z);
-  if(slot==="roof"&&c.spec.bodyClass==="pickup"&&survGet(c,"roof")?.cat==="super")v33PickupFrame(g,c,d,x,z);g.save();g.transform(d.cp,-d.sp*d.sr,0,d.cr,p[0],p[1]);g.scale(sx*flip,sy*flip);if(item.hp!=null&&item.hp<=0)g.globalAlpha=.60;
-  if(item.id==='tankTurret')g.rotate((c.turretA??c.a)-c.a);svArt(g,item.id);if(SURV_ITEMS[item.id]?.rackSlots){const r=svRackRanges(c)[slot];if(r)for(let i=0;i<r.n;i++)if(c.cargo?.[r.start+i]){const x=-16+i*17;g.fillStyle='#664a2e';g.fillRect(x+1,-9,15,20);g.fillStyle='#bb925d';g.fillRect(x,-10,14,18);g.strokeStyle='#705434';g.lineWidth=1;g.strokeRect(x,-10,14,18);g.fillStyle='#d2b381';g.fillRect(x+5,-10,3,18);}}if(item.id==='lightbar'&&c.lightsOff){g.fillStyle='#2e3945aa';g.fillRect(-4,-22,8,44);}g.restore();
+  if(slot==="roof"&&c.spec.bodyClass==="pickup"&&survGet(c,"roof")?.cat==="super")v33PickupFrame(g,c,d,x,z);g.save();g.transform(d.cp,-d.sp*d.sr,0,d.cr,p[0],p[1]);g.scale(sx*flip,sy*flip);if(item.id==='searchlight')g.rotate(svSearchMount(c,slot,d).dir);if(item.hp!=null&&item.hp<=0)g.globalAlpha=.60;
+  if(item.id==='tankTurret')g.rotate((c.turretA??c.a)-c.a);svArt(g,item.id);if(SURV_ITEMS[item.id]?.rackSlots){const r=svRackRanges(c)[slot];if(r)for(let i=0;i<r.n;i++)if(c.cargo?.[r.start+i]){const w=34/r.n,x=-17+i*w;g.fillStyle='#664a2e';g.fillRect(x+1,-9,w-1,20);g.fillStyle='#bb925d';g.fillRect(x,-10,w-2,18);g.strokeStyle='#705434';g.lineWidth=1;g.strokeRect(x,-10,w-2,18);g.fillStyle='#d2b381';g.fillRect(x+w*.35,-10,2.5,18);}}if(item.id==='searchlight'&&!svSearchOn(c)){g.fillStyle='#657277';g.fillRect(8,-5,3,10);}if(['lightbar','fogBar'].includes(item.id)&&!svBarOn(c)){g.fillStyle='#2e3945aa';g.fillRect(-4,-22,8,44);}g.restore();
  }
 }
 function svMuzzle(c,slot,d,bearing){

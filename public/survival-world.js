@@ -35,16 +35,17 @@ function svFactionZones(m){
   const count=1;m.zones.push({id:'faction-'+f,faction:f,x:clamp(home.x-150,50,d.w-350),y:clamp(home.y-150,50,d.h-350),w:300,h:300,count,strength:1,vision:440,home});
  }v33AssignCounts(m);return m;
 }
-function svFactionKey(f,keys){const available=arr=>arr.filter(k=>VEHICLES[k]);if(f==='law')return svPick(available(['caprice','pickup','sedan','prado']));
+function svFactionKey(f,keys,z=null,i=0){if(f==='wander'&&z?.rackCarrier&&i===0){const wagons=keys.filter(k=>VEHICLES[k].bodyClass==='wagon');if(wagons.length)return svPick(wagons);}
+const available=arr=>arr.filter(k=>VEHICLES[k]);if(f==='law')return svPick(available(['caprice','pickup','sedan','prado']));
  if(f==='snp'){const cls=iaGameRand()<.2?['van']:['coupe','hatch','sedan'];return svPick(keys.filter(k=>cls.includes(VEHICLES[k].bodyClass)));}
  return svPick(keys);
 }
-function svFactionEquip(c,f,z){
+function svFactionEquip(c,f,z,i=0){
  c.faction=f;c.factionHome=z.home;c.unit=svInt(10,99);c.tireType=svPick(['normal','normal','normal','rain','mud']);c.patrol=svRand(0,TAU);c.factionTarget=null;c.seenAt=-999;c.provoked=false;c.campPerson=0;
  if(f==='law'){c.color='#e3e8e6';c.equipment.left=survItem(svPick(['shotgun','rifle']));c.cargo[0]=survItem(survDef(c.equipment.left).ammo);c.cash=svInt(20,50);}
  if(f==='snp'){c.color=svPick(['#197c91','#473879','#34343b','#d2d6da','#377855']);c.neon=svPick(['#38f3df','#bd5df8','#6be746','#529aff']);c.equipment.left=survItem(svPick(['rifle','sniper','shotgun']));c.cargo[0]=survItem(survDef(c.equipment.left).ammo);if(c.cargo.length>1)c.cargo[1]=survItem(svPick(['strongBat','goodBat','sight2','radar1','radar2','repairkit']));c.cash=svInt(10,30);}
  if(f==='scav'){c.color=svPick(['#796a4e','#71423c','#4c5250','#697344','#89644a']);c.symbol=svInt(0,3);if(iaGameRand()<.60){c.hp=svInt(40,96);c.damageVersion++;}const gun=svPick(['shotgun','sawn','rifle','sniper','flame']);c.equipment.left=survItem(gun);if(c.equipment.left.ammo>1)c.equipment.left.ammo=Math.max(1,Math.floor(c.equipment.left.ammo*svRand(.25,.65)));c.cargo.fill(null);c.cargo[0]=survItem(survDef(c.equipment.left).ammo);if(c.cargo[0]?.n>1)c.cargo[0].n=Math.ceil(c.cargo[0].n*.24);for(const k of ['front','rear','sideL','sideR'])c.equipment[k]=null;const k=svPick(['front','rear','sideL','sideR']);c.equipment[k]=survItem(svPick(Object.values(SURV_ITEMS).filter(d=>d.cat==='armor'&&d.slots.includes(k)&&!['heaven','hell','hermit'].includes(d.id))).id);c.cash=iaGameRand()<.4?svInt(1,10):0;}
- if(f==='wander'){c.color=svPick(palette);c.cash=0;c.equipment.left=survItem(svPick(['shotgun','rifle']));c.cargo[0]=survItem(survDef(c.equipment.left).ammo);}
+ if(f==='wander'){c.color=svPick(palette);c.cash=0;c.equipment.left=survItem(svPick(['shotgun','rifle']));c.cargo[0]=survItem(survDef(c.equipment.left).ammo);if(z.rackCarrier&&i===0&&c.spec.bodyClass==='wagon')svInstallRack(c,'roof',survItem('roofRack'));}
  if(iaGameRand()<.45){c.equipment.window=survItem(svPick(['pistol','sawn']));const i=c.cargo.indexOf(null);if(i>=0)c.cargo[i]=survItem(survDef(c.equipment.window).ammo);}survApplySpec(c);
 }
 function svHostile(c,v){
@@ -56,9 +57,40 @@ function svHostile(c,v){
  return true;
 }
 function svCanSee(c,v){const dx=v.x-c.x,dy=v.y-c.y,d=Math.hypot(dx,dy),range=(svNight()?300:500)*(svWeather()==='storm'?.68:1);if(d>range)return false;if(d>90&&Math.abs(angleDiff(Math.atan2(dy,dx),c.a))>(svNight()?1.0:1.7))return false;return !survLineBlocked(c.x,c.y,v.x,v.y);}
+function svWanderAI(c,dt){
+ c.alert=false;c.factionTarget=null;c.campPerson=0;c.lightsOff=false;
+ const g=v33NavGrid(),m=customRun.map,n=c.svWander||(c.svWander={goal:null,check:0,until:0,progress:0,dist:Infinity});
+ if(clock>=n.check){
+  n.check=clock+.75;let threat=null,threatD=300;
+  for(const v of cars){if(v===c||!v.alive||!v.faction||v.faction==='wander')continue;const d=Math.hypot(v.x-c.x,v.y-c.y);if(d<threatD){threat=v;threatD=d;}}
+  const goal=n.goal,dist=goal?Math.hypot(goal.x-c.x,goal.y-c.y):Infinity;
+  if(!goal||dist<80||clock>n.until||dist<n.dist-20){n.progress=clock;n.dist=dist;}
+  const stalled=goal&&clock-n.progress>5;
+  const unsafe=threat&&goal&&(Math.hypot(goal.x-threat.x,goal.y-threat.y)<threatD+180||threatD<250&&((goal.x-c.x)*(threat.x-c.x)+(goal.y-c.y)*(threat.y-c.y))>0);
+  if(!goal||dist<80||clock>n.until||stalled||unsafe){
+   let best=null;const zones=m.zones||[],start=v33Nearest(g,c.x,c.y),candidates=[];
+   for(let i=0;i<24;i++){const a=iaGameRand()*TAU,dist=svRand(350,Math.min(1550,Math.max(W,H)*.62)),x=clamp(c.x+Math.cos(a)*dist,M+75,W-M-75),y=clamp(c.y+Math.sin(a)*dist,M+75,H-M-75),id=v33Cell(g,x,y);if(g.blocked[id])continue;const p=v33CellPoint(g,id),d=Math.hypot(p.x-c.x,p.y-c.y);if(d<260)continue;
+    let sep=1100,routePenalty=0;const dx=p.x-c.x,dy=p.y-c.y,d2=dx*dx+dy*dy;
+    for(const z of zones)if(z.faction&&z.faction!=='wander'){const zx=z.home?.x??z.x+z.w/2,zy=z.home?.y??z.y+z.h/2;sep=Math.min(sep,Math.hypot(p.x-zx,p.y-zy));const t=clamp(((zx-c.x)*dx+(zy-c.y)*dy)/d2,0,1),near=Math.hypot(c.x+dx*t-zx,c.y+dy*t-zy);if(t>.1&&near<240)routePenalty+=(240-near)*1.4;}
+    for(const v of cars)if(v!==c&&v.alive&&v.faction&&v.faction!=='wander')sep=Math.min(sep,Math.hypot(p.x-v.x,p.y-v.y));
+    const road=svSurfaceType(m,p.x,p.y),safe=sep>340?0:-(340-sep)*3;
+    let away=0;if(threat){const fx=threat.x-c.x,fy=threat.y-c.y,along=(dx*fx+dy*fy)/d,near=Math.hypot(fx-dx*clamp(along/d,0,1),fy-dy*clamp(along/d,0,1));away=Math.min(700,Math.hypot(p.x-threat.x,p.y-threat.y)-threatD)*.8-along*7;if(along>0&&near<210)away-=(210-near)*7;}
+    const value=safe+away-routePenalty+Math.min(sep,950)*.45+(['asphalt','concrete','dirt','gravel'].includes(road)?110:0)+d*.18+(v33Line(g,c.x,c.y,p.x,p.y)?100:0);
+    candidates.push({p,id,value});
+   }
+   candidates.sort((a,b)=>b.value-a.value);
+   for(const o of candidates.slice(0,4)){if(start<0)break;const path=v33Line(g,c.x,c.y,o.p.x,o.p.y)?[o.id]:v33Path(g,start,o.id);if(path.at(-1)===o.id){best=o.p;break;}if(!best&&path.length){const q=v33CellPoint(g,path.at(-1));if(Math.hypot(q.x-c.x,q.y-c.y)>180)best=q;}}
+   if(best){n.goal=best;n.until=clock+24;n.progress=clock;n.dist=Math.hypot(best.x-c.x,best.y-c.y);delete c.v33Nav;}
+   else if(!goal||stalled){const target=v33Nearest(g,c.x+Math.cos(c.a)*200,c.y+Math.sin(c.a)*200);n.goal=target>=0?v33CellPoint(g,target):{x:clamp(c.x+150,M+50,W-M-50),y:clamp(c.y+150,M+50,H-M-50)};n.until=clock+4;n.progress=clock;}
+  }
+ }
+ const p=n.goal||{x:clamp(c.x+Math.cos(c.a)*180,M+50,W-M-50),y:clamp(c.y+Math.sin(c.a)*180,M+50,H-M-50)};
+ return botSteer(c,p.x,p.y,dt,{speed:155,avoidCars:true});
+}
 function svFactionAI(c,dt){
  const extra=v33Tactics(c,dt);if(extra)return extra;const home=c.factionHome||{x:c.ai.homeX,y:c.ai.homeY},night=svNight(),f=c.faction;
  if(c.lastHit===player.id&&clock-c.lastHitAt<8)c.provoked=true;
+ if(f==='wander'&&!c.provoked)return svWanderAI(c,dt);
  c.scan=(c.scan||0)-dt;
  if(c.scan<=0){
   c.scan=.18+iaGameRand()*.14;
@@ -70,7 +102,7 @@ function svFactionAI(c,dt){
  }
  if(c.factionTarget&&(!c.factionTarget.alive||clock-c.seenAt>5.5)){c.factionTarget=null;c.alert=false;}
  const target=c.factionTarget;c.alert=!!target;c.lightsOff=false;if(target&&v33EntryProtected(target,c)){c.factionTarget=null;c.alert=false;return {gas:0,brake:1,steer:0};}
- if(!target){if(night&&f!=='wander'){const dx=home.x-c.x,dy=home.y-c.y,dist=Math.hypot(dx,dy);if(dist<100&&Math.hypot(c.vx,c.vy)<15){c.campPerson=f==='law'?0:Math.min(1,(c.campPerson||0)+dt*1.6);c.lightsOff=f!=='law';return {gas:0,brake:0,steer:0};}c.campPerson=0;return botSteer(c,home.x+Math.cos(c.unit)*50,home.y+Math.sin(c.unit)*50,dt,{speed:110,stop:true,avoidCars:true});}
+ if(!target){if(f==='wander')return svWanderAI(c,dt);if(night&&f!=='wander'){const dx=home.x-c.x,dy=home.y-c.y,dist=Math.hypot(dx,dy);if(dist<100&&Math.hypot(c.vx,c.vy)<15){c.campPerson=f==='law'?0:Math.min(1,(c.campPerson||0)+dt*1.6);c.lightsOff=f!=='law';return {gas:0,brake:0,steer:0};}c.campPerson=0;return botSteer(c,home.x+Math.cos(c.unit)*50,home.y+Math.sin(c.unit)*50,dt,{speed:110,stop:true,avoidCars:true});}
   c.campPerson=0;const patrol=c.patrol||0,r=170+35*(c.id%3),tx=clamp(home.x+Math.cos(patrol)*r,M+50,W-M-50),ty=clamp(home.y+Math.sin(patrol)*r,M+50,H-M-50);if(Math.hypot(c.x-tx,c.y-ty)<65)c.patrol=patrol+1.6;return botSteer(c,tx,ty,dt,{speed:125,avoidCars:true});
  }
  if(c.v34Person&&!c.v34Person.dead){c.campPerson=1;return {gas:0,brake:1,steer:0};}
@@ -81,7 +113,7 @@ function svFactionAI(c,dt){
  else if(f==='scav'&&dist>110){const side=c.id%2?1:-1;tx+=Math.cos(target.a+side*Math.PI/2)*75;ty+=Math.sin(target.a+side*Math.PI/2)*75;}
  return botSteer(c,clamp(tx,M+45,W-M-45),clamp(ty,M+45,H-M-45),dt,{speed:f==='scav'?235:190,avoidCars:dist>135});
 }
-function svReveal(){const r=customRun,m=r.map;if(r.root===SURV_RANGE||m.builtin)return;const d=mapDims(m);r.discovered??={};const set=r.discovered[r.id]??(r.discovered[r.id]=new Set());const cx=Math.floor(player.x/MAP_CELL),cy=Math.floor(player.y/MAP_CELL),radius=svNight()?(player.equipment.roof?.id==='lightbar'?6:4):7;
+function svReveal(){const r=customRun,m=r.map;if(r.root===SURV_RANGE||m.builtin)return;const d=mapDims(m);r.discovered??={};const set=r.discovered[r.id]??(r.discovered[r.id]=new Set());const cx=Math.floor(player.x/MAP_CELL),cy=Math.floor(player.y/MAP_CELL),radius=svNight()?(svBarOn(player)&&svBarItem(player)?.id==='lightbar'?6:4):7;
  for(let yy=Math.max(0,cy-radius);yy<=Math.min(d.rows-1,cy+radius);yy++)for(let xx=Math.max(0,cx-radius);xx<=Math.min(d.cols-1,cx+radius);xx++)if(Math.hypot(xx-cx,yy-cy)<=radius)set.add(yy*d.cols+xx);
 }
 function svExplored(x,y){const r=customRun;if(!r?.survival||r.map.builtin)return true;const d=mapDims(r.map);return !!r.discovered?.[r.id]?.has(Math.floor(y/MAP_CELL)*d.cols+Math.floor(x/MAP_CELL));}
@@ -110,12 +142,25 @@ function svEnvironmentRender(g,now){const r=customRun,w=svWeather(),night=svNigh
  if(flash>0){g.fillStyle='rgba(215,232,255,'+flash*.22+')';g.fillRect(0,0,view.w,view.h);}
 }
 
+function svEnsureRackCarrier(m){
+ const match=/^sv-gen-(\d+)$/.exec(m.id);if(!match||Number(match[1])%2!==0||m.mystery)return m;
+ const existing=m.zones.find(z=>z.faction==='wander'&&z.count>0);if(existing){existing.rackCarrier=true;return m;}
+ const d=mapDims(m),entry=m.spawn||{x:d.w/2,y:d.h/2};let best=null,score=-Infinity;
+ for(let yy=2;yy<d.rows-2;yy++)for(let xx=2;xx<d.cols-2;xx++){
+  if(!['asphalt','concrete','dirt','gravel'].includes(m.cells[yy*d.cols+xx]))continue;
+  const x=(xx+.5)*MAP_CELL,y=(yy+.5)*MAP_CELL,dist=Math.hypot(x-entry.x,y-entry.y);if(dist<400||m.objects.some(o=>Math.hypot(o.x-x,o.y-y)<(MAP_OBJECTS[o.type]?.[1]||20)+85))continue;
+  const sep=m.zones.reduce((n,z)=>Math.min(n,Math.hypot(x-(z.home?.x??z.x+z.w/2),y-(z.home?.y??z.y+z.h/2))),1500),v=Math.min(dist,1500)+sep;
+  if(v>score){score=v;best={x,y};}
+ }
+ if(!best)best={x:clamp(entry.x+400,100,d.w-100),y:clamp(entry.y+400,100,d.h-100)};
+ m.zones.push({id:'wander-rack-'+match[1],faction:'wander',x:best.x-45,y:best.y-45,w:90,h:90,count:1,strength:1,vision:440,home:best,rackCarrier:true});return m;
+}
 function svPrepareMap(m){
  if(m.sv32Hunt||m.highwayRoute)return m;if(m.id===SURV_RANGE){sv32Canopies(m);return m;}
  // Preserve hand-made encounter zones; first settlement exits into generated territory.
  if(m.id===SURV_CITY){m=meClone(m);const tunnel=m.objects.find(o=>o.type==='tunnel');if(tunnel&&!tunnel.target)tunnel.target='sv-gen-2';}
  if(customRun.hostage?.state==='escort'&&customRun.hostage.target===m.id)return sv27MysteryPrepare(m);
- sv32Canopies(m);return sv32Prepare(sv25Prepare(svMaybeAmbush(svFactionZones(m))));
+ sv32Canopies(m);return svEnsureRackCarrier(sv32Prepare(sv25Prepare(svMaybeAmbush(svFactionZones(m)))));
 }
 
 function svDrawRoadDetails(g,m){

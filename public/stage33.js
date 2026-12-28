@@ -60,8 +60,8 @@ function v33Atmosphere(g,now){
 }
 function v33WeaponFactor(c,attacker){return .9*.96*(c!==player&&attacker&&attacker!==player&&c.faction&&c.faction===attacker.faction? .5:1);}
 for(const d of Object.values(SURV_ITEMS))if(d.cat==='armor'&&d.dur){const old=d.dur;d.dur=Math.round(old*103)/100;d.desc=d.desc.replace(old+' прочности',String(d.dur).replace('.',',')+' прочности');}
-function v33LightNotice(v){const bar=['lightbar','fogBar'].includes(v.equipment?.roof?.id)||v.spec.bodyClass==='pickup'&&!v.barDetached;return (bar?850:v.highBeam?680:440)*v33WeatherVision();}
-function v33PickupBar(g,c,d){if(c.spec.bodyClass!=='pickup'||c.barDetached||['lightbar','fogBar'].includes(c.equipment?.roof?.id))return;const p=d.project(d.lo-4,0,d.roof+2);g.save();g.transform(d.cp,-d.sp*d.sr,0,d.cr,p[0],p[1]);g.strokeStyle='#151a1d';g.lineWidth=3;g.strokeRect(-4,-d.B*.86,8,d.B*1.72);g.fillStyle='#414b50';g.fillRect(-1,-d.B*.85,5,d.B*1.7);for(let i=0;i<5;i++){g.fillStyle=c.alive&&!c.lightsOff?'#fff7d4':'#685d40';g.fillRect(1,-d.B*.75+i*d.B*.375-2,4,4);}g.restore();}
+function v33LightNotice(v){const bar=svBarOn(v);return (bar||svSearchOn(v)?850:v.highBeam?680:440)*v33WeatherVision();}
+function v33PickupBar(g,c,d){if(c.spec.bodyClass!=='pickup'||c.barDetached||!!svBarItem(c))return;const p=d.project(d.lo-4,0,d.roof+2);g.save();g.transform(d.cp,-d.sp*d.sr,0,d.cr,p[0],p[1]);g.strokeStyle='#151a1d';g.lineWidth=3;g.strokeRect(-4,-d.B*.86,8,d.B*1.72);g.fillStyle='#414b50';g.fillRect(-1,-d.B*.85,5,d.B*1.7);for(let i=0;i<5;i++){g.fillStyle=svBarOn(c)?'#fff7d4':'#685d40';g.fillRect(1,-d.B*.75+i*d.B*.375-2,4,4);}g.restore();}
 function v33PickupFrame(g,c,d,x,z){const p=d.project(x,0,z);g.save();g.transform(d.cp,-d.sp*d.sr,0,d.cr,p[0],p[1]);g.strokeStyle='#263238';g.lineWidth=3;g.strokeRect(-11,-d.B*.63,22,d.B*1.26);g.beginPath();g.moveTo(-11,-d.B*.63);g.lineTo(11,d.B*.63);g.moveTo(-11,d.B*.63);g.lineTo(11,-d.B*.63);g.stroke();g.fillStyle='#515f62';g.fillRect(-7,-7,14,14);g.restore();}
 // Rasterise at the actual device-pixel density. Canvas shadowBlur is in device pixels,
  // not world units; the previous 1px/world-unit proposal changed blur at every zoom.
