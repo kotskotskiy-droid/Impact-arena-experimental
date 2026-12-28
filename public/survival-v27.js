@@ -3,7 +3,7 @@
 const SV27_DELIVERY_METERS=20000;
 function sv27StartDelivery(box){
  const r=customRun;if(!r?.survival||!box?.tanker||box.claimed)return;
- const next=r.map.objects.find(o=>o.type==='tunnel'&&o.target?.startsWith('sv-gen-'));
+ const next=r.map.v34ExitTarget?{target:r.map.v34ExitTarget}:r.map.objects.find(o=>o.type==='tunnel'&&o.target?.startsWith('sv-gen-'));
  if(!next){svMessage('Нет выхода на следующую территорию');return;}
  box.claimed=true;if(box.car)box.car.tankerDelivered=true;survLoot=survLoot.filter(q=>q!==box);r.svLootBox=null;customSaveRuntime();
  const oldPlayer=player,source=r.id,oldFuel=r.fuel;

@@ -120,7 +120,7 @@ function svPrepareMap(m){
 
 function svDrawRoadDetails(g,m){
  if(!m.procedural)return;if(m.v34Vector&&!m.highwayRoute){v34RoadDetails(g,m);return;}const d=mapDims(m),y=m.highwayY;
- if(m.highwayRoute){g.save();for(const off of [-180,-108,-36,36,108,180]){g.strokeStyle=Math.abs(off)===180?'#d9d7c3':'#c6c3a9';g.lineWidth=Math.abs(off)===180?3:2;g.setLineDash(Math.abs(off)===180?[]:[25,30]);g.beginPath();for(let yy=100;yy<d.h-80;yy+=20){const xx=svHighwayCenter(m,yy)+off;yy===100?g.moveTo(xx,yy):g.lineTo(xx,yy);}g.stroke();}g.restore();return;}
+ if(m.highwayRoute){g.save();for(const off of [-180,-108,-36,36,108,180]){g.strokeStyle=Math.abs(off)===180?'#d9d7c3':'#c6c3a9';g.lineWidth=Math.abs(off)===180?3:2;g.setLineDash(Math.abs(off)===180?[]:[25,30]);g.beginPath();for(let yy=100;yy<d.h-80;yy+=20){const xx=svHighwayCenter(m,yy)+off;if(m.tankerEvent&&off===-180&&v34TankerExitNear(m,yy)){g.moveTo(xx,yy);continue;}yy===100||(m.tankerEvent&&off===-180&&v34TankerExitNear(m,yy-20))?g.moveTo(xx,yy):g.lineTo(xx,yy);}g.stroke();}g.restore();return;}
  g.save();g.strokeStyle='#c8c5ac99';g.lineWidth=2;g.setLineDash([15,23]);for(const road of m.roads||[]){if(road.type!=='asphalt'||road.width>=190)continue;g.beginPath();road.p.forEach((p,i)=>i?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y));g.stroke();}g.restore();
  g.save();g.strokeStyle='#c4c1a5';g.lineWidth=2;g.setLineDash([24,28]);for(const yy of [y-35,y+35]){g.beginPath();g.moveTo(d.w*.02,yy);g.lineTo(d.w*.98,yy);g.stroke();}g.setLineDash([]);g.strokeStyle='#d7d5c0';g.lineWidth=3;
  for(const yy of [y-91,y+91]){g.beginPath();let a=d.w*.02;for(const j of m.junctions||[]){g.moveTo(a,yy);g.lineTo(j-85,yy);a=j+85;}g.moveTo(a,yy);g.lineTo(d.w*.98,yy);g.stroke();}

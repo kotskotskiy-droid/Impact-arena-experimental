@@ -2,6 +2,7 @@
 // All sources are prerecorded, compressed sound effects made for this project.
 const engineFiles=['e30','focus','volvo','tahoe','hilux','truck'];
 const skidFiles=['skidDry','skidScrub','skidSharp','tires'];
+const iaAudioNear=[],iaAudioNearDist=[];let iaAudioNearAt=-Infinity,iaAudioNearCars=null;
 let audioCtx=null,audioMaster=null,audioPreviewBus=null,audioBuffers={},audioLoading=null,audioVoices=new Map(),exhaustVoices=new Map(),tireVoice=null,previewVoice=null,previewSeq=0;
 function gameAudioStart(audition=false){
  if(!settings.soundEnabled&&audition!==true)return;
@@ -31,7 +32,7 @@ function disposeVoice(v){if(v){try{v.source.stop();}catch{}v.source.disconnect()
 function smoothAudio(param,v,rate=.10){param.setTargetAtTime(v,audioCtx.currentTime,rate);}
 function gameAudioQuiet(){if(audioMaster&&audioCtx)smoothAudio(audioMaster.gain,0,.04);}
 function gameAudioReset(){
- if(audioMaster)gameAudioQuiet();
+ if(audioMaster)gameAudioQuiet();iaAudioNear.length=iaAudioNearDist.length=0;iaAudioNearAt=-Infinity;iaAudioNearCars=null;
  for(const v of audioVoices.values())disposeVoice(v);audioVoices.clear();
  for(const v of exhaustVoices.values())disposeVoice(v);exhaustVoices.clear();
  disposeVoice(tireVoice);tireVoice=null;
@@ -69,9 +70,16 @@ function gameAudioUpdate(){
  smoothAudio(audioMaster.gain,active?settings.soundVolume/100*.84:0,.075);
  if(typeof highwaySirenAudio==='function')highwaySirenAudio(active);if(!active)return;
  let tire=0;
+ const survival=matchMode==='custom'&&customRun?.survival,near=survival?iaAudioNear:null;
+ if(near&&(iaAudioNearCars!==cars||audioCtx.currentTime>=iaAudioNearAt)){
+  iaAudioNearCars=cars;iaAudioNearAt=audioCtx.currentTime+.15;near.length=iaAudioNearDist.length=0;
+  for(const c of cars){if(c===player||!c.alive||c.testDummy||c.sv32Gone||c.tankerEscaped)continue;const dx=c.x-player.x,dy=c.y-player.y,d=dx*dx+dy*dy;let i=0;while(i<iaAudioNearDist.length&&iaAudioNearDist[i]<=d)i++;if(i>=4)continue;near.splice(i,0,c);iaAudioNearDist.splice(i,0,d);if(near.length>4)near.length=iaAudioNearDist.length=4;}
+  for(const pool of [audioVoices,exhaustVoices])for(const [id,v] of pool)if(id!==player.id&&!near.some(c=>c.id===id)){disposeVoice(v);pool.delete(id);}
+ }
  for(const c of cars){
+  if(near&&c!==player&&!near.includes(c))continue;
   const key=c.spec.engine||'e30',dist=Math.hypot(c.x-player.x,c.y-player.y);
-  const survival=matchMode==='custom'&&customRun?.survival,noise=survival?sv32Noise(c):1,att=c===player?1:Math.max(0,1-dist/(470*noise))**2*.48*(survival?sv32SoundFactor(c.x,c.y,player.x,player.y):1);
+  const noise=survival?sv32Noise(c):1,range=survival?110*SV32_M:470,fade=Math.max(0,1-dist/(range*noise)),att=c===player?1:survival?fade**1.5*.95*(fade>0?Math.max(.55,sv32SoundFactor(c.x,c.y,player.x,player.y)):0):fade**2*.48;
   let v=audioVoices.get(c.id),ex=exhaustVoices.get(c.id);
   if(v&&v.key!==key){disposeVoice(v);audioVoices.delete(c.id);v=null;}
   if(!v&&c.alive&&!c.testDummy&&att>.002){v=createVoice(key);if(v)audioVoices.set(c.id,v);}
@@ -80,7 +88,7 @@ function gameAudioUpdate(){
 
   const drivenSlip=c.spec.drive==='FWD'?(c.frontSlip||0):c.spec.drive==='RWD'?(c.rearSlip||0):Math.max(c.frontSlip||0,c.rearSlip||0);
   const rpm=Math.max(0,Math.min(1,(c.rpm||880)/(c.redline||7000)));
-  const pan=Math.max(-.8,Math.min(.8,(c.x-player.x)/420));
+  const pan=Math.max(-.8,Math.min(.8,survival?((c.x-player.x)*Math.cos(view.rotation||0)-(c.y-player.y)*Math.sin(view.rotation||0))/420:(c.x-player.x)/420));
   if(v){
    smoothAudio(v.source.playbackRate,key==='truck'?.72+rpm*.68:.62+rpm*1.08,.13);
    smoothAudio(v.gain.gain,c.alive?att*(.17+gas*.17+Math.min(speed/320,1)*.08):0,.12);

@@ -424,17 +424,54 @@ function v34Generate(id,from){const prev=customRun?.generated?.[from]||customRun
 function v34DrawRoads(g,m){const d=mapDims(m);g.fillStyle=MAP_SURFACES.grass[1];g.fillRect(0,0,d.w,d.h);g.save();g.lineCap='round';g.lineJoin='round';for(const r of [...m.roads].sort((a,b)=>(a.type==='asphalt')-(b.type==='asphalt'))){g.strokeStyle=r.type==='asphalt'?'#797b72':'#a08a66';g.lineWidth=r.width+12;g.beginPath();r.p.forEach((p,i)=>i?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y));g.stroke();g.strokeStyle=MAP_SURFACES[r.type][1];g.lineWidth=r.width;g.stroke();}g.restore();}
 function v34RoadDetails(g,m){g.save();g.lineJoin='round';g.strokeStyle='#c8c5ac88';g.lineWidth=2;g.setLineDash([18,27]);for(const r of m.roads){if(r.type!=='asphalt')continue;g.beginPath();r.p.forEach((p,i)=>i?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y));g.stroke();}g.restore();}
 function v34HighwayCenter(m,y){const d=mapDims(m),t=(y-(m.v34Offset||0))/1700,p=m.highwayCenter;const k=Math.floor(t),f=t-k,noise=i=>{const v=Math.sin(i*127.1+p.phase*311.7)*43758.5453;return (v-Math.floor(v))*2-1;};return d.w*.5+165*lerp(noise(k),noise(k+1),f*f*(3-2*f));}
-function v34HighwayRows(m){const d=mapDims(m);m.roads=[{type:'asphalt',width:380,p:Array.from({length:Math.ceil(d.h/32)+1},(_,i)=>({x:v34HighwayCenter(m,i*32),y:i*32}))}];v34RoadInvalidate(m);m.cells.fill('grass');v34Raster(m);}
-function v34HighwayObjects(m,y0,y1){for(let y=y0;y<y1;y+=72){for(const s of [-1,1]){const x=v34HighwayCenter(m,y),dx=v34HighwayCenter(m,y+10)-v34HighwayCenter(m,y-10);sv32Obj(m,'barrier',x+s*242,y,Math.atan2(20,dx)*180/Math.PI);}}for(let y=y0+230;y<y1-100;y+=svInt(320,580)){if(iaGameRand()<.6)sv32Obj(m,svPick(['wreck','cone','truckBox']),v34HighwayCenter(m,y)+(iaGameRand()<.5?-1:1)*170,y,90);}}
+function v34HighwayRows(m){const d=mapDims(m);m.roads=[{type:'asphalt',width:380,p:Array.from({length:Math.ceil(d.h/32)+1},(_,i)=>({x:v34HighwayCenter(m,i*32),y:i*32}))}];if(m.tankerEvent)for(const o of m.objects)if(o.v34TankerExit){const y=o.y,c=v34HighwayCenter(m,y+160);m.roads.push({type:'asphalt',width:112,p:[{x:c-100,y:y+160},{x:v34HighwayCenter(m,y+80)-215,y:y+80},{x:o.x,y}]});}v34RoadInvalidate(m);m.cells.fill('grass');v34Raster(m);}
+function v34HighwayObjects(m,y0,y1){for(let y=y0;y<y1;y+=72){for(const s of [-1,1]){if(m.tankerEvent&&s<0&&v34TankerExitNear(m,y))continue;const x=v34HighwayCenter(m,y),dx=v34HighwayCenter(m,y+10)-v34HighwayCenter(m,y-10);sv32Obj(m,'barrier',x+s*242,y,Math.atan2(20,dx)*180/Math.PI);}}for(let y=y0+230;y<y1-100;y+=svInt(320,580)){if((!m.tankerEvent||!v34TankerExitNear(m,y))&&iaGameRand()<.6)sv32Obj(m,svPick(['wreck','cone','truckBox']),v34HighwayCenter(m,y)+(iaGameRand()<.5?-1:1)*170,y,90);}}
 function v34HighwayInit(m,id,from){m.v34Highway=true;m.v34Vector=true;m.v34Offset=0;m.v34ExitTarget='sv-gen-'+((Number(id.split('-').at(-1))||2)+1);m.objects=m.objects.filter(o=>o.type==='tunnel'&&o.target===from);const d=mapDims(m),back=m.objects[0];back.x=v34HighwayCenter(m,back.y);back.v34Locked=true;m.spawn={x:back.x,y:back.y-100};const z=m.zones[0],y=back.y-(m.encounter.flee?450:20),x=v34HighwayCenter(m,y);Object.assign(z,{x:x-145,y:y-60,home:{x,y}});v34HighwayRows(m);v34HighwayObjects(m,80,d.h-280);return m;}
+// Tanker pursuit uses the existing bounded road window, with global route coordinates.
+const V34_TANKER_EXIT=2000*SV32_M;
+function v34TankerExitNear(m,y){const progress=m.v34TankerStart+m.v34Offset-y,k=Math.round(progress/V34_TANKER_EXIT);return k>=1&&Math.abs(progress-k*V34_TANKER_EXIT)<245;}
+function v34TankerExits(m){
+ const d=mapDims(m),origin=m.v34TankerStart+m.v34Offset;
+ m.objects=m.objects.filter(o=>!o.v34TankerExit&&!o.v34ExitSign&&!(o.type==='barrier'&&o.x<v34HighwayCenter(m,o.y)&&v34TankerExitNear(m,o.y)));
+ const first=Math.max(1,Math.ceil((origin-d.h+220)/V34_TANKER_EXIT)),last=Math.floor((origin-100)/V34_TANKER_EXIT);
+ for(let k=first;k<=last;k++){const y=origin-k*V34_TANKER_EXIT,x=v34HighwayCenter(m,y)-550;
+  m.objects.push({id:m.id+'-exit-'+k,type:'tunnel',x,y,rot:0,role:'none',target:m.v34ExitTarget,name:'Выход · '+(k*2)+' км',v34TankerExit:true});
+  m.objects.push({id:m.id+'-sign-'+k,type:'sign',x:v34HighwayCenter(m,y+235)-184,y:y+235,rot:0,role:'none',target:'',name:'Выход налево',v34ExitSign:true});
+ }
+}
+function v34TankerInit(m,id,from){
+ m.tankerEvent=true;m.v34Highway=true;m.v34Vector=true;m.v34Offset=0;m.v34ExitTarget='sv-gen-'+Number(id.split('-').at(-1));m.zones=[];
+ const back=m.objects.find(o=>o.type==='tunnel'&&o.target===from);m.objects=back?[back]:[];const d=mapDims(m);
+ const y=d.h-190,x=v34HighwayCenter(m,y);m.spawn={x,y};m.v34TankerStart=y;
+ if(back){back.x=v34HighwayCenter(m,back.y);back.v34Locked=true;}
+ v34TankerExits(m);v34HighwayObjects(m,80,d.h-280);v34HighwayRows(m);return m;
+}
+function v34TankerEscape(m,c){
+ m.v34TankerEscaped=true;m.v34TankerRemote=null;c.tankerEscaped=true;c.alive=false;cars=cars.filter(v=>v!==c);
+ notify('СБЕЖАЛ\nВыход ищи слева по знаку',6500);
+}
+function v34TankerTick(m,dt){
+ if(m.v34TankerEscaped)return;
+ let remote=m.v34TankerRemote,c=remote?.car||cars.find(v=>v.tanker);
+ if(!c||c.tankerStopped||!c.alive)return;
+ if(remote){remote.y-=remote.speed*dt;const y=remote.y+m.v34Offset,x=v34HighwayCenter(m,y);
+  if(player.y>y&&Math.hypot(player.x-x,player.y-y)>=V34_TANKER_EXIT){v34TankerEscape(m,c);return;}
+  // Restore the same truck with its damage and driver health as the road window catches up.
+  if(y>650&&y<H-200){const a=Math.atan2(-100,v34HighwayCenter(m,y-100)-x);Object.assign(c,{x,y,a,vx:Math.cos(a)*remote.speed,vy:Math.sin(a)*remote.speed});c.spawn={x,y,a};cars.push(c);m.v34TankerRemote=null;}
+ }else{
+  if(player.y>c.y&&Math.hypot(player.x-c.x,player.y-c.y)>=V34_TANKER_EXIT){v34TankerEscape(m,c);return;}
+  if(c.y<550&&c.vy<-15){m.v34TankerRemote={car:c,y:c.y-m.v34Offset,speed:Math.max(15,-c.vy)};cars=cars.filter(v=>v!==c);}
+ }
+}
 function v34Repaint(m){const d=mapDims(m),s=Math.min(1,3072/Math.max(d.w,d.h)),g=background.getContext('2d');g.setTransform(s,0,0,s,0,0);v34DrawRoads(g,m);sv29PaintTerrain(g,m);if(m.v34Highway)svDrawRoadDetails(g,m);else v34RoadDetails(g,m);g.strokeStyle='#a6a497';g.lineWidth=5;g.strokeRect(M,M,W-2*M,H-2*M);}
-function v34HighwayTick(r){const m=r.map;if(!m.v34Highway)return;const living=cars.filter(c=>c.faction==='highway'&&c.alive);if(!m.v34Won&&Math.min(player.y,...living.map(c=>c.y+700))<1100&&player.y<H-1500){const dy=1280;const shift=o=>{if(o&&Number.isFinite(o.y))o.y+=dy;};for(const list of [cars,pickups,particles,skids,looseParts,survShots,survFx,survLoot,m.objects,r.sv32Flares||[]])for(const o of list){if(list===survLoot&&o.car)continue;shift(o);}for(const c of cars){if(c.spawn)shift(c.spawn);if(c.ai){c.ai.homeY+=dy;}delete c.v33Nav;}view.cy+=dy;m.v34Offset+=dy;m.objects=m.objects.filter(o=>o.y<H-50);v34HighwayObjects(m,80,dy+70);v34HighwayRows(m);delete m.sv29Terrain;obstacles=m.objects.filter(o=>o.type!=='tunnel').flatMap(sv25Obstacles);r.v33Nav=null;r.seenCars?.clear();sv32LightCache.stamp=-1;v34InvalidateCache();const d=mapDims(m),set=r.discovered[r.id];if(set)r.discovered[r.id]=new Set([...set].map(i=>i+dy/MAP_CELL*d.cols).filter(i=>i<d.rows*d.cols));v34Repaint(m);}
+function v34HighwayTick(r,dt){const m=r.map;if(!m.v34Highway)return;const living=m.tankerEvent?[]:cars.filter(c=>c.faction==='highway'&&c.alive);if((m.tankerEvent||!m.v34Won)&&Math.min(player.y,...living.map(c=>c.y+700))<1100&&player.y<H-1500){const dy=1280;const shift=o=>{if(o&&Number.isFinite(o.y))o.y+=dy;};for(const list of [cars,pickups,particles,skids,looseParts,survShots,survFx,survLoot,m.objects,r.sv32Flares||[]])for(const o of list){if(list===survLoot&&o.car)continue;shift(o);}for(const c of cars){if(c.spawn)shift(c.spawn);if(c.ai){c.ai.homeY+=dy;}delete c.v33Nav;}view.cy+=dy;m.v34Offset+=dy;m.objects=m.objects.filter(o=>o.y<H-50);if(m.tankerEvent)v34TankerExits(m);v34HighwayObjects(m,80,dy+70);v34HighwayRows(m);delete m.sv29Terrain;obstacles=m.objects.filter(o=>o.type!=='tunnel').flatMap(sv25Obstacles);r.v33Nav=null;r.seenCars?.clear();sv32LightCache.stamp=-1;v34InvalidateCache();const d=mapDims(m),set=r.discovered[r.id];if(set)r.discovered[r.id]=new Set([...set].map(i=>i+dy/MAP_CELL*d.cols).filter(i=>i<d.rows*d.cols));v34Repaint(m);}
+ if(m.tankerEvent){v34TankerTick(m,dt);return;}
  if(!living.length&&!m.v34Won){m.v34Won=true;const y=Math.max(120,player.y-550);sv32Obj(m,'tunnel',v34HighwayCenter(m,y),y,90,{target:m.v34ExitTarget,name:'Следующая территория'});for(const o of m.objects)delete o.v34Locked;notify('БИТВА ВЫИГРАНА · ТОННЕЛЬ ОТКРЫТ');}}
 function v34Bigfoot(c,dt){const path=customRun.map.sv32Path;if(c.sv32Corner)return {gas:0,brake:1,steer:0};let q=path[c.sv32PathIndex];if(!q)return {gas:0,brake:1,steer:0};if(Math.hypot(c.x-q.x,c.y-q.y)<(c.sv32PathIndex===path.length-1?42:90)){c.sv32PathIndex++;q=path[c.sv32PathIndex];if(!q){c.sv32Corner=true;return {gas:0,brake:1,steer:0};}}return v33NavSteer(c,q.x,q.y,dt,{speed:Math.hypot(c.x-player.x,c.y-player.y)<350?180:115,avoidCars:false});}
 function v34Cash(){if(!player.alive)return;for(const p of survLoot){if(p.cash>0&&survLootDistance(p)<90){customRun.money=(customRun.money||0)+p.cash;p.cash=0;}}}
 // Item catalogue is data-driven; tapping a slot never buys or equips automatically.
 let v34Slot=null;
-function v34Compatible(i){return !!v34Slot&&!!survDef(i)?.slots.includes(v34Slot);}
+function v34Compatible(i){return !!v34Slot&&svSlotAllowed(svCurrent(),v34Slot,i);}
 function v34SelectSlot(slot){v34Slot=slot;svSelected=null;const role=customServiceObject?.role;if(svTargetKind==='loot')svSource='loot';else if(role==='shop'||role==='garage'||customRun.root===SURV_RANGE||svPage==='bots'){if(!['warehouse','arsenal'].includes(svSource)||!customRun[svSource]?.some(v34Compatible))svSource='catalog';}else svSource='cargo';svFilter='all';svScroll.source=0;const e=$('svSourceScroll');if(e)e.scrollTop=0;svRender();}
 function v34Num(n){return Number(n.toFixed(2)).toLocaleString('ru-RU',{maximumFractionDigits:2});}
 function v34Info(item){const d=survDef(item);if(!d)return;const overlay=document.createElement('div');overlay.id='v34ItemInfo';overlay.className='v34-item-overlay';overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');const box=svNode('section','v34-item-box','',overlay);const head=svNode('div','v34-item-head','',box);svNode('h3','',d.name,head);const close=svNode('button','','×',head);close.setAttribute('aria-label','Закрыть');close.onclick=()=>overlay.remove();const image=svNode('canvas','','',box);image.width=112;image.height=82;image.getContext('2d').drawImage(svIcon(item.id),0,0);svNode('p','',String(d.desc||'').replace(/Брут(?!альность)/g,'Брутальность'),box);

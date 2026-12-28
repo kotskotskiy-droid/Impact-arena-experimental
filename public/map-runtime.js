@@ -3,8 +3,8 @@
 // normal arena match, and map transitions retain the test car and inventory.
 let customRun=null,customServiceOpen=false,customServiceObject=null;
 const CUSTOM_FUEL={coupe:55,sedan:60,wagon:65,suv:85,pickup:75,van:80,hatch:45,budget:45,special:100};
-const customService=document.createElement('section');customService.id='customService';customService.hidden=true;customService.innerHTML='<div class="cs-panel"><h2 id="csTitle"></h2><p id="csStats"></p><div id="csBody"></div><button id="csBack" class="me-good">Продолжить движение</button></div>';document.body.appendChild(customService);
-$('csBack').onclick=closeCustomService;
+const customService=document.createElement('section');customService.id='customService';customService.hidden=true;customService.innerHTML='<div class="cs-panel"><button id="csClose" type="button" aria-label="Закрыть заправку" hidden>×</button><h2 id="csTitle"></h2><p id="csStats"></p><div id="csBody"></div><button id="csBack" class="me-good">Продолжить движение</button></div>';document.body.appendChild(customService);
+$('csBack').onclick=closeCustomService;$('csClose').onclick=closeCustomService;
 function customCapacity(){if(customRun?.survival&&player?.equipment)return survCapacity(player);return CUSTOM_FUEL[player.spec.bodyClass]||60;}
 function customStats(){const r=customRun;return 'Бак '+r.fuel.toFixed(1)+' / '+customCapacity()+' л · Канистра '+(r.canister==null?'нет':r.canister.toFixed(1)+' / 20 л')+' · Кузов '+Math.ceil(player.hp)+'% · Шины '+Math.round(r.tires)+'%';}
 function startCustomTest(id,survival=false,editor=true){
@@ -100,7 +100,7 @@ function tickCustomMap(dt){
   let sub=iaPerfPhaseStart();sv25Tick(dt);iaPerfUpdateEnd(17,sub);
   sub=iaPerfPhaseStart();v34DriverTick(dt);iaPerfUpdateEnd(18,sub);
   sub=iaPerfPhaseStart();if(iaOptCombat){v34BeginPass();try{survCombatTick(dt,control);}finally{v34EndPass();}}else survCombatTick(dt,control);iaPerfUpdateEnd(19,sub);
-  sub=iaPerfPhaseStart();sv27Tick(dt);v34Cash();v34HighwayTick(r);iaPerfUpdateEnd(20,sub);
+  sub=iaPerfPhaseStart();sv27Tick(dt);v34Cash();v34HighwayTick(r,dt);iaPerfUpdateEnd(20,sub);
  }iaPerfUpdateEnd(6,iaUp);iaUp=iaPerfPhaseStart();
  for(const q of pickups)if(Math.hypot(p.x-q.x,p.y-q.y)<42&&customPickup(q))q.life=0;if(!iaOptAllocs||pickups.some(q=>!(q.life>0)))pickups=pickups.filter(q=>q.life>0);iaPerfUpdateEnd(11,iaUp);iaUp=iaPerfPhaseStart();updateDebris(dt);iaPerfUpdateEnd(7,iaUp);iaUp=iaPerfPhaseStart();
  if(r.parts.includes('Армор'))p.armorUntil=clock+.2;
@@ -124,7 +124,7 @@ function drawCustomMinimap(g,s,ox,oy,cachedBase=false){
 }
 function csButton(label,action,parent=$('csBody')){const b=document.createElement('button');b.textContent=label;b.onclick=action;parent.appendChild(b);return b;}
 function csText(text,parent=$('csBody')){const p=document.createElement('p');p.textContent=text;parent.appendChild(p);}
-function csClear(title){customService.classList.remove('sv-inventory');$('csTitle').textContent=title;$('csStats').textContent=customStats();$('csBody').replaceChildren();}
+function csClear(title){$('csClose').hidden=customServiceObject?.role!=='fuel';customService.classList.remove('sv-inventory');$('csTitle').textContent=title;$('csStats').textContent=customStats();$('csBody').replaceChildren();}
 function closeCustomService(){if(!customServiceOpen)return;$('v34ItemInfo')?.remove();customServiceOpen=false;customService.hidden=true;customService.classList.remove('sv-inventory');customServiceObject=null;state='playing';clearInput();prev=performance.now();accum=0;gameAudioStart();}
 function openCustomService(o){customServiceObject=o;customServiceOpen=true;customService.hidden=false;state='custom-service';player.vx=player.vy=0;clearInput();gameAudioQuiet();showCustomService();}
 function csPercent(label,fn){

@@ -11,6 +11,7 @@ function sv25Shape(o){const r=MAP_OBJECTS[o.type]?.[1]||48;return o.role==='fuel
 function sv25Local(o,x,y){const a=(o.rot||0)*Math.PI/180,co=Math.cos(a),si=Math.sin(a),dx=x-o.x,dy=y-o.y;return {x:dx*co+dy*si,y:-dx*si+dy*co};}
 function sv25Inside(o,c){const b=sv25Shape(o);if(!b)return false;const p=sv25Local(o,c.x,c.y);return Math.abs(p.x)<b.w&&p.y>-b.h&&p.y<b.h+(b.kind==='garage'?37:0);}
 function sv25Obstacles(o){
+ if(o.v34ExitSign)return [];
  if(o.type==='bush')return [{x:o.x,y:o.y,r:51,visionR:51,noCollision:true,custom:true,object:o}];
  const b=sv25Shape(o);if(!b||b.kind==='shop')return [svObstacle(o)];
  const a=(o.rot||0)*Math.PI/180,co=Math.cos(a),si=Math.sin(a);
@@ -57,7 +58,7 @@ function sv25Prepare(m){if(!m.procedural){if(m.id===SURV_CITY&&iaGameRand()<.10)
  else{m.plot='Брошенный груз';m.objects.push({id:uid(),type:'truckBox',...anchor,rot:40,role:'none'});m.objects.push({id:uid(),type:'repair',x:anchor.x-90,y:anchor.y+70,rot:0,role:'none'});}
  return m;
 }
-function sv25Transition(id){const r=customRun;if(r.hostage?.state==='escort'||r.map.hostage&&!['declined','rescued'].includes(r.map.hostage.state)||r.map.mystery)return id;if(!id.startsWith('sv-gen-')||r.zoneCache?.[id]||r.map.bossSpawn||r.map.tankerEvent||r.map.storyPeople?.some(p=>!p.dead&&!p.inCar)||r.map.plot==='Укреплённая территория'||iaGameRand()>=.15)return id;const depth=Number(id.split('-').at(-1)),key='sv-highway-tanker-'+depth;const m=svGenerateHighway(key,r.id);m.name='Шоссе · Цистерна';m.tankerEvent=true;m.zones=[];m.objects.find(o=>o.type==='tunnel'&&o.target!==r.id).target=id;r.generated[key]=m;const exit=r.map.objects.find(o=>o.type==='tunnel'&&o.target===id);if(exit)exit.target=key;const destination=r.generated[id];const back=destination?.objects.find(o=>o.type==='tunnel'&&o.target===r.id);if(back)back.target=key;return key;}
+function sv25Transition(id){const r=customRun;if(r.hostage?.state==='escort'||r.map.hostage&&!['declined','rescued'].includes(r.map.hostage.state)||r.map.mystery)return id;if(!id.startsWith('sv-gen-')||r.zoneCache?.[id]||r.map.bossSpawn||r.map.tankerEvent||r.map.storyPeople?.some(p=>!p.dead&&!p.inCar)||r.map.plot==='Укреплённая территория'||iaGameRand()>=.15)return id;const depth=Number(id.split('-').at(-1)),key='sv-highway-tanker-'+depth;const m=svGenerateHighway(key,r.id);m.name='Шоссе · Цистерна';m.tankerEvent=true;m.zones=[];m.v34ExitTarget=id;r.generated[key]=m;const exit=r.map.objects.find(o=>o.type==='tunnel'&&o.target===id);if(exit)exit.target=key;const destination=r.generated[id];const back=destination?.objects.find(o=>o.type==='tunnel'&&o.target===r.id);if(back)back.target=key;return key;}
 function sv25TestTank(){const r=customRun;if(r.root!==SURV_RANGE)return;const old=cars.find(v=>v.bossTank);if(old){cars=cars.filter(v=>v!==old);survLoot=survLoot.filter(v=>v.car!==old);return;}const m=r.map;m.bossSpawn={x:Math.min(W-120,player.x+300),y:Math.min(H-120,player.y+210)};sv25Enter(m,false);delete m.bossSpawn;}
 function sv25Enter(m,saved){player.svVisionCache=null;if(saved)return;
  if(m.bossSpawn){const p=m.bossSpawn,c=makeCar(90,p.x,p.y,0,'pickup');c.bossTank=true;c.spec={...c.spec,model:'Танк',length:108,width:62,mass:22000,armor:1};c.hp=c.maxHp=99;c.color='#626d47';c.turretA=0;c.nextTankShot=clock+5;c.lightsOff=true;survEquip(c);c.spec={...c.spec,length:108,width:62,mass:22000,armor:1};cars.push(c);shake=16;notify('ЗЕМЛЯ ДРОЖИТ · ТАНК');}
@@ -76,7 +77,7 @@ function sv25PropHit(o,n){if(!o||o.role!=='fuel'||o.destroyed)return;o.integrity
 function sv25HitPerson(p,n){p.hp-=n;if(p.hp<=0){p.dead=true;const c=cars.find(v=>v.id===p.car);if(c){c.alive=false;c.hp=0;}spark(p.x,p.y,3,'#c8946b',15);}}
 function sv25TankerControl(c,dt){
  if(c.tankerStopped)return {gas:0,brake:0,steer:0};
- const m=customRun.map;if(c.y<180){c.alive=false;c.tankerEscaped=true;notify('ЦИСТЕРНА УШЛА');return {gas:0,brake:0,steer:0};}
+ const m=customRun.map;
  // Follow the continuous asphalt centreline with the normal tyre/collision physics.
  // Generic off-road route finding uses passenger-car clearance and can keep the long truck reversing.
  const speed=Math.hypot(c.vx,c.vy),look=clamp(110+speed*.55,110,245),y=Math.max(100,c.y-look),x=svHighwayCenter(m,y);

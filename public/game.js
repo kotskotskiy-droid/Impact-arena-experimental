@@ -150,7 +150,7 @@ addEventListener('touchend',e=>{if(e.touches.length===0&&heldPointers.size){held
 addEventListener('contextmenu',e=>{if(e.target.closest?.('#controls'))e.preventDefault();});
 addEventListener('blur',()=>{clearInput();if(state==='playing')openMenu('pause');});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&state==='playing')openMenu('pause');});
-function notify(message){$('toast').textContent=message;$('toast').style.opacity=1;toastUntil=performance.now()+1700;}
+function notify(message,duration=1700){$('toast').textContent=message;$('toast').style.opacity=1;toastUntil=performance.now()+duration;}
 function spark(x,y,n,color='#ffbd62',power=140){for(let i=0;i<n;i++){let a=iaVfxRand()*TAU,v=power*(.25+iaVfxRand());particles.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:.22+iaVfxRand()*.5,max:.72,color,size:1+iaVfxRand()*3,smoke:false});}}
 function smoke(x,y){particles.push({x,y,vx:(iaVfxRand()-.5)*30,vy:(iaVfxRand()-.5)*30,life:.7,max:.7,color:'#9bb1bc',size:5+iaVfxRand()*7,smoke:true});}
 const tireCloud=document.createElement('canvas');tireCloud.width=tireCloud.height=64;

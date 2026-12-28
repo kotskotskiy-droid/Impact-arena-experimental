@@ -34,6 +34,13 @@ const SURV_CARGO={hatch:3,coupe:2,sedan:4,wagon:6,suv:5,pickup:7,van:10,budget:4
 const SURV_SLOTS={left:'Левое крыло',right:'Правое крыло',roof:'Крыша',front:'Передняя броня',rear:'Задняя броня',sideL:'Левый борт',sideR:'Правый борт',engine:'Двигатель',gearbox:'КПП',wheels:'Колёса',drive:'Приводы',radar1:'Радар врагов / АЗС',radar2:'Радар бонусов / магазинов',radar3:'Радар гаражей / тоннелей',sight:'Прицел · капот',locator:'Локатор · зад',battery:'Аккумулятор',tank:'Бензобак'};
 const SURV_ITEMS={};
 function si(id,name,cat,slots,desc,extra={}){SURV_ITEMS[id]={id,name,cat,slots,desc,...extra};}
+si('roofRack','Путишественник','parts',['roof'],'Багажник на крыше · +2 ячейки',{rackSlots:2});
+si('deckRack','Деревенщина','parts',['trunkWeapon'],'Багажник на крышке багажника · +2 ячейки',{rackSlots:2});
+function svExteriorTrunk(c){return ['coupe','sedan'].includes(c.spec.bodyClass);}
+function svBaseCargo(c){return SURV_CARGO[c.spec.bodyClass]||4;}
+function svRackRanges(c){let start=svBaseCargo(c);const result={};for(const slot of ['roof','trunkWeapon']){const n=SURV_ITEMS[c.equipment?.[slot]?.id]?.rackSlots||0;if(n){result[slot]={start,n};start+=n;}}return result;}
+function svCargoLabel(c,index){const ranges=svRackRanges(c);for(const slot of ['roof','trunkWeapon']){const r=ranges[slot];if(r&&index>=r.start&&index<r.start+r.n)return (slot==='roof'?'Крыша ':'Деревенщина ')+(index-r.start+1);}return 'Ячейка '+(index+1);}
+function svSlotAllowed(c,slot,item){const d=survDef(item);if(!d?.slots.includes(slot))return false;if(slot==='trunkFrame')return !svExteriorTrunk(c);if(slot==='trunkWeapon'&&item.id==='deckRack')return svExteriorTrunk(c);return true;}
 const wing=['left','right'];
 si('lightbar','Люстра LED','parts',['roof'],'Дальность и ширина света ночью · вместо супероружия');
 si('shotgun','Дробовик','weapon',wing,'6 патронов · перезарядка по 1 / 0,5 с',{ammo:'shell',mag:6,delay:.65,reload:.5,range:185,spread:.25,damage:13,pellets:7,single:true});

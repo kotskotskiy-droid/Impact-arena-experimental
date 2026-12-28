@@ -128,8 +128,9 @@ function svEnvironmentRender(g,now){v33Atmosphere(g,now);}
 function svFrameMove(c,from,to,item,old){
  if(!item||!svAccept(to,item)){svMessage('Слот для рамки не подходит');return false;}
  if(to.slot==='trunkFrame'){
+  if(svExteriorTrunk(c)){svMessage('В этом кузове оружие крепится на крышке багажника');return false;}
   if(old){svMessage('Рамка уже установлена');return false;}
-  const free=c.cargo.map((v,i)=>!v||from.kind==='cargo'&&from.index===i?i:-1).filter(i=>i>=0);
+  const free=c.cargo.map((v,i)=>i<svBaseCargo(c)&&(!v||from.kind==='cargo'&&from.index===i)?i:-1).filter(i=>i>=0);
   if(free.length<2){svMessage('Нужно две свободные ячейки багажника');return false;}
   if(from.kind!=='catalog')svSet(from,null,c);c.equipment.trunkFrame=item;for(const i of free.slice(0,2))c.cargo[i]=survItem('trunkReserved');return true;
  }
@@ -161,7 +162,7 @@ function svGenerateHighway(id,from){const depth=Number(id.split('-').at(-1))||2,
  for(let y=250;y<d.h-250;y+=68){for(const side of [-1,1]){if(iaGameRand()<.13)continue;const dy=center(y+10)-center(y-10),ang=(Math.PI/2-Math.atan2(dy,20))*180/Math.PI;obj('barrier',center(y)+side*247,y,ang);}}
  for(let y=350;y<d.h-300;y+=svInt(280,510)){const s=iaGameRand()<.5?-1:1;obj(svPick(['wreck','truckBox','caboverTank','cone']),center(y)+s*svRand(165,200),y,90);}
  const flee=iaGameRand()<.5,y=flee?sy-400:sy-30,home={x:center(y),y};m.encounter={flee,pair:svPick([['coupe','180sx'],['van','sedan'],['pickup','coupe'],['suv','206']])};
- m.zones.push({id:'highway-pair',faction:'highway',x:home.x-145,y:home.y-60,w:290,h:120,count:2,strength:1,vision:850,home});return id.includes('tanker')?m:v34HighwayInit(m,id,from);
+ m.zones.push({id:'highway-pair',faction:'highway',x:home.x-145,y:home.y-60,w:290,h:120,count:2,strength:1,vision:850,home});return id.includes('tanker')?v34TankerInit(m,id,from):v34HighwayInit(m,id,from);
 }
 function svHighwayCenter(m,y){if(m.v34Highway)return v34HighwayCenter(m,y);const d=mapDims(m),p=m.highwayCenter;return d.w*.5+p.bend*Math.sin(y/d.h*TAU*.8+p.phase);}
 function svHighwayAI(c,dt){
