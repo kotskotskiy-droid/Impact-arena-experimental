@@ -15,7 +15,7 @@ function sv27StartDelivery(box){
   const keys=Object.keys(VEHICLES);const v=makeCar(200+i,ROAD_START-gap,roadY(ROAD_START-gap,lane),0,VEHICLES[key]?key:keys.find(k=>VEHICLES[k].bodyClass==='sedan')||keys[0]);
   v.color=['#a64037','#625b51','#332e38'][i];v.vx=205;v.spawnShield=0;return {car:v,phase:'chase',gun:i===2,aim:0,ramAt:clock+3+i*2};
  });
- cars=[player,...chasers.map(q=>q.car)];h.delivery={source,next:next.target,oldPlayer,oldFuel,box,chasers,hits:0,phase:'drive',tracers:[],sceneTime:0};r.hour=(r.hour+.02)%24;
+ cars=[player,...chasers.map(q=>q.car)];h.delivery={source,next:next.target,oldPlayer,oldFuel,box,chasers,hits:0,phase:'drive',tracers:[],sceneTime:0};svAdvanceHour(r,.02);
  highwayGenerate(ROAD_START+2500);updateCamera(1,true);notify('ПЕРЕГОН ЦИСТЕРНЫ · 20 КМ');updateHUD();
 }
 function sv27DeliveryHUD(h){
@@ -25,7 +25,7 @@ function sv27DeliveryHUD(h){
 function sv27DeliveryTick(dt){
  const h=highway,d=h.delivery,p=player;if(h.ended)return;d.tracers=d.tracers.filter(t=>(t.life-=dt)>0);h.seconds+=dt;
  if(d.phase==='cutscene'){sv27DeliveryScene(dt);return;}
- customRun.hour=(customRun.hour+dt/120)%24;
+ svAdvanceHour(customRun,dt/120);
  const ctrl={...mergedInput(),boost:false};drive(p,ctrl,dt);const n=Math.hypot(p.vx,p.vy),cap=111/SPEED_KMH;if(n>cap){p.vx*=cap/n;p.vy*=cap/n;}updateHighwayTrailer(p,dt);engineSmoke(p,dt);tickVehicleExtras(p,dt);
  h.maxX=Math.max(h.maxX,p.x);h.distance=(h.maxX-h.start)*SPEED_KMH/3.6;highwayGenerate(h.maxX+2300);highwayGenerateHeals(h,h.maxX+3000);
  for(const t of h.traffic){t.cool=Math.max(0,t.cool-dt);if(t.alive)highwayTrafficStep(t,h,dt);else{t.vx*=Math.exp(-3*dt);t.vy*=Math.exp(-3*dt);t.x+=t.vx*dt;t.y+=t.vy*dt;}updateHighwayTrailer(t,dt);highwayTrafficContact(p,t);}

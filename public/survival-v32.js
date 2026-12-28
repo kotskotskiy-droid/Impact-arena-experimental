@@ -16,18 +16,19 @@ function sv32Emitters(c){
   if(c.tankerEscaped)return out;
   // Truck art: cab front +92, lamp centres y +/-13. No pickup roof bar.
   for(const side of [-1,1]){
-   if(c.alive&&!c.lightsOff)lamp(91,side*13,side*.035,reach,c.highBeam?a*.82:a,'#eaf5ff',.96);
+   if(c.alive&&!c.lightsOff)lamp(91,side*13,0,reach,c.highBeam?a*.82:a,'#eaf5ff',.86);
    const brake=c.brakeLights||0;if(c.alive&&(!c.lightsOff||brake>.05))lamp(-91,side*14,Math.PI,brake>.1?65:45,.68,'#ff4341',.55+brake*.35);
   }return out;
  }
  const d=sprungGeometry(c);
  if(c.alive&&!c.lightsOff){
-  for(const side of [-1,1]){const p=d.project(d.L-1,side*d.B*.73,d.belt);lamp(p[0],p[1],side*.035,reach,c.highBeam?a*.82:a,c.sv32Chupa?'#ff2724':'#eaf5ff',.96);}
+  for(const side of [-1,1]){const p=d.project(d.L-1,side*d.B*.73,d.belt);lamp(p[0],p[1],c.spec.drive==='AWD'?0:side*.035,reach,c.spec.drive==='AWD'?(c.highBeam?a*.82:a)*.88:c.highBeam?a*.82:a,c.sv32Chupa?'#ff2724':'#eaf5ff',c.spec.drive==='AWD'?.86:.96);}
  }
  if(svBarOn(c)){
   const id=svBarItem(c)?.id,extra=!!id,yellow=id==='fogBar',r=reach*(yellow&&svWeather()==='fog'?2.7:extra?2.35:1.65);
   const mount=c.equipment?.rackBar===svBarItem(c)&&extra?svMount(c,'rackBar',d):null;
-  for(let i=0;i<3;i++){const f=i-1,p=d.project(mount?mount.x:extra&&c.spec.bodyClass!=='pickup'?d.rhi-4:d.lo-4,mount?f*20*mount.sy:f*d.B*.78,mount?mount.z:d.roof+2);lamp(p[0],p[1],f*.22,r*(1-Math.abs(f)*.14),.40,yellow?'#ffd25a':'#e9f7ff',.86);}
+  if(!extra){const p=d.project(d.lo-4,0,d.roof+2);lamp(p[0],p[1],0,r,.48,'#e9f7ff',.88);}
+  else for(let i=0;i<3;i++){const f=i-1,p=d.project(mount?mount.x:extra&&c.spec.bodyClass!=='pickup'?d.rhi-4:d.lo-4,mount?f*20*mount.sy:f*d.B*.78,mount?mount.z:d.roof+2);lamp(p[0],p[1],f*.10,r*(1-Math.abs(f)*.14),.40,yellow?'#ffd25a':'#e9f7ff',.68);}
  }
  if(svSearchOn(c))for(const slot of SV_SEEK_SLOTS){if(c.equipment[slot]?.id!=='searchlight'||!svHasRack(c,svRackParent(slot)))continue;const m=svSearchMount(c,slot,d),p=d.project(m.x+Math.cos(m.dir)*4,m.y+Math.sin(m.dir)*4,m.z);lamp(p[0],p[1],m.dir,460*sv29WeatherVision(),.24,'#eefaff',.94);}
  const hazard=!c.alive&&Math.floor(clock*2.5)%2===0,brake=c.brakeLights||0;
@@ -112,7 +113,26 @@ for(const [id,name,slot] of [['chupaFront','Клыки ЧупаКаприса ·
 function sv32Brut(c){const e=c.equipment||{},w={shotgun:5,sawn:20,pistol:1,rifle:6,sniper:10,smg:3},a={hardhead:2,rugbyhead:4,coffin:6,heaven:8,ironass:2,rugbyass:4,grave:6,hell:8,latch:2,private:4,hermit:6};let b=100+(survGet(c,'exhaust')?.brut||0)+(survGet(c,'wheels')?.brut||0);
  b+=e.left?.id&&e.left.id===e.right?.id?4:(w[e.left?.id]||0)+(w[e.right?.id]||0);for(const slot of ['front','rear','sideL','sideR'])b+=a[e[slot]?.id]||survGet(c,slot)?.brut||0;if(e.front?.id==='heaven'&&e.rear?.id==='hell')b+=4;
  b+=survGet(c,'roof')?.cat==='super'?7:svBarItem(c)?.id==='lightbar'?4:svBarItem(c)?.id==='fogBar'?6:0;if(e.window)b+=2+(w[e.window.id]||0);if(e.trunkWeapon)b+=w[e.trunkWeapon.id]||0;if(c.sv32RevUntil>clock)b+=c.sv32RevBrut||0;return b;}
-function sv32Fear(c,dt){const p=player;if(!c.alert||c.sv32Chupa||c.bossTank||c.sv32Bigfoot||customRun.root===SURV_RANGE)return null;let n;if(iaOptNav){n=0;for(const v of cars)if(v!==p&&v.alive&&v.alert&&svHostile(v,p)&&Math.hypot(v.x-p.x,v.y-p.y)<430)n++;}else n=cars.filter(v=>v!==p&&v.alive&&v.alert&&svHostile(v,p)&&Math.hypot(v.x-p.x,v.y-p.y)<430).length;const b=sv32Brut(p),dist=Math.hypot(c.x-p.x,c.y-p.y);if(n>=3||dist>460){c.sv32Scared=false;c.sv32FearRolled=false;return null;}if(b<120||n===2&&b<130)return null;if(!c.sv32FearRolled&&dist<315){c.sv32FearRolled=true;const weak=c.hp*c.spec.mass*(c.equipment?.roof?1.35:1)<p.hp*p.spec.mass*1.25;if(weak&&iaGameRand()<Math.min(1,(b-100)/100)){c.sv32Scared=true;notify('БРУТ '+b+' · ПРОТИВНИК ОТСТУПАЕТ');}}if(!c.sv32Scared)return null;const a=Math.atan2(c.y-p.y,c.x-p.x);return botSteer(c,clamp(c.x+Math.cos(a)*350,M+50,W-M-50),clamp(c.y+Math.sin(a)*350,M+50,H-M-50),dt,{speed:220,avoidCars:true});}
+function svFearTunnelValid(o){return o?.type==='tunnel'&&o.target&&o.target!==customRun.id&&!o.v34Locked;}
+function svFearChooseTunnel(c){
+ const m=customRun.map,p=player;if(m.highwayRoute||m.tankerEvent||m.mystery||c.storyParked||c.bossTank||c.sv32Chupa||c.sv32Bigfoot)return null;
+ const g=v33NavGrid(),start=v33Nearest(g,c.x,c.y);if(start<0)return null;
+ const distToPlayer=Math.hypot(c.x-p.x,c.y-p.y),candidates=[];
+ for(const o of m.objects){if(!svFearTunnelValid(o))continue;const d=Math.hypot(c.x-o.x,c.y-o.y),pd=Math.hypot(p.x-o.x,p.y-o.y);if(pd<Math.max(100,distToPlayer*.75))continue;candidates.push({o,score:d+Math.max(0,distToPlayer-pd)*2});}
+ candidates.sort((a,b)=>a.score-b.score);
+ for(const {o} of candidates){const goal=v33Nearest(g,o.x,o.y);if(goal<0)continue;const point=v33CellPoint(g,goal);if(Math.hypot(point.x-o.x,point.y-o.y)>44)continue;if(start===goal)return o;const path=v33Path(g,start,goal);if(path.at(-1)===goal)return o;}
+ return null;
+}
+function svFearTunnelControl(c,dt){
+ if(!c.sv32Scared)return null;let o=c.svFearTunnelId&&customRun.map.objects.find(o=>o.id===c.svFearTunnelId);
+ if(!svFearTunnelValid(o)){c.svFearTunnelId=null;if((c.svFearTunnelAt??-Infinity)>clock)return null;c.svFearTunnelAt=clock+2;o=svFearChooseTunnel(c);if(!o)return null;c.svFearTunnelId=o.id;}
+ return botSteer(c,o.x,o.y,dt,{speed:220,avoidCars:true});
+}
+function svFearTunnelTick(){
+ let escaped=false;for(const c of cars){if(c===player||!c.alive||!c.sv32Scared||!c.svFearTunnelId)continue;const o=customRun.map.objects.find(o=>o.id===c.svFearTunnelId);if(!svFearTunnelValid(o)||Math.hypot(c.x-o.x,c.y-o.y)>=38)continue;c.sv32Gone=true;c.lootDropped=true;c.alive=false;escaped=true;customRun.seenCars?.delete(c.id);}
+ if(escaped){cars=cars.filter(c=>!c.sv32Gone);sv32LightCache.stamp=-1;}
+}
+function sv32Fear(c,dt){const p=player;if(c.sv32Chupa||c.bossTank||c.sv32Bigfoot||customRun.root===SURV_RANGE)return null;if(c.sv32Scared&&c.svFearTunnelId){const route=svFearTunnelControl(c,dt);if(route)return route;}if(!c.alert)return null;let n;if(iaOptNav){n=0;for(const v of cars)if(v!==p&&v.alive&&v.alert&&svHostile(v,p)&&Math.hypot(v.x-p.x,v.y-p.y)<430)n++;}else n=cars.filter(v=>v!==p&&v.alive&&v.alert&&svHostile(v,p)&&Math.hypot(v.x-p.x,v.y-p.y)<430).length;const b=sv32Brut(p),dist=Math.hypot(c.x-p.x,c.y-p.y);if(n>=3||dist>460){c.sv32Scared=false;c.sv32FearRolled=false;return null;}if(b<120||n===2&&b<130)return null;if(!c.sv32FearRolled&&dist<315){c.sv32FearRolled=true;const weak=c.hp*c.spec.mass*(c.equipment?.roof?1.35:1)<p.hp*p.spec.mass*1.25;if(weak&&iaGameRand()<Math.min(1,(b-100)/100)){c.sv32Scared=true;notify('БРУТ '+b+' · ПРОТИВНИК ОТСТУПАЕТ');}}if(!c.sv32Scared)return null;const route=svFearTunnelControl(c,dt);if(route)return route;const a=Math.atan2(c.y-p.y,c.x-p.x);return botSteer(c,clamp(c.x+Math.cos(a)*350,M+50,W-M-50),clamp(c.y+Math.sin(a)*350,M+50,H-M-50),dt,{speed:220,avoidCars:true});}
 function sv32FireFlare(c,target,angle,x,y){
  if(target){const q=survSegment(c,x,y,angle,190);if(q.hit){q.hit.burn=10;q.hit.burnSource=c;q.hit.flameUntil=clock+.2;spark(q.x,q.y,12,'#ff9b43',77);}survFx.push({type:'muzzle',x,y,a:angle,life:.15,max:.15,big:true,owner:c});return;}
  const f={x:c.x,y:c.y,age:0,called:false,color:svPick(['#ff4b3b','#ffd78b','#96e7ff','#8aff9e','#e9b3ff'])};(customRun.sv32Flares??=[]).push(f);notify('СИГНАЛЬНАЯ РАКЕТА · 4 С');

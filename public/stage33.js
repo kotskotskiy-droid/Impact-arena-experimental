@@ -39,13 +39,17 @@ function v33WeatherWeights(){const w=svWeather();return customRun?.v33WeatherWei
 function v33WeatherVision(){const rates={clear:1,rain:.90,storm:.83,snow:.95,fog:.85,heat:1};let f=0;for(const [key,value] of Object.entries(v33WeatherWeights()))f+=(rates[key]??1)*value;return f||1;}
 function v33WeatherGrip(t,s,w){let f=0;for(const [key,value] of Object.entries(v33WeatherWeights()))f+=svTireGrip(t,s,key)*value;return f||svTireGrip(t,s,w);}
 function v33Smooth(x){x=clamp(x,0,1);return x*x*(3-2*x);}
+const SV_DUSK=18.3;
+function svNightNumberInitial(hour){return hour>=SV_DUSK||hour<7?1:0;}
+function svAdvanceHour(r,hours){const prev=r.hour??12,next=prev+hours;r.svNightNumber??=svNightNumberInitial(prev);r.svNightNumber+=Math.floor((next-SV_DUSK)/24)-Math.floor((prev-SV_DUSK)/24);r.hour=next%24;}
+function v33MoonNight(r=customRun){return !!r?.survival&&r.svNightNumber>0&&r.svNightNumber%4===0;}
 function v33Sun(){const h=customRun?.hour??12;if(settings.survNight)return 0;return v33Smooth((h-4.7)/2.3)*v33Smooth((21-h)/2.7);}
 function v33Darkness(){return customRun?.survival?1-v33Sun():0;}
 function v33Twilight(){const h=customRun?.hour??12;return settings.survNight?0:Math.max(0,1-Math.abs(h-6)/1.8,1-Math.abs(h-19.5)/1.8);}
 function v33Atmosphere(g,now){
  const r=customRun,weights=v33WeatherWeights(),dark=v33Darkness(),flash=clamp((r.thunder||0)*2.6,0,1),q=svDarkG,scale=Math.min(1,850/view.w,650/view.h),ww=Math.ceil(view.w*scale),hh=Math.ceil(view.h*scale);
  if(svDarkCanvas.width!==ww||svDarkCanvas.height!==hh){svDarkCanvas.width=ww;svDarkCanvas.height=hh;}q.setTransform(scale,0,0,scale,0,0);
- sv32NightMask(q,g,scale,dark>.01,flash);
+ sv32NightMask(q,g,scale,dark>.01,flash);if(dark>.01&&v33MoonNight(r)){g.fillStyle='rgba(76,116,190,'+(.04*dark)+')';g.fillRect(0,0,view.w,view.h);}
  const twilight=v33Twilight();if(twilight>.01){const glow=g.createLinearGradient(0,0,view.w,view.h);glow.addColorStop(0,'rgba(255,159,83,'+(.19*twilight)+')');glow.addColorStop(1,'rgba(79,101,182,'+(.15*twilight)+')');g.fillStyle=glow;g.fillRect(0,0,view.w,view.h);}
  if(weights.fog>.001){g.fillStyle='rgba(160,176,183,'+weights.fog*(.23-.10*dark)+')';g.fillRect(0,0,view.w,view.h);}
  const rain=(weights.rain||0)+(weights.storm||0),snow=weights.snow||0,storm=weights.storm||0,t=now/1000;

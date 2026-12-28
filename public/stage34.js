@@ -296,10 +296,18 @@ function v34RenderCars(visible){
  return out;
 }
 function v34NightMask(q,g,scale,night,flash){
- q.clearRect(0,0,view.w,view.h);const dark=v33Darkness();if(dark<.01)return;
- q.fillStyle='rgba(4,7,13,'+(dark*(.94-flash*.84))+')';q.fillRect(0,0,view.w,view.h);q.save();svWorldTransform(q);q.globalCompositeOperation='destination-out';
+ const dark=v33Darkness(),shade=.02;
+ if(dark<.01){
+  // Draw the outside-of-sight shade directly, without another full-screen buffer.
+  const span=Math.hypot(view.w,view.h)/view.s+80;g.save();svWorldTransform(g);g.save();v34SightClip(g,true);g.restore();
+  g.beginPath();g.rect(view.cx-span,view.cy-span,span*2,span*2);v34Trace(g,v34SightCache.surface);g.fillStyle='rgba(0,0,0,.02)';g.fill('evenodd');g.restore();return;
+ }
+ q.clearRect(0,0,view.w,view.h);const moon=v33MoonNight(),base=Math.max(0,dark*((moon?.86:.94)-flash*.84)),alpha=Math.min(1,base+shade);
+ q.fillStyle='rgba('+(moon?'7,15,32':'4,7,13')+','+alpha+')';q.fillRect(0,0,view.w,view.h);
+ q.save();svWorldTransform(q);q.globalCompositeOperation='destination-out';
  iaRevealPlayerBody(q,scale);
  q.save();const span=Math.hypot(view.w,view.h)/view.s*.65;v34BeginPass();try{v34SightClip(q,true);
+ q.fillStyle='rgba(0,0,0,'+(alpha?1-base/alpha:1)+')';q.fill();
  for(const l of sv32Lights())if(Math.hypot(l.x-view.cx,l.y-view.cy)<span+l.r){v34Beam(q,l,true);if(l.owner===player){const r=l.r>100?24:16;sv32Pool(q,l.x+Math.cos(l.a)*5,l.y+Math.sin(l.a)*5,r,.32*l.alpha);}}
  v34DrawFxLights(q,true,dark);if(svLaserFrame?.hit)sv32Pool(q,svLaserFrame.tx,svLaserFrame.ty,7,.7);
  for(const f of customRun.sv32Flares||[]){const r=sv32FlareRad(f);if(r)sv32Pool(q,f.x,f.y,r,f.age>=14?.8:1);}
@@ -453,7 +461,7 @@ function v34TankerEscape(m,c){
 function v34TankerTick(m,dt){
  if(m.v34TankerEscaped)return;
  let remote=m.v34TankerRemote,c=remote?.car||cars.find(v=>v.tanker);
- if(!c||c.tankerStopped||!c.alive)return;
+ if(!c)return;if(c.tankerStopped){m.v34TankerWon=true;return;}if(!c.alive){sv25StopTanker(c);return;}
  if(remote){remote.y-=remote.speed*dt;const y=remote.y+m.v34Offset,x=v34HighwayCenter(m,y);
   if(player.y>y&&Math.hypot(player.x-x,player.y-y)>=V34_TANKER_EXIT){v34TankerEscape(m,c);return;}
   // Restore the same truck with its damage and driver health as the road window catches up.

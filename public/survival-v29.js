@@ -130,7 +130,8 @@ function sv29VehicleTick(c,ctrl,dt){
   if(c.sv29Temp>=100){c.sv29Breakdown=12;c.hp=Math.max(0,c.hp-10);if(c.hp<=0){c.alive=false;noteElimination(c);}if(isPlayer){r.sv29Push=null;notify('МОТОР ЗАКИПЕЛ · 12 СЕК · −10% HP');}sv29Stop(c,dt);return true;}
  }else c.sv29Temp=Math.max(0,(c.sv29Temp||0)-dt*12);
  c.sv29Escape=Math.max(0,(c.sv29Escape||0)-dt);
- if((c.mudSink||0)>.96&&(r.wetness>.3||svWeather()==='rain'||svWeather()==='storm')&&!c.sv29Escape&&!c.sv29Stuck){c.sv29Stuck=true;c.sv29StuckTime=isPlayer?Infinity:svRand(14,24);if(isPlayer)notify('ЗАСТРЯЛ В ГРЯЗИ · НУЖНО ТОЛКНУТЬ');}
+ if(c.spec.drive==='AWD'&&!c.svAwdMudTrap&&c.sv29Stuck){c.sv29Stuck=false;c.mudSink=0;if(isPlayer&&r.sv29Push?.reason==='mud'){r.sv29Push=null;clearInput();}}
+ if((c.mudSink||0)>.96&&(c.spec.drive==='AWD'?c.svAwdMudTrap&&Math.hypot(c.vx,c.vy)<5:r.wetness>.3||w==='rain'||w==='storm')&&!c.sv29Escape&&!c.sv29Stuck){c.sv29Stuck=true;c.sv29StuckTime=isPlayer?Infinity:svRand(14,24);if(isPlayer)notify('ЗАСТРЯЛ В ГРЯЗИ · НУЖНО ТОЛКНУТЬ');}
  if(isPlayer&&r.sv29Push){sv29PushTick(c,dt);return true;}
  if(c.sv29Stuck){if(!isPlayer){c.sv29StuckTime-=dt;if(c.sv29StuckTime<=0){c.sv29Stuck=false;c.mudSink=0;c.sv29Escape=8;c.vx=Math.cos(c.a)*22;c.vy=Math.sin(c.a)*22;return false;}}sv29Stop(c,dt);return true;}
  if(isPlayer&&r.fuel<=.01){sv29Stop(c,dt);return true;}

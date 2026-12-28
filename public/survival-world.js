@@ -12,14 +12,22 @@ function svTireGrip(t,surface,w){
  const k=table[t]||table.normal;return k[category]*(w==='storm'&&category==='rain'?.86:1);
 }
 function svSurfaceType(m,x,y){if(m.builtin)return 'asphalt';if(typeof sv29Surface==='function')return sv29Surface(m,x,y);const d=mapDims(m);return m.cells[clamp(Math.floor(y/MAP_CELL),0,d.rows-1)*d.cols+clamp(Math.floor(x/MAP_CELL),0,d.cols-1)]||'grass';}
+function svAwdMudTrap(c,s,w,t){return c.spec.drive==='AWD'&&s==='mud'&&(w==='rain'||w==='storm')&&t==='normal'&&c.equipment?.wheels?.id!=='bigfootWheels';}
 function svGrip(c,dt){
  const m=customRun.map,s=svSurfaceType(m,c.x,c.y),w=svWeather(),t=c===player?customRun.tireType||'normal':c.tireType||'normal',grip=v33WeatherGrip(t,s==='dirt'&&(customRun.wetness||0)>.65?'mud':s,w),base={asphalt:1,concrete:1,dirt:.90,grass:.88,sand:.75,gravel:.90,mud:1,snow:1,water:.75}[s]||.8;
  const muddy=s==='mud'||s==='dirt'&&(customRun.wetness||0)>.65,speed=Math.hypot(c.vx,c.vy);
  // Rolling resistance increases as a slow car sinks; fast entry retains momentum.
+ const awd=c.spec.drive==='AWD',trap=svAwdMudTrap(c,s,w,t);
  const drag=muddy?(1-grip)*(.16+1.8/(1+speed/42))+(1-grip)*.36: s==='water'?.23:0;
- c.surfaceDrag=drag;c.mudSink=muddy?clamp((c.mudSink||0)+dt*(speed<35&&grip<.81?.20+(customRun.wetness||0)*.20:-.55),0,1):0;if(muddy&&c.mudSink>0)c.surfaceDrag+=c.mudSink*(1-grip)*(1.0+(customRun.wetness||0)*2.4);
+ c.svAwdMudTrap=trap;
+ if(awd){
+  // A moving AWD can pull through mud; only a stopped vehicle on road tyres
+  // in an actual rain-soaked mud patch may accumulate sink.
+  c.mudSink=trap?clamp((c.mudSink||0)+dt*(speed<5?.20+(customRun.wetness||0)*.20:-1.6),0,1):0;
+  c.surfaceDrag=muddy?Math.min(drag,.14)+(trap?c.mudSink*.85:0):drag;
+ }else{c.surfaceDrag=drag;c.mudSink=muddy?clamp((c.mudSink||0)+dt*(speed<35&&grip<.81?.20+(customRun.wetness||0)*.20:-.55),0,1):0;if(muddy&&c.mudSink>0)c.surfaceDrag+=c.mudSink*(1-grip)*(1.0+(customRun.wetness||0)*2.4);}
  svGroundSpray(c,dt,s,w,speed);
- return base*grip*(c===player?.65+.35*customRun.tires/100:1)*(c.equipment?.wheels?.id==='wheelUp'?1.12:1);
+ return base*(awd&&muddy&&!trap?Math.max(grip,.75):grip)*(c===player?.65+.35*customRun.tires/100:1)*(c.equipment?.wheels?.id==='wheelUp'?1.12:1);
 }
 function svGroundSpray(c,dt,s,w,speed){
  const wet=s==='mud'||(s==='dirt'||s==='gravel')&&(['rain','storm'].includes(w)||(customRun.wetness||0)>.45);
@@ -66,7 +74,7 @@ function svFactionEquip(c,f,z,i=0){
  if(iaGameRand()<.45){c.equipment.window=survItem(svPick(['pistol','sawn']));const i=c.cargo.indexOf(null);if(i>=0)c.cargo[i]=survItem(survDef(c.equipment.window).ammo);}survApplySpec(c);
 }
 function svHostile(c,v){
- if(c===v||!v.alive)return false;if(c.bossTank||v.bossTank||c.tanker||v.tanker)return true;if(!c.faction&&!v.faction)return c===player||v===player;
+ if(c===v||!v.alive||v.tankerStopped||v.tankerEscaped||v.sv32Gone)return false;if(c.bossTank||v.bossTank||c.tanker||v.tanker)return true;if(!c.faction&&!v.faction)return c===player||v===player;
  if(c===player)return v.faction!=='wander'||v.provoked;
  if(v===player)return c.faction!=='wander'||c.provoked;
  if(c.faction===v.faction)return false;

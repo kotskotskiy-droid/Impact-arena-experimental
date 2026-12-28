@@ -45,7 +45,7 @@ function svIsRack(item){return !!SURV_ITEMS[item?.id]?.rackSlots;}
 function svHasRack(c,slot){return svIsRack(c.equipment?.[slot]);}
 function svBarItem(c){const e=c.equipment;return ['lightbar','fogBar'].includes(e?.roof?.id)?e.roof:svHasRack(c,'roof')&&['lightbar','fogBar'].includes(e?.rackBar?.id)?e.rackBar:null;}
 function svHasBar(c){return !!svBarItem(c)||c.spec.bodyClass==='pickup'&&!c.barDetached;}
-function svBarOn(c){return c.alive&&svHasBar(c)&&(c.svBarEnabled??!c.lightsOff);}
+function svBarOn(c){return c.alive&&svHasBar(c)&&(c.svBarEnabled??(!!svBarItem(c)&&!c.lightsOff));}
 function svHasSearchlight(c){const e=c.equipment;if(!e)return false;for(const slot of SV_SEEK_SLOTS)if(e[slot]?.id==='searchlight'&&svHasRack(c,svRackParent(slot)))return true;return false;}
 function svSearchOn(c){return c.alive&&c.svSearchEnabled===true&&svHasSearchlight(c);}
 function svPackRack(c,slot){

@@ -12,7 +12,7 @@ function startCustomTest(id,survival=false,editor=true){
  iaPerfStop('restart');
  mapEditorActive=false;mapEditor.hidden=true;settingsOpen=false;$('settingsOverlay').hidden=true;$('overlay').hidden=true;clearInput();resetDeath();document.body.classList.remove('in-front-menu');
  customRun={root:id,survival,editor,id:null,map:null,fuel:0,canister:null,tires:100,hour:8,tireType:'normal',money:0,discovered:{},generated:{},inventory:Array(8).fill(null),warehouse:Array(12).fill(null),arsenal:Array(8).fill(null),parts:Array(4).fill(null),maps:{},cool:1.7,serviceLock:null,initial:true,loading:0,transition:null};
- if(survival){customRun.hour=svRand(0,24);customRun.weather=sv25NextWeather();customRun.nextWeather=sv25NextWeather();customRun.weatherTimer=svRand(100,190);customRun.inventory=[];customRun.warehouse=Array(24).fill(null);customRun.arsenal=Array(20).fill(null);survShots=[];survFx=[];survLoot=[];survClearFire();}else{customRun.arsenal[0]='Армор';customRun.warehouse[0]='Комплект шин';customRun.warehouse[1]='Канистра';customRun.warehouse[2]='Ремкомплект';customRun.inventory[0]='Ремкомплект';}
+ if(survival){customRun.hour=svRand(0,24);customRun.svNightNumber=svNightNumberInitial(customRun.hour);customRun.weather=sv25NextWeather();customRun.nextWeather=sv25NextWeather();customRun.weatherTimer=svRand(100,190);customRun.inventory=[];customRun.warehouse=Array(24).fill(null);customRun.arsenal=Array(20).fill(null);survShots=[];survFx=[];survLoot=[];survClearFire();}else{customRun.arsenal[0]='Армор';customRun.warehouse[0]='Комплект шин';customRun.warehouse[1]='Канистра';customRun.warehouse[2]='Ремкомплект';customRun.inventory[0]='Ремкомплект';}
  matchMode='custom';testMode=false;state='playing';clock=0;gameAudioReset();gameAudioStart();customLoadMap(id,null,true);customRun.fuel=customCapacity();customRun.initial=false;prev=performance.now();accum=0;notify((survival?'ВЫЖИВАНИЕ · ':'ТЕСТ КАРТЫ · ')+m.name);updateHUD();
 }
 function restartCustomTest(){const id=customRun?.root;if(id)startCustomTest(id,customRun.survival,customRun.editor);}
@@ -84,7 +84,7 @@ function tickCustomMap(dt){
  iaPerfUpdateTick();let iaUp=iaPerfPhaseStart();
  if(r.transition){r.transition.time-=dt;if(r.transition.time<=0){const to=r.transition.to,from=r.id;r.transition=null;if(customLoadMap(to,from)){if(!r.map.bossSpawn&&!r.map.tankerEvent)notify('КАРТА: '+r.map.name);}else notify('КАРТА НЕ НАЙДЕНА');}updateHUD();iaPerfUpdateEnd(12,iaUp);return;}
  if(r.survival&&sv27SceneTick(dt)){updateHUD();iaPerfUpdateEnd(12,iaUp);return;}iaPerfUpdateEnd(9,iaUp);iaUp=iaPerfPhaseStart();
- r.cool=Math.max(0,r.cool-dt);r.hour=(r.hour+dt/120)%24;if(r.survival){let sub=iaPerfPhaseStart();svWorldTick(dt);iaPerfUpdateEnd(13,sub);sub=iaPerfPhaseStart();sv29WorldTick(r,dt);iaPerfUpdateEnd(14,sub);sub=iaPerfPhaseStart();sv32WorldTick(r,dt);iaPerfUpdateEnd(15,sub);sub=iaPerfPhaseStart();v33WorldTick(r,dt);iaPerfUpdateEnd(16,sub);}iaPerfUpdateEnd(0,iaUp);iaUp=iaPerfPhaseStart();shake*=Math.pow(.002,dt);
+ r.cool=Math.max(0,r.cool-dt);svAdvanceHour(r,dt/120);if(r.survival){let sub=iaPerfPhaseStart();svWorldTick(dt);iaPerfUpdateEnd(13,sub);sub=iaPerfPhaseStart();sv29WorldTick(r,dt);iaPerfUpdateEnd(14,sub);sub=iaPerfPhaseStart();sv32WorldTick(r,dt);iaPerfUpdateEnd(15,sub);sub=iaPerfPhaseStart();v33WorldTick(r,dt);iaPerfUpdateEnd(16,sub);}iaPerfUpdateEnd(0,iaUp);iaUp=iaPerfPhaseStart();shake*=Math.pow(.002,dt);
  const control=mergedInput(),speed=Math.hypot(p.vx,p.vy);if(r.survival){control.boost=false;if(!iaOptAllocs||pickups.some(q=>q.kind==='boost'))pickups=pickups.filter(q=>q.kind!=='boost');}
  if(r.survival)sv29PrepareControl(r,control,dt);else if(r.fuel<=0){control.gas=0;control.boost=false;}
  if(r.serviceLock){const o=r.map.objects.find(o=>o.id===r.serviceLock);if(!o||Math.hypot(p.x-mapMarker(o).x,p.y-mapMarker(o).y)>60)r.serviceLock=null;}
@@ -97,7 +97,7 @@ function tickCustomMap(dt){
  }finally{if(obsPass){iaObstacleReadPass=false;v34EndPass();}}
  iaUp=iaPerfPhaseStart();resolveCarCollisions();iaPerfUpdateEnd(5,iaUp);
  iaUp=iaPerfPhaseStart();if(r.survival){
-  let sub=iaPerfPhaseStart();sv25Tick(dt);iaPerfUpdateEnd(17,sub);
+  let sub=iaPerfPhaseStart();svFearTunnelTick();sv25Tick(dt);iaPerfUpdateEnd(17,sub);
   sub=iaPerfPhaseStart();v34DriverTick(dt);iaPerfUpdateEnd(18,sub);
   sub=iaPerfPhaseStart();if(iaOptCombat){v34BeginPass();try{survCombatTick(dt,control);}finally{v34EndPass();}}else survCombatTick(dt,control);iaPerfUpdateEnd(19,sub);
   sub=iaPerfPhaseStart();sv27Tick(dt);v34Cash();v34HighwayTick(r,dt);iaPerfUpdateEnd(20,sub);
@@ -112,7 +112,7 @@ function tickCustomMap(dt){
  iaPerfUpdateEnd(11,iaUp);iaUp=iaPerfPhaseStart();updateHUD();iaPerfUpdateEnd(8,iaUp);
 }
 function customHUD(){
- const r=customRun;if(!r)return;$('countLabel').textContent='Бак';$('left').textContent=Math.round(r.fuel/customCapacity()*100)+'%';$('killLabel').textContent='Шины';$('kills').textContent=Math.round(r.tires)+'%';$('roundTimeStat').hidden=true;$('damageStat').hidden=false;const notice=r.survival?(r.transition?'ЗАГРУЗКА…':r.fuel<=0?'НЕТ ТОПЛИВА':''):(r.transition?'ЗАГРУЗКА…':r.map.name+(r.map.physics==='drift'?' · ДРИФТ-ФИЗИКА':'')+(r.fuel<=0?' · НЕТ ТОПЛИВА':''));$('sportNotice').hidden=!['playing','wreck'].includes(state)||!notice;iaHudText($('sportNotice'),notice);
+ const r=customRun;if(!r)return;$('countLabel').textContent='Бак';$('left').textContent=Math.round(r.fuel/customCapacity()*100)+'%';$('killLabel').textContent='Шины';$('kills').textContent=Math.round(r.tires)+'%';$('roundTimeStat').hidden=true;$('damageStat').hidden=false;const notice=r.survival?(r.transition?'ЗАГРУЗКА…':r.map.tankerEvent&&r.map.v34TankerWon?'ПОБЕДА · Выход ищи слева по знаку':r.map.tankerEvent&&r.map.v34TankerEscaped?'СБЕЖАЛ · Выход ищи слева по знаку':r.fuel<=0?'НЕТ ТОПЛИВА':''):(r.transition?'ЗАГРУЗКА…':r.map.name+(r.map.physics==='drift'?' · ДРИФТ-ФИЗИКА':'')+(r.fuel<=0?' · НЕТ ТОПЛИВА':''));$('sportNotice').hidden=!['playing','wreck'].includes(state)||!notice;iaHudText($('sportNotice'),notice);
 }
 function drawCustomMap(g){const r=customRun;if(!r)return;for(const o of r.map.objects){if(r.survival&&['tree','bush'].includes(o.type)||['repair','boost','armor'].includes(o.type)||Math.abs(o.x-view.cx)>Math.hypot(view.w,view.h)/view.s*.65+120||Math.abs(o.y-view.cy)>Math.hypot(view.w,view.h)/view.s*.65+120)continue;paintMapObject(g,o,false);}
  if(r.survival)svDrawCamps(g);if(r.transition){g.save();g.fillStyle='#0a111dc9';g.fillRect(view.cx-1300,view.cy-1300,2600,2600);g.restore();}
@@ -151,10 +151,10 @@ function showCustomService(){
  }else if(role==='garage'){
   csButton('Арсенал',()=>csSlots('Арсенал','arsenal'));csButton('Склад',()=>csSlots('Склад','warehouse'));csPercent('Ремонт',customRepair);
   csButton('Заправить с канистры',()=>{const n=Math.min(r.canister||0,customCapacity()-r.fuel);r.fuel+=n;if(r.canister!=null)r.canister-=n;showCustomService();});
-  csButton('Установка деталей',csInstall);csButton('Лечь спать · +6 часов',()=>{r.hour=(r.hour+6)%24;showCustomService();notify('ПРОШЛО 6 ЧАСОВ');});
+  csButton('Установка деталей',csInstall);csButton('Лечь спать · +6 часов',()=>{svAdvanceHour(r,6);showCustomService();notify('ПРОШЛО 6 ЧАСОВ');});
  }else if(role==='shop'){
   csText('Тестовый магазин: предметы пока бесплатны.');for(const item of ['Канистра','Комплект шин','Ремкомплект','Усиленный бампер','Армор'])csButton('Взять: '+item,()=>{if(item==='Канистра'&&r.canister==null){r.canister=0;}else if(!csReceive(item)){csText('Инвентарь заполнен');return;}showCustomService();});
  }else if(role==='hospital'){csPercent('Ремонт для теста',customRepair);}
- else if(role==='camp'||role==='base'){csButton('Лечь спать · +6 часов',()=>{r.hour=(r.hour+6)%24;showCustomService();});csButton('Склад',()=>csSlots('Склад','warehouse'));}
+ else if(role==='camp'||role==='base'){csButton('Лечь спать · +6 часов',()=>{svAdvanceHour(r,6);showCustomService();});csButton('Склад',()=>csSlots('Склад','warehouse'));}
  else csText('Роль здания сохранена. Действия будут добавлены в режиме выживания.');
 }

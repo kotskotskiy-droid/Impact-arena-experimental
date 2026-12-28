@@ -85,8 +85,13 @@ function sv25TankerControl(c,dt){
  const target=lerp(220,85,clamp(Math.abs(err)/1.1,0,1));
  return {gas:clamp((target-u)/45,0,1),brake:u>target+10?clamp((u-target-10)/50,0,.65):0,steer:clamp(err*2.1-(c.yawRate||0)*.32,-.75,.75)};
 }
-function sv25TankerHit(c,p,q){const local=sv25Local({x:c.x,y:c.y,rot:c.a*180/Math.PI},q.x,q.y);if(['window','trunkWeapon'].includes(p.sourceSlot)&&local.x>50){c.driverHP-=p.damage;if(c.driverHP<=0)sv25StopTanker(c);}}
-function sv25StopTanker(c){if(c.tankerStopped)return;c.tankerStopped=true;c.vx=c.vy=0;survLoot.push({x:c.x,y:c.y,car:c,items:[survItem('zbsBat'),survItem('repairkit')],cash:svInt(5,10),fuel:280,weather:true,tanker:true});notify('ЦИСТЕРНА ОСТАНОВИЛАСЬ · ДОБЫЧА');}
+function sv25TankerHit(c,p,q){if(c.tankerStopped||c.tankerEscaped)return;const local=sv25Local({x:c.x,y:c.y,rot:c.a*180/Math.PI},q.x,q.y);if(['window','trunkWeapon'].includes(p.sourceSlot)&&local.x>50){c.driverHP-=p.damage;if(c.driverHP<=0)sv25StopTanker(c);}}
+function sv25StopTanker(c){
+ if(c.tankerStopped)return;c.tankerStopped=true;c.vx=c.vy=c.yawRate=0;c.driverHP=0;c.lightsOff=true;c.alert=false;c.targetedUntil=0;c.targetedBy=null;sv32LightCache.stamp=-1;
+ const m=customRun.map;m.v34TankerWon=true;
+ if(!survLoot.some(q=>q.car===c&&q.tanker))survLoot.push({x:c.x,y:c.y,car:c,items:[survItem('zbsBat'),survItem('repairkit')],cash:svInt(5,10),fuel:280,weather:true,tanker:true});
+ notify('ПОБЕДА · ЦИСТЕРНА ОСТАНОВЛЕНА\nВыход ищи слева по знаку',6500);
+}
 function sv25LootActions(actions,p){if(p.tanker&&!p.claimed)csButton('Сесть в грузовик · 20 км',()=>sv27StartDelivery(p),actions);if(p.weather)csButton('Погодный сигнализатор',()=>{customRun.forecaster=true;p.weather=false;svRender();},actions);if(p.fuel>0)csButton('Забрать топливо',()=>{let n=Math.min(p.fuel,survCapacity(player)-customRun.fuel);customRun.fuel+=n;p.fuel-=n;for(const i of player.cargo){if(i?.id==='can'){n=Math.min(20-i.fuel,p.fuel);i.fuel+=n;p.fuel-=n;}}svRender();},actions);}
 function sv25Tick(dt){const m=customRun.map;for(const o of m.objects)if(o.explodeAt&&clock>=o.explodeAt){o.explodeAt=0;o.destroyed=true;sv25Blast(o.x,o.y,null);notify('ВЗРЫВ АЗС');}
  for(const p of m.storyPeople||[]){if(p.dead||p.inCar)continue;const c=cars.find(v=>v.id===p.car);if(!c?.alive)continue;if(Math.hypot(player.x-p.x,player.y-p.y)<230&&!svRayBlocked(p.x,p.y,player.x,player.y))p.flee=true;if(p.flee){const door=v34Door(c),a=Math.atan2(door.y-p.y,door.x-p.x);p.a=a;p.x+=Math.cos(a)*48*dt;p.y+=Math.sin(a)*48*dt;if(Math.hypot(door.x-p.x,door.y-p.y)<8){p.inCar=true;c.storyParked=false;c.alert=true;c.factionTarget=player;c.seenAt=clock;c.lastKnown={x:player.x,y:player.y};}}}
