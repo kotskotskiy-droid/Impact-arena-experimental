@@ -24,6 +24,7 @@ function customSaveRuntime(){
  const r=customRun;if(r?.id)r.maps[r.id]={cars:cars.slice(1),pickups:pickups.map(p=>({...p})),collected:new Set(r.collected||[]),loot:r.survival?survLoot:[],flares:r.sv32Flares||[]};
 }
 function customLoadMap(id,source,first=false){
+ iaMiniBase=null;
  const r=customRun;let m=customMapRecord(id);if(!m)return false;if(!first&&r.survival&&!r.zoneCache?.[id])svLogClear(r);if(r.survival){r.zoneCache??={};m=r.zoneCache[id]??(r.zoneCache[id]=svPrepareMap(m));}
  if(!first){if(r.survival)sv32Leave(r,id);customSaveRuntime();}r.seenCars=new Map();r.id=id;r.map=m;r.cool=2;r.serviceLock=null;const saved=r.maps[id];r.collected=saved?.collected||new Set();if(r.survival){survLoot=saved?.loot||[];survShots=[];survFx=[];}
  rallyActive=false;sportBall=null;bombState=null;highway=null;particles=[];skids=[];looseParts=[];shake=0;trackNodes=[];hitBadges=[];pickups=[];obstacles=[];arenaKey='custom';
@@ -116,8 +117,8 @@ function customHUD(){
 function drawCustomMap(g){const r=customRun;if(!r)return;for(const o of r.map.objects){if(r.survival&&['tree','bush'].includes(o.type)||['repair','boost','armor'].includes(o.type)||Math.abs(o.x-view.cx)>Math.hypot(view.w,view.h)/view.s*.65+120||Math.abs(o.y-view.cy)>Math.hypot(view.w,view.h)/view.s*.65+120)continue;paintMapObject(g,o,false);}
  if(r.survival)svDrawCamps(g);if(r.transition){g.save();g.fillStyle='#0a111dc9';g.fillRect(view.cx-1300,view.cy-1300,2600,2600);g.restore();}
 }
-function drawCustomMinimap(g,s,ox,oy){
- const r=customRun;if(!r)return;if(r.survival)svDrawDiscovery(g,s,ox,oy);for(const o of r.map.objects){if(r.survival&&!svExplored(o.x,o.y)&&!(o.type==='tunnel'&&player.equipment?.radar3&&player.equipment.battery?.charge>0&&Math.hypot(player.x-o.x,player.y-o.y)<700))continue;if(r.survival&&r.root!==SURV_RANGE){const slot=o.type==='tunnel'||o.role==='garage'?'radar3':o.role==='fuel'?'radar1':o.role==='shop'?'radar2':null;if(slot&&!svExplored(o.x,o.y)&&(!player.equipment?.[slot]||!(player.equipment.battery?.charge>0)||Math.hypot(player.x-o.x,player.y-o.y)>700*(1+(survGet(player,'battery')?.signal||0))))continue;}if(o.type==='tunnel'||mapBuilding(o.type)&&o.role!=='none'){const m=o.type==='tunnel'?o:mapMarker(o);g.fillStyle=o.type==='tunnel'?'#69aaff':'#f5d768';g.fillRect(ox+m.x*s-2.5,oy+m.y*s-2.5,5,5);}}
+function drawCustomMinimap(g,s,ox,oy,cachedBase=false){
+ const r=customRun;if(!r)return;if(r.survival&&!cachedBase)svDrawDiscovery(g,s,ox,oy);for(const o of r.map.objects){if(r.survival&&!svExplored(o.x,o.y)&&!(o.type==='tunnel'&&player.equipment?.radar3&&player.equipment.battery?.charge>0&&Math.hypot(player.x-o.x,player.y-o.y)<700))continue;if(r.survival&&r.root!==SURV_RANGE){const slot=o.type==='tunnel'||o.role==='garage'?'radar3':o.role==='fuel'?'radar1':o.role==='shop'?'radar2':null;if(slot&&!svExplored(o.x,o.y)&&(!player.equipment?.[slot]||!(player.equipment.battery?.charge>0)||Math.hypot(player.x-o.x,player.y-o.y)>700*(1+(survGet(player,'battery')?.signal||0))))continue;}if(o.type==='tunnel'||mapBuilding(o.type)&&o.role!=='none'){const m=o.type==='tunnel'?o:mapMarker(o);g.fillStyle=o.type==='tunnel'?'#69aaff':'#f5d768';g.fillRect(ox+m.x*s-2.5,oy+m.y*s-2.5,5,5);}}
  if(r.survival)sv27Minimap(g,s,ox,oy);
  if(!r.survival||r.root===SURV_RANGE||player.equipment?.radar1)for(const z of r.map.zones){if(r.survival&&!svExplored(z.x+z.w/2,z.y+z.h/2))continue;g.strokeStyle='#ff885b88';g.lineWidth=1;g.strokeRect(ox+z.x*s,oy+z.y*s,z.w*s,z.h*s);}
 }

@@ -1,6 +1,16 @@
 'use strict';
 // Survival v29: viewport-limited perception, terrain relief and environmental systems.
 function sv29WeatherVision(){return v33WeatherVision();}
+// Precompute invariant camera transform once for a whole visibility pass.
+function sv29ScreenRayBasis(c){
+ const rotation=settings.cameraMode==='follow'?view.rotation:0,co=Math.cos(rotation),si=Math.sin(rotation),s=Math.max(.001,view.s),dx=c.x-view.cx,dy=c.y-view.cy;
+ return {rotation,s,x:view.w/2+(dx*co-dy*si)*s,y:view.h/2+(dx*si+dy*co)*s,w:view.w,h:view.h};
+}
+function sv29ScreenRayFrom(b,a,factor=1){
+ const {rotation,s,x,y,w,h}=b,ux=Math.cos(a+rotation)*s,uy=Math.sin(a+rotation)*s;
+ const tx=ux>1e-6?(w-x)/ux:ux< -1e-6?-x/ux:Infinity,ty=uy>1e-6?(h-y)/uy:uy< -1e-6?-y/uy:Infinity;
+ return Math.max(0,Math.min(tx,ty))*factor;
+}
 function sv29ScreenRay(c,a,factor=1){
  const rotation=settings.cameraMode==='follow'?view.rotation:0,co=Math.cos(rotation),si=Math.sin(rotation),s=Math.max(.001,view.s),dx=c.x-view.cx,dy=c.y-view.cy,
   x=view.w/2+(dx*co-dy*si)*s,y=view.h/2+(dx*si+dy*co)*s,ux=Math.cos(a+rotation)*s,uy=Math.sin(a+rotation)*s;
@@ -65,7 +75,7 @@ function sv29PaintTerrain(g,m){
 function sv29Reflections(g,now){
  if(settings.gfxReflections===false||!customRun?.map||customRun.map.builtin)return;
  const t=sv29Terrain(customRun.map),quality=v33Quality("Reflections"),radius=Math.hypot(view.w,view.h)/view.s,wet=['rain','storm'].includes(svWeather()),night=svNight();
- g.save();for(const p of t.water){if(Math.hypot(p.x-view.cx,p.y-view.cy)>radius+80)continue;g.save();sv29Path(g,[p],.94);g.clip();
+ g.save();for(const p of t.water){if(Math.hypot(p.x-view.cx,p.y-view.cy)>radius+80||!v34DiskMayTouchView(p.x,p.y,1.2*Math.max(p.rx,p.ry)))continue;g.save();sv29Path(g,[p],.94);g.clip();
   const grad=g.createRadialGradient(p.x-p.rx*.2,p.y-p.ry*.22,0,p.x,p.y,Math.max(p.rx,p.ry));grad.addColorStop(0,night?'#b7cfdf18':'#d7e7dc36');grad.addColorStop(.3,'#eaf6ec19');grad.addColorStop(1,'#a9c4be00');g.fillStyle=grad;g.fillRect(p.x-p.rx,p.y-p.ry,p.rx*2,p.ry*2);
   g.strokeStyle=wet?'#c1d4d230':'#becfc21e';g.lineWidth=.75;for(let i=0;i<(quality===1?0:wet?quality*2:quality);i++){const px=p.x+(sv29Hash(p.i,p.j,i+41)-.5)*p.rx,py=p.y+(sv29Hash(p.i,p.j,i+50)-.5)*p.ry,phase=(now*.0015+i*.24+p.phase)%1;g.globalAlpha=1-phase;g.beginPath();g.ellipse(px,py,3+phase*14,1.3+phase*6,0,0,TAU);g.stroke();}g.restore();}
  g.restore();

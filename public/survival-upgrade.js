@@ -84,15 +84,20 @@ function svReveal(){
  const d=mapDims(m),p=player,span=Math.hypot(view.w,view.h)/view.s,rad=Math.ceil(span/MAP_CELL),cx=Math.floor(p.x/MAP_CELL),cy=Math.floor(p.y/MAP_CELL);
  r.discovered??={};const set=r.discovered[r.id]??(r.discovered[r.id]=new Set());
  const near=obstacles.filter(o=>Math.hypot(o.x-p.x,o.y-p.y)<span+o.r+(o.visionR||0));
+ const basis=iaOptDiscovery?sv29ScreenRayBasis(p):null,vision=basis?sv29WeatherVision():null;
  v34BeginPass();try{
  for(let y=Math.max(0,cy-rad);y<=Math.min(d.rows-1,cy+rad);y++)for(let x=Math.max(0,cx-rad);x<=Math.min(d.cols-1,cx+rad);x++){
   const idx=y*d.cols+x;if(set.has(idx))continue;
   const tx=(x+.5)*MAP_CELL,ty=(y+.5)*MAP_CELL,dx=tx-p.x,dy=ty-p.y,len=Math.hypot(dx,dy),a=Math.atan2(dy,dx);
-  if(len<2||len<=sv29ScreenRay(p,a,sv29WeatherVision())&&sv32LightAt(tx,ty,p)&&v34Clear(p.x,p.y,tx,ty,p))set.add(idx);
+  if(len<2||len<=(basis?sv29ScreenRayFrom(basis,a,vision):sv29ScreenRay(p,a,sv29WeatherVision()))&&sv32LightAt(tx,ty,p)&&v34Clear(p.x,p.y,tx,ty,p))set.add(idx);
  }
  // A building's visible facade is enough to put its footprint on the explored map, never the terrain behind it.
- for(const o of r.map.objects){const dx=o.x-p.x,dy=o.y-p.y,len=Math.hypot(dx,dy),a=Math.atan2(dy,dx),front=Math.max(0,len-(MAP_OBJECTS[o.type]?.[1]||0)*.60);
-  if(len>0&&len<=sv29ScreenRay(p,a,sv29WeatherVision())&&sv32LightAt(o.x-(dx/len)*(len-front),o.y-(dy/len)*(len-front),p)&&!near.some(b=>b.object!==o&&svRayHit(b,p.x,p.y,dx/len,dy/len,Math.max(0,front-3),true)<front-3))set.add(Math.floor(o.y/MAP_CELL)*d.cols+Math.floor(o.x/MAP_CELL));
+ for(const o of r.map.objects){const idx=Math.floor(o.y/MAP_CELL)*d.cols+Math.floor(o.x/MAP_CELL);
+  // A known tile cannot be discovered twice. Preserve the lazy light snapshot
+  // initialization during the world tick, which is observable by later AI.
+  if(basis&&set.has(idx)&&(v33Darkness()<.03||sv32LightCache.stamp===clock&&sv32LightCache.map===r.id))continue;
+  const dx=o.x-p.x,dy=o.y-p.y,len=Math.hypot(dx,dy),a=Math.atan2(dy,dx),front=Math.max(0,len-(MAP_OBJECTS[o.type]?.[1]||0)*.60);
+  if(len>0&&len<=(basis?sv29ScreenRayFrom(basis,a,vision):sv29ScreenRay(p,a,sv29WeatherVision()))&&sv32LightAt(o.x-(dx/len)*(len-front),o.y-(dy/len)*(len-front),p)&&!near.some(b=>b.object!==o&&svRayHit(b,p.x,p.y,dx/len,dy/len,Math.max(0,front-3),true)<front-3))set.add(idx);
  }
  set.add(cy*d.cols+cx);
  }finally{v34EndPass();}

@@ -127,8 +127,22 @@ function v34MetaSlot(i){
  if(!iaOptV34||i>=2048)return {};
  let m=_v34MetaPool[i];if(!m){m={hx:0,hy:0,ca:0,sa:0,p:0,q:0,tx:0,ty:0,br:0,br2:0};_v34MetaPool[i]=m;}return m;
 }
+// Coarse angular index: preserve every original angle, blocker order and exact
+// ray intersection. Include an extra bin on both sides and a larger epsilon
+// than the exact bounding-circle filter to cover wrap and floating-point edges.
+const V34_RAY_BINS=64,V34_RAY_STEP=TAU/V34_RAY_BINS;
+const _v34RayBins=Array.from({length:V34_RAY_BINS},()=>[]);
+function v34BinIndex(a){return (Math.floor(a/V34_RAY_STEP)%V34_RAY_BINS+V34_RAY_BINS)%V34_RAY_BINS;}
+function v34BinMeta(m,d,a){
+ const r=m.br+1e-7*(1+Math.abs(m.br)+d);
+ if(!Number.isFinite(r)||!Number.isFinite(d+a)||m.br<0||d<=r){for(const b of _v34RayBins)b.push(m);return;}
+ const delta=Math.asin(Math.min(1,r/d)),lo=Math.floor((a-delta)/V34_RAY_STEP)-1,hi=Math.floor((a+delta)/V34_RAY_STEP)+1;
+ for(let j=lo;j<=hi;j++)_v34RayBins[(j%V34_RAY_BINS+V34_RAY_BINS)%V34_RAY_BINS].push(m);
+}
 function v34Clip(g,x,y,reach,near,start=-Math.PI,end=Math.PI,rangeFn=null,surface=null){
  const N=Math.max(32,Math.ceil((end-start)*30)),span=end-start,endT=start+TAU;
+ const useBins=iaOptRayBins&&near.length>=10;
+ if(useBins)for(const b of _v34RayBins)b.length=0;
  _v34Angles.length=0;_v34Meta.length=0;
  for(let i=0;i<=N;i++)_v34Angles.push(start+span*i/N);
  const add=(a)=>{while(a<start)a+=TAU;while(a>endT)a-=TAU;if(a>=start&&a<=end)_v34Angles.push(a);};
@@ -138,20 +152,21 @@ function v34Clip(g,x,y,reach,near,start=-Math.PI,end=Math.PI,rangeFn=null,surfac
    const co=Math.cos(o.a),si=Math.sin(o.a),hx=o.hx,hy=o.hy,rx=-dx,ry=-dy;
    const p=rx*co+ry*si,q=-rx*si+ry*co;
    for(let sx=-1;sx<=1;sx+=2)for(let sy=-1;sy<=1;sy+=2){const xx=sx*hx,yy=sy*hy,b=Math.atan2(dy+xx*si+yy*co,dx+xx*co-yy*si);add(b-.002);add(b+.002);}
-   const m=v34MetaSlot(_v34Meta.length);m.hx=hx;m.hy=hy;m.ca=co;m.sa=si;m.p=p;m.q=q;m.tx=dx;m.ty=dy;m.br=o.r;m.br2=o.r*o.r;_v34Meta.push(m);
+   const m=v34MetaSlot(_v34Meta.length);m.hx=hx;m.hy=hy;m.ca=co;m.sa=si;m.p=p;m.q=q;m.tx=dx;m.ty=dy;m.br=o.r;m.br2=o.r*o.r;_v34Meta.push(m);if(useBins)v34BinMeta(m,d,a);
   }else{
    const rad=o.visionR||o.r;
    if(d>rad){const b=Math.asin(rad/d);add(a-b-.002);add(a-b+.002);add(a+b-.002);add(a+b+.002);}
-   if(!(o.visionR&&d<rad)){const m=v34MetaSlot(_v34Meta.length);m.hx=0;m.tx=dx;m.ty=dy;m.br=rad;m.br2=rad*rad;_v34Meta.push(m);}
+   if(!(o.visionR&&d<rad)){const m=v34MetaSlot(_v34Meta.length);m.hx=0;m.tx=dx;m.ty=dy;m.br=rad;m.br2=rad*rad;_v34Meta.push(m);if(useBins)v34BinMeta(m,d,a);}
   }
  }
  _v34Angles.sort(_v34Cmp);
- const pts=new Array(_v34Angles.length),mLen=_v34Meta.length;if(surface){surface.length=pts.length;surface.hit=false;}
+ const pts=new Array(_v34Angles.length);if(surface){surface.length=pts.length;surface.hit=false;}
  for(let k=0;k<_v34Angles.length;k++){
   const a=_v34Angles[k],dx=Math.cos(a),dy=Math.sin(a);
   const limit=rangeFn?rangeFn(a):reach;let r=limit,first=null;
-  for(let i=0;i<mLen;i++){
-   const m=_v34Meta[i],t=m.tx*dx+m.ty*dy;
+  const candidates=useBins?_v34RayBins[v34BinIndex(a)]:_v34Meta;
+  for(let i=0;i<candidates.length;i++){
+   const m=candidates[i],t=m.tx*dx+m.ty*dy;
    const eps=m.hx?1e-9*(1+m.br+Math.abs(t)):0;
    if(t+m.br < -eps||t-m.br>r+eps)continue;
    const side=m.tx*dy-m.ty*dx;
@@ -175,14 +190,15 @@ function v34Path(g,pts,origin=null){g.beginPath();v34Trace(g,pts,origin);}
 function v34SightClip(g,withSurface=false){
  _v34SyncObsGrid();const p=player,mapId=customRun.id,c=v34SightCache;
  if(!c||c.map!==mapId||c.clock!==clock||c.cx!==view.cx||c.cy!==view.cy||c.s!==view.s||c.rot!==view.rotation||c.w!==view.w||c.h!==view.h||c.px!==p.x||c.py!==p.y||c.obsVer!==_v34ObsVer){
-  const span=Math.hypot(view.w,view.h)/view.s+60,surface=[];
-  const pts=v34Clip(g,p.x,p.y,span,v34Blockers(p.x,p.y,span,p),-Math.PI,Math.PI,a=>sv29ScreenRay(p,a,sv29WeatherVision())+3,surface);
+  const phase=iaPerfPhaseStart(),span=Math.hypot(view.w,view.h)/view.s+60,surface=[],vision=iaOptRayBins?sv29WeatherVision():null,basis=iaOptRayBins?sv29ScreenRayBasis(p):null;
+  const pts=v34Clip(g,p.x,p.y,span,v34Blockers(p.x,p.y,span,p),-Math.PI,Math.PI,a=>(basis?sv29ScreenRayFrom(basis,a,vision):sv29ScreenRay(p,a,sv29WeatherVision()))+3,surface);
+  iaPerfPhaseEnd(8,phase);
   v34SightCache={map:mapId,clock,cx:view.cx,cy:view.cy,s:view.s,rot:view.rotation,w:view.w,h:view.h,px:p.x,py:p.y,obsVer:_v34ObsVer,pts,surface};
  }
  v34Path(g,withSurface?v34SightCache.surface:v34SightCache.pts);g.clip();
 }
 function v34BeamGeometry(g,l){
- if(!l.v34Clip){const surface=[];l.v34Clip=v34Clip(g,l.x,l.y,l.r*1.05,v34Blockers(l.x,l.y,l.r*1.18,l.owner),l.a-l.arc-.06,l.a+l.arc+.06,null,surface);l.v34SurfaceClip=surface;}
+ if(!l.v34Clip){const phase=iaPerfPhaseStart(),surface=[];l.v34Clip=v34Clip(g,l.x,l.y,l.r*1.05,v34Blockers(l.x,l.y,l.r*1.18,l.owner),l.a-l.arc-.06,l.a+l.arc+.06,null,surface);l.v34SurfaceClip=surface;iaPerfPhaseEnd(9,phase);}
 }
 function v34BeamClip(g,l,mode='ground'){
  v34BeamGeometry(g,l);
@@ -191,6 +207,13 @@ function v34BeamClip(g,l,mode='ground'){
   g.beginPath();v34Trace(g,l.v34SurfaceClip,l);v34Trace(g,l.v34Clip,l);g.clip('evenodd');
  }else{v34Path(g,mode==='full'?l.v34SurfaceClip:l.v34Clip,l);g.clip();}
  return true;
+}
+// Conservative screen test for a world-space disk, including shake/AA.
+function v34DiskMayTouchView(x,y,r,pad=4){
+ if(!iaOptLightCull||!Number.isFinite(x+y+r)||r<0)return true;
+ const rot=view.rotation||0,co=Math.cos(rot),si=Math.sin(rot),s=view.s,dx=x-view.cx,dy=y-view.cy,lim=r*s+Math.abs(shake)*.5+pad;
+ const sx=view.w*.5+(dx*co-dy*si)*s,sy=view.h*.5+(dx*si+dy*co)*s;
+ return sx+lim>=0&&sx-lim<=view.w&&sy+lim>=0&&sy-lim<=view.h;
 }
 function v34Beam(g,l,mask=false,surfaceOnly=false){
  g.save();if(!v34BeamClip(g,l,surfaceOnly?'surfaceOnly':mask?'full':'ground')){g.restore();return;}
