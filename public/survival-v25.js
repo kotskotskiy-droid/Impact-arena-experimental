@@ -1,6 +1,6 @@
 'use strict';
 // Survival expansion: persistent encounters, traversable structures, weather and customization.
-function sv25NextWeather(){return svPick(['clear','clear','rain','storm','snow','heat']);}
+function sv25NextWeather(){return svPick(['clear','clear','rain','storm','snow','heat','fog']);}
 function sv25WeatherTick(r,dt){
  const w=svWeather();if(['rain','storm'].includes(w))r.wetDay=true;
  if(r.hour<(r.lastHour||0)){r.wetYesterday=!!r.wetDay;r.wetDay=false;r.morningRolled=false;}

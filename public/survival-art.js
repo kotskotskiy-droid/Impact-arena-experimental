@@ -65,12 +65,15 @@ function svMount(c,slot,d=sprungGeometry(c)){
  else if(slot.startsWith('radar')){x=(rlo+rhi)*.5-L*.19;y=(Number(slot.slice(-1))-2)*B*.30;z=roof+.8;sx=sy=.22;}
  return {x,y,z,flip,sx,sy};
 }
+const svWeaponTintCache=new Map();
+function svWeaponTint(id){let cv=svWeaponTintCache.get(id);if(cv)return cv;cv=document.createElement('canvas');cv.width=112;cv.height=82;const g=cv.getContext('2d');g.drawImage(svIcon(id),0,0);g.globalCompositeOperation='source-in';g.fillStyle='#39cfff';g.fillRect(0,0,112,82);svWeaponTintCache.set(id,cv);return cv;}
+function svDrawWeaponFlash(g,c,slot,item){if(c!==player||!c.alive||c.svWeaponFlashSlot!==slot||!svIsWeapon(item))return;const t=performance.now()-c.svWeaponFlashAt;if(!(t>=0&&t<900))return;const pulse=t<250||t>=440&&t<690;if(!pulse)return;g.save();g.globalAlpha=.86;g.drawImage(svWeaponTint(item.id),-56/1.45,-41/1.45,112/1.45,82/1.45);g.restore();}
 function drawSurvivalEquipment(g,c,d=sprungGeometry(c)){
  if(!c.equipment)return;
  for(const slot of ['sideL','sideR','front','rear','left','right','roof','trunkWeapon',...SV_RACK_MOUNTS.roof,...SV_RACK_MOUNTS.trunkWeapon,'sight','locator','radar1','radar2','radar3']){
   const item=c.equipment[slot];if(!item)continue;const {x,y,z,flip,sx,sy}=svMount(c,slot,d),p=d.project(x,y,z);
   if(slot==="roof"&&c.spec.bodyClass==="pickup"&&survGet(c,"roof")?.cat==="super")v33PickupFrame(g,c,d,x,z);g.save();g.transform(d.cp,-d.sp*d.sr,0,d.cr,p[0],p[1]);g.scale(sx*flip,sy*flip);if(item.id==='searchlight')g.rotate(svSearchMount(c,slot,d).dir);if(item.hp!=null&&item.hp<=0)g.globalAlpha=.60;
-  if(item.id==='tankTurret')g.rotate((c.turretA??c.a)-c.a);svArt(g,item.id);if(SURV_ITEMS[item.id]?.rackSlots){const r=svRackRanges(c)[slot];if(r)for(let i=0;i<r.n;i++)if(c.cargo?.[r.start+i]){const w=34/r.n,x=-17+i*w;g.fillStyle='#664a2e';g.fillRect(x+1,-9,w-1,20);g.fillStyle='#bb925d';g.fillRect(x,-10,w-2,18);g.strokeStyle='#705434';g.lineWidth=1;g.strokeRect(x,-10,w-2,18);g.fillStyle='#d2b381';g.fillRect(x+w*.35,-10,2.5,18);}}if(item.id==='searchlight'&&!svSearchOn(c)){g.fillStyle='#657277';g.fillRect(8,-5,3,10);}if(['lightbar','fogBar'].includes(item.id)&&!svBarOn(c)){g.fillStyle='#2e3945aa';g.fillRect(-4,-22,8,44);}g.restore();
+  if(item.id==='tankTurret')g.rotate((c.turretA??c.a)-c.a);svArt(g,item.id);svDrawWeaponFlash(g,c,slot,item);if(SURV_ITEMS[item.id]?.rackSlots){const r=svRackRanges(c)[slot];if(r)for(let i=0;i<r.n;i++)if(c.cargo?.[r.start+i]){const w=34/r.n,x=-17+i*w;g.fillStyle='#664a2e';g.fillRect(x+1,-9,w-1,20);g.fillStyle='#bb925d';g.fillRect(x,-10,w-2,18);g.strokeStyle='#705434';g.lineWidth=1;g.strokeRect(x,-10,w-2,18);g.fillStyle='#d2b381';g.fillRect(x+w*.35,-10,2.5,18);}}if(item.id==='searchlight'&&!svSearchOn(c)){g.fillStyle='#657277';g.fillRect(8,-5,3,10);}if(['lightbar','fogBar'].includes(item.id)&&!svBarOn(c)){g.fillStyle='#2e3945aa';g.fillRect(-4,-22,8,44);}g.restore();
  }
 }
 function svMuzzle(c,slot,d,bearing){

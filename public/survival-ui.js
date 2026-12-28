@@ -2,13 +2,15 @@
 let svSelected=null,svSource='cargo',svFilter='all',svCar=0,svPointer=null,svPage='equipment',svTargetKind=null;
 let survFirePad=false,svWeapon='left',svBaseline=new Map(),svScroll={car:0,source:0},svHudFrame=0,svHudMode=false;
 const svBar=document.createElement('div');svBar.id='survivalBar';svBar.hidden=true;
-svBar.innerHTML='<button id="svCargo" aria-label="Открыть багажник">Багаж</button><button id="svWeapon" aria-label="Следующее оружие">Оружие</button><button id="svBots" hidden>Боты</button><span id="svAlert" hidden>НА МУШКЕ!</span>';document.body.appendChild(svBar);
+svBar.innerHTML='<button id="svCargo" aria-label="Открыть багажник">Багаж</button><button id="svWeapon" aria-label="Следующее оружие"><span id="svWeaponName">Оружие</span><span id="svWeaponAmmo"></span></button><button id="svBots" hidden>Боты</button><span id="svAlert" hidden>НА МУШКЕ!</span>';document.body.appendChild(svBar);
 const svLootLayer=document.createElement('div');svLootLayer.id='svLootLayer';svLootLayer.hidden=true;document.body.appendChild(svLootLayer);
 const svFireButton=document.querySelector('[data-key="boost"]');
 function survClearFire(){survFirePad=false;for(const k of Object.keys(survHeld)){survHeld[k]=false;survPad[k]=false;}}
 function svIsWeapon(item){return ['weapon','super'].includes(survDef(item)?.cat);}
 function survActiveSlot(){if(svIsWeapon(player?.equipment?.[svWeapon]))return svWeapon;const keys=['left','right','roof','window','trunkWeapon'];svWeapon=keys.find(k=>svIsWeapon(player?.equipment?.[k]))||'left';return svWeapon;}
-function survCycleWeapon(dir=1){if(!customRun?.survival||!player?.equipment)return;const keys=['left','right','roof','window','trunkWeapon'].filter(k=>svIsWeapon(player.equipment[k]));if(!keys.length)return;const i=keys.indexOf(survActiveSlot());svWeapon=keys[(i+dir+keys.length)%keys.length];}
+function survCycleWeapon(dir=1){if(!customRun?.survival||!player?.equipment)return;const keys=['left','right','roof','window','trunkWeapon'].filter(k=>svIsWeapon(player.equipment[k]));if(!keys.length)return;const i=keys.indexOf(survActiveSlot());svWeapon=keys[(i+dir+keys.length)%keys.length];if(svWeapon!==keys[i])svWeaponFlash(player,svWeapon);}
+function svWeaponFlash(c,slot){c.svWeaponFlashSlot=slot;c.svWeaponFlashAt=performance.now();}
+function svAmmoReserve(c,type){let n=0;if(type)for(const item of c.cargo||[])if(item?.id===type)n+=Math.max(0,Number(item.n)||0);return Math.ceil(n);}
 function survAmmoGauge(c){const i=c.equipment?.[survActiveSlot()],d=survDef(i),bat=c.equipment?.battery;if(!svIsWeapon(i))return {ratio:0,text:'—'};if(d.mag!=null)return {ratio:i.ammo/d.mag,text:String(Math.ceil(i.ammo))};return {ratio:(bat?.charge||0)/(survDef(bat)?.charge||100),text:Math.round(bat?.charge||0)+'%'};}
 $('svCargo').onclick=()=>svOpen('cargo');$('svWeapon').onclick=()=>survCycleWeapon();$('svBots').onclick=()=>svOpen('bots');
 addEventListener('keydown',e=>{if(!customRun?.survival||state!=='playing'||e.repeat)return;if(e.code==='KeyI')svOpen('cargo');else if(e.code==='KeyQ')survCycleWeapon(-1);else if(e.code==='KeyE')survCycleWeapon(1);});
@@ -30,8 +32,9 @@ function survHud(){
  $('svBots').hidden=customRun.root!==SURV_RANGE;$('svAlert').hidden=!(survGet(player,'locator')?.locator&&player.equipment.battery?.charge>0&&clock<(player.targetedUntil||0));
  iaHudText($('svCargo'),'Багаж '+player.cargo.filter(Boolean).length+'/'+player.cargo.length);
  const k=survActiveSlot(),i=player.equipment[k],d=survDef(i),st=player.weaponState[k],label=k==='left'?'Л':k==='right'?'П':k==='window'?'Окно':k==='trunkWeapon'?'Зад':'К';
- const weaponEl=$('svWeapon'),weaponKey=svIsWeapon(i)?k+':'+i.id:'';if(weaponEl.dataset.weapon!==weaponKey){weaponEl.dataset.weapon=weaponKey;weaponEl.classList.remove('sv-selected-flash');if(weaponKey){void weaponEl.offsetWidth;weaponEl.classList.add('sv-selected-flash');}}
- iaHudText(weaponEl,svIsWeapon(i)?label+' · '+d.name+' · '+(st?.reload>0?'Зарядка':survAmmoGauge(player).text):'Нет оружия');
+ const weaponEl=$('svWeapon'),weaponKey=svIsWeapon(i)?k+':'+i.id:'';if(weaponEl.dataset.weapon!==weaponKey){weaponEl.dataset.weapon=weaponKey;weaponEl.classList.remove('sv-selected-flash');if(weaponKey){svWeaponFlash(player,k);void weaponEl.offsetWidth;weaponEl.classList.add('sv-selected-flash');}}
+ const armed=svIsWeapon(i),ammoEl=$('svWeaponAmmo');iaHudText($('svWeaponName'),armed?label+' · '+d.name:'Нет оружия');ammoEl.hidden=!armed;
+ iaHudText(ammoEl,armed?(d.mag!=null?Math.ceil(i.ammo||0)+' / '+svAmmoReserve(player,d.ammo)+(st?.reload>0?' · ↻':''):survAmmoGauge(player).text+(st?.reload>0?' · ↻':'')):'');
  $('svWeapon').title='Нажми для выбора следующего оружия';
 }
 function svCaptureBaseline(){v34Slot=null;svBaseline=new Map(cars.filter(c=>c.equipment).map(c=>[c.id,{...c.equipment}]));svScroll={car:0,source:0};for(const id of ['svCarScroll','svSourceScroll']){const el=$(id);if(el)el.scrollTop=0;}}

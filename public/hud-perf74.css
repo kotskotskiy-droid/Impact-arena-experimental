@@ -34,3 +34,9 @@
 body.survival-mode #scoreBar #countLabel,body.survival-mode #scoreBar #killLabel{font-size:0}
 #svLightMenu{left:calc(100% + 3px);top:0}
 @media(orientation:portrait){#svLightMenu{left:0;top:100%}}
+
+#svLights svg{display:block;margin:auto;width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+#survivalBar #svWeapon{white-space:normal;display:grid;gap:2px;min-height:30px;line-height:1.15}
+#svWeaponName{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+#svWeaponAmmo{display:block;color:#e6f7ff;font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums}
+#svWeaponAmmo[hidden]{display:none!important}

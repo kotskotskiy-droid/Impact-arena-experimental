@@ -9,7 +9,7 @@ function svNight(){return !!settings.survNight||!!customRun&&v33Darkness()>.5;}
 function svTireGrip(t,surface,w){
  const category=surface==='mud'||(surface==='dirt'||surface==='grass')&&['rain','storm'].includes(w)?'mud':surface==='snow'||w==='snow'?'snow':['rain','storm'].includes(w)||surface==='water'?'rain':'dry';
  const table={normal:{dry:1,rain:.70,snow:.48,mud:.48},stud:{dry:.40,rain:.40,snow:1,mud:.90},rain:{dry:.85,rain:1,snow:.60,mud:.60},mud:{dry:.70,rain:.40,snow:.85,mud:1}};
- const k=table[t]||table.normal;return k[category]*(w==='storm'&&category==='rain'?.86:1);
+ const k=table[t]||table.normal;if(surface==='grass'&&(w==='rain'||w==='storm'))return k.dry*.75;return k[category]*(w==='storm'&&category==='rain'?.86:1);
 }
 function svSurfaceType(m,x,y){if(m.builtin)return 'asphalt';if(typeof sv29Surface==='function')return sv29Surface(m,x,y);const d=mapDims(m);return m.cells[clamp(Math.floor(y/MAP_CELL),0,d.rows-1)*d.cols+clamp(Math.floor(x/MAP_CELL),0,d.cols-1)]||'grass';}
 function svAwdMudTrap(c,s,w,t){return c.spec.drive==='AWD'&&s==='mud'&&(w==='rain'||w==='storm')&&t==='normal'&&c.equipment?.wheels?.id!=='bigfootWheels';}

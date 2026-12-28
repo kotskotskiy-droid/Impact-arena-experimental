@@ -6,7 +6,7 @@ const sv32BeamTextures=new Map();
 function sv32BeamTexture(angle,color='#ffffff'){
  const key=angle+'|'+color;if(sv32BeamTextures.has(key))return sv32BeamTextures.get(key);
  const cv=document.createElement('canvas');cv.width=220;cv.height=160;const g=cv.getContext('2d'),im=g.createImageData(220,160),rgb=color.slice(1).match(/../g).map(x=>parseInt(x,16));
- for(let x=0;x<220;x++){const t=x/219,edge=.11+.89*t;for(let y=0;y<160;y++){const d=Math.abs(y-79.5)/79.5/edge,soft=(.68*Math.exp(-5.5*d*d)+.32*Math.exp(-1.4*d*d))*Math.max(0,1-d*d),fade=Math.pow(1-t,.83),i=(y*220+x)*4;im.data[i]=rgb[0];im.data[i+1]=rgb[1];im.data[i+2]=rgb[2];im.data[i+3]=Math.min(255,255*soft*fade*.99);}}
+ for(let x=0;x<220;x++){const t=x/219,edge=.035+.965*t,fade=Math.exp(-1.35*t)*(1-v33Smooth(clamp((t-.57)/.43,0,1)));for(let y=0;y<160;y++){const d=Math.abs(y-79.5)/79.5/edge,soft=(.52*Math.exp(-8*d*d)+.48*Math.exp(-2.7*d*d))*(1-v33Smooth(clamp((d-.55)/.45,0,1))),i=(y*220+x)*4;im.data[i]=rgb[0];im.data[i+1]=rgb[1];im.data[i+2]=rgb[2];im.data[i+3]=Math.round(255*soft*fade);}}
  g.putImageData(im,0,0);sv32BeamTextures.set(key,cv);return cv;
 }
 function sv32Emitters(c){
@@ -22,13 +22,13 @@ function sv32Emitters(c){
  }
  const d=sprungGeometry(c);
  if(c.alive&&!c.lightsOff){
-  for(const side of [-1,1]){const p=d.project(d.L-1,side*d.B*.73,d.belt);lamp(p[0],p[1],c.spec.drive==='AWD'?0:side*.035,reach,c.spec.drive==='AWD'?(c.highBeam?a*.82:a)*.88:c.highBeam?a*.82:a,c.sv32Chupa?'#ff2724':'#eaf5ff',c.spec.drive==='AWD'?.86:.96);}
+  for(const side of [-1,1]){const p=d.project(d.L-1.6,side*d.B*.62,d.belt);lamp(p[0],p[1],0,reach,c.highBeam?a*.82:a,c.sv32Chupa?'#ff2724':'#eaf5ff',.94);}
  }
  if(svBarOn(c)){
   const id=svBarItem(c)?.id,extra=!!id,yellow=id==='fogBar',r=reach*(yellow&&svWeather()==='fog'?2.7:extra?2.35:1.65);
   const mount=c.equipment?.rackBar===svBarItem(c)&&extra?svMount(c,'rackBar',d):null;
   if(!extra){const p=d.project(d.lo-4,0,d.roof+2);lamp(p[0],p[1],0,r,.48,'#e9f7ff',.88);}
-  else for(let i=0;i<3;i++){const f=i-1,p=d.project(mount?mount.x:extra&&c.spec.bodyClass!=='pickup'?d.rhi-4:d.lo-4,mount?f*20*mount.sy:f*d.B*.78,mount?mount.z:d.roof+2);lamp(p[0],p[1],f*.10,r*(1-Math.abs(f)*.14),.40,yellow?'#ffd25a':'#e9f7ff',.68);}
+  else for(let i=0;i<3;i++){const f=i-1,p=d.project(mount?mount.x:extra&&c.spec.bodyClass!=='pickup'?d.rhi-4:d.lo-4,mount?f*20*mount.sy:f*d.B*.78,mount?mount.z:d.roof+2);lamp(p[0],p[1],f*.13,r*(1-Math.abs(f)*.14),.34,yellow?'#ffd25a':'#e9f7ff',.54);}
  }
  if(svSearchOn(c))for(const slot of SV_SEEK_SLOTS){if(c.equipment[slot]?.id!=='searchlight'||!svHasRack(c,svRackParent(slot)))continue;const m=svSearchMount(c,slot,d),p=d.project(m.x+Math.cos(m.dir)*4,m.y+Math.sin(m.dir)*4,m.z);lamp(p[0],p[1],m.dir,460*sv29WeatherVision(),.24,'#eefaff',.94);}
  const hazard=!c.alive&&Math.floor(clock*2.5)%2===0,brake=c.brakeLights||0;

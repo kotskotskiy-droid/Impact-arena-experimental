@@ -219,7 +219,7 @@ function v34Beam(g,l,mask=false,surfaceOnly=false){
  g.save();if(!v34BeamClip(g,l,surfaceOnly?'surfaceOnly':mask?'full':'ground')){g.restore();return;}
  g.translate(l.x,l.y);g.rotate(l.a);g.globalAlpha=l.alpha*(mask?1:(l.color==='#ff2724'?.75:.56)*(.20+.80*v33Darkness()));
  if(!mask)g.globalCompositeOperation=l.color==='#ff2724'?'source-over':'screen';
- const w=Math.tan(l.arc)*l.r*2+14;g.drawImage(sv32BeamTexture(l.arc,mask?'#000000':l.color),-4,-w/2,l.r+4,w);g.restore();
+ const w=Math.tan(l.arc)*l.r*2;g.drawImage(sv32BeamTexture(l.arc,mask?'#000000':l.color),0,-w/2,l.r,w);g.restore();
 }
 function v34GroundLights(g){g.save();v34BeginPass();try{v34SightClip(g);const span=Math.hypot(view.w,view.h)/view.s*.65;for(const l of sv32Lights())if(Math.hypot(l.x-view.cx,l.y-view.cy)<span+l.r)v34Beam(g,l);}finally{v34EndPass();g.restore();}}
 // Draw only the added surface strip after vehicles and objects have been painted.
@@ -357,7 +357,7 @@ function v34RoadIndex(m){
    const sMinX=(a.x<b.x?a.x:b.x)-hw,sMaxX=(a.x>b.x?a.x:b.x)+hw;
    const sMinY=(a.y<b.y?a.y:b.y)-hw,sMaxY=(a.y>b.y?a.y:b.y)+hw;
    const si=segs.length;
-   segs.push({ax:a.x,ay:a.y,dx,dy,den,hw,hw2,type:r.type,isAsphalt,minX:sMinX,maxX:sMaxX,minY:sMinY,maxY:sMaxY});
+   segs.push({ri,ax:a.x,ay:a.y,dx,dy,den,hw,hw2,type:r.type,isAsphalt,minX:sMinX,maxX:sMaxX,minY:sMinY,maxY:sMaxY});
    const gx0=Math.floor(sMinX/V34_ROAD_CELL),gx1=Math.floor(sMaxX/V34_ROAD_CELL);
    const gy0=Math.floor(sMinY/V34_ROAD_CELL),gy1=Math.floor(sMaxY/V34_ROAD_CELL);
    if(gx0<minCX)minCX=gx0;if(gx1>maxCX)maxCX=gx1;
@@ -429,8 +429,42 @@ function v34Layout(id,from){
  v34Raster(m);return m;
 }
 function v34Generate(id,from){const prev=customRun?.generated?.[from]||customRun?.map,old=prev?.cells?v34Signature(prev):null;let best=null,score=-1;for(let i=0;i<5;i++){const m=v34Layout(id,from),s=old?v34Difference(old,v34Signature(m)):1;if(s>score){score=s;best=m;}if(s>=.4)break;}return best;}
-function v34DrawRoads(g,m){const d=mapDims(m);g.fillStyle=MAP_SURFACES.grass[1];g.fillRect(0,0,d.w,d.h);g.save();g.lineCap='round';g.lineJoin='round';for(const r of [...m.roads].sort((a,b)=>(a.type==='asphalt')-(b.type==='asphalt'))){g.strokeStyle=r.type==='asphalt'?'#797b72':'#a08a66';g.lineWidth=r.width+12;g.beginPath();r.p.forEach((p,i)=>i?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y));g.stroke();g.strokeStyle=MAP_SURFACES[r.type][1];g.lineWidth=r.width;g.stroke();}g.restore();}
-function v34RoadDetails(g,m){g.save();g.lineJoin='round';g.strokeStyle='#c8c5ac88';g.lineWidth=2;g.setLineDash([18,27]);for(const r of m.roads){if(r.type!=='asphalt')continue;g.beginPath();r.p.forEach((p,i)=>i?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y));g.stroke();}g.restore();}
+function v34RoadStroke(g,r,extra,color){g.strokeStyle=color;g.lineWidth=r.width+extra;g.beginPath();r.p.forEach((p,i)=>i?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y));g.stroke();}
+// Small rounded inside corners at shared road nodes; preserve the road centre
+// lines and widths used by terrain / collision queries.
+function v34RoadFillets(g,m,type,extra,color){
+ if(m.v34Highway)return;const junctions=new Map(),add=(a,b,w)=>{const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);if(len<1)return;const key=a.x+','+a.y;let node=junctions.get(key);if(!node)junctions.set(key,node={x:a.x,y:a.y,rays:[]});node.rays.push({x:dx/len,y:dy/len,a:Math.atan2(dy,dx),w,len});};
+ for(const r of m.roads){if(r.type!==type)continue;const w=(r.width+extra)*.5;for(let i=1;i<r.p.length;i++){add(r.p[i-1],r.p[i],w);add(r.p[i],r.p[i-1],w);}}
+ g.fillStyle=color;g.beginPath();
+ for(const n of junctions.values()){const rays=n.rays;if(rays.length<2)continue;rays.sort((a,b)=>a.a-b.a);
+  for(let i=0;i<rays.length;i++){const a=rays[i],b=rays[(i+1)%rays.length],cross=a.x*b.y-a.y*b.x;if(cross<.25)continue;const ax=-a.y*a.w,ay=a.x*a.w,bx=b.y*b.w,by=-b.x*b.w,dx=bx-ax,dy=by-ay;
+   const t=(dx*b.y-dy*b.x)/cross,u=(dx*a.y-dy*a.x)/cross;if(t<0||u<0||t>a.len-4||u>b.len-4||t>a.w*2||u>b.w*2)continue;
+   const x=n.x+ax+a.x*t,y=n.y+ay+a.y*t,r=Math.min(16,a.len-t,b.len-u);g.moveTo(x,y);g.lineTo(x+a.x*r,y+a.y*r);g.quadraticCurveTo(x,y,x+b.x*r,y+b.y*r);g.closePath();
+  }
+ }g.fill();
+}
+function v34DrawRoads(g,m){
+ const d=mapDims(m);g.fillStyle=MAP_SURFACES.grass[1];g.fillRect(0,0,d.w,d.h);g.save();g.lineCap='round';g.lineJoin='round';
+ // Paint the union of connecting surfaces, rather than outlining every road piece.
+ for(const type of ['dirt','asphalt']){const color=type==='asphalt'?'#797b72':'#a08a66';for(const r of m.roads)if(r.type===type)v34RoadStroke(g,r,12,color);v34RoadFillets(g,m,type,12,color);}
+ for(const type of ['dirt','asphalt']){const color=MAP_SURFACES[type][1];for(const r of m.roads)if(r.type===type)v34RoadStroke(g,r,0,color);v34RoadFillets(g,m,type,0,color);}
+ g.restore();
+}
+function v34RoadMarkClear(idx,ri,x,y){
+ const bucket=idx.grid.get(_v34RoadKey(Math.floor(x/V34_ROAD_CELL),Math.floor(y/V34_ROAD_CELL)));if(!bucket)return true;
+ for(const k of bucket){const s=idx.segs[k];if(s.ri===ri||s.hw<48)continue;if(_v34SegDistance(x,y,s)<s.hw)return false;}return true;
+}
+function v34RoadDetails(g,m){
+ const idx=v34RoadIndex(m);g.save();g.lineJoin='round';g.strokeStyle='#c8c5ac88';g.lineWidth=2;g.beginPath();
+ for(let ri=0;ri<m.roads.length;ri++){const r=m.roads[ri];if(r.type!=='asphalt')continue;let phase=0;
+  for(let i=1;i<r.p.length;i++){const a=r.p[i-1],b=r.p[i],dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);if(len<.01)continue;
+   for(let t=0;t<len;){const dash=phase%45,step=Math.min(len-t,(dash<18?18:45)-dash);if(step<1e-7){phase=Math.round(phase+1e-6);continue;}
+    if(dash<18){const x0=a.x+dx*t/len,y0=a.y+dy*t/len,x1=a.x+dx*(t+step)/len,y1=a.y+dy*(t+step)/len;if(v34RoadMarkClear(idx,ri,x0,y0)&&v34RoadMarkClear(idx,ri,x1,y1)){g.moveTo(x0,y0);g.lineTo(x1,y1);}}
+    t+=step;phase+=step;
+   }
+  }
+ }g.stroke();g.restore();
+}
 function v34HighwayCenter(m,y){const d=mapDims(m),t=(y-(m.v34Offset||0))/1700,p=m.highwayCenter;const k=Math.floor(t),f=t-k,noise=i=>{const v=Math.sin(i*127.1+p.phase*311.7)*43758.5453;return (v-Math.floor(v))*2-1;};return d.w*.5+165*lerp(noise(k),noise(k+1),f*f*(3-2*f));}
 function v34HighwayRows(m){const d=mapDims(m);m.roads=[{type:'asphalt',width:380,p:Array.from({length:Math.ceil(d.h/32)+1},(_,i)=>({x:v34HighwayCenter(m,i*32),y:i*32}))}];if(m.tankerEvent)for(const o of m.objects)if(o.v34TankerExit){const y=o.y,c=v34HighwayCenter(m,y+160);m.roads.push({type:'asphalt',width:112,p:[{x:c-100,y:y+160},{x:v34HighwayCenter(m,y+80)-215,y:y+80},{x:o.x,y}]});}v34RoadInvalidate(m);m.cells.fill('grass');v34Raster(m);}
 function v34HighwayObjects(m,y0,y1){for(let y=y0;y<y1;y+=72){for(const s of [-1,1]){if(m.tankerEvent&&s<0&&v34TankerExitNear(m,y))continue;const x=v34HighwayCenter(m,y),dx=v34HighwayCenter(m,y+10)-v34HighwayCenter(m,y-10);sv32Obj(m,'barrier',x+s*242,y,Math.atan2(20,dx)*180/Math.PI);}}for(let y=y0+230;y<y1-100;y+=svInt(320,580)){if((!m.tankerEvent||!v34TankerExitNear(m,y))&&iaGameRand()<.6)sv32Obj(m,svPick(['wreck','cone','truckBox']),v34HighwayCenter(m,y)+(iaGameRand()<.5?-1:1)*170,y,90);}}

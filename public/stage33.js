@@ -51,7 +51,7 @@ function v33Atmosphere(g,now){
  if(svDarkCanvas.width!==ww||svDarkCanvas.height!==hh){svDarkCanvas.width=ww;svDarkCanvas.height=hh;}q.setTransform(scale,0,0,scale,0,0);
  sv32NightMask(q,g,scale,dark>.01,flash);if(dark>.01&&v33MoonNight(r)){g.fillStyle='rgba(76,116,190,'+(.04*dark)+')';g.fillRect(0,0,view.w,view.h);}
  const twilight=v33Twilight();if(twilight>.01){const glow=g.createLinearGradient(0,0,view.w,view.h);glow.addColorStop(0,'rgba(255,159,83,'+(.19*twilight)+')');glow.addColorStop(1,'rgba(79,101,182,'+(.15*twilight)+')');g.fillStyle=glow;g.fillRect(0,0,view.w,view.h);}
- if(weights.fog>.001){g.fillStyle='rgba(160,176,183,'+weights.fog*(.23-.10*dark)+')';g.fillRect(0,0,view.w,view.h);}
+ if(weights.fog>.001){g.fillStyle='rgba(160,176,183,'+weights.fog*(.34-.12*dark)+')';g.fillRect(0,0,view.w,view.h);}
  const rain=(weights.rain||0)+(weights.storm||0),snow=weights.snow||0,storm=weights.storm||0,t=now/1000;
  if(iaOptWeather){
  if(rain>.005){g.save();g.fillStyle='rgba(93,119,138,'+rain*(.10-.04*dark)+')';g.fillRect(0,0,view.w,view.h);const count=Math.min(svRainDrops.length,Math.ceil(view.w*view.h/1900*(1+storm*.7))),wind=r.sv29Wind,vx=-.115+(wind?.strength||0)*.05*Math.cos(wind?.a||0),vw=view.w,vh=view.h,shade=1-dark*.35;g.strokeStyle='#d2e5f2';for(let i=0;i<count;i++){const p=svRainDrops[i],x=((p.x+t*p.v*vx)%1+1)%1*vw,y=(p.y+t*p.v*.63)%1*vh;g.globalAlpha=rain*p.a*shade;g.lineWidth=.45+p.phase*.45;g.beginPath();g.moveTo(x,y);g.lineTo(x-3-p.len*.35,y+7+p.len*.75+storm*6);g.stroke();}g.restore();}

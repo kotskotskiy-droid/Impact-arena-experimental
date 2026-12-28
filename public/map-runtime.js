@@ -82,7 +82,7 @@ function customPickup(p){
 function tickCustomMap(dt){
  const r=customRun,p=player;if(!r)return;
  iaPerfUpdateTick();let iaUp=iaPerfPhaseStart();
- if(r.transition){r.transition.time-=dt;if(r.transition.time<=0){const to=r.transition.to,from=r.id;r.transition=null;if(customLoadMap(to,from)){if(!r.map.bossSpawn&&!r.map.tankerEvent)notify('КАРТА: '+r.map.name);}else notify('КАРТА НЕ НАЙДЕНА');}updateHUD();iaPerfUpdateEnd(12,iaUp);return;}
+ if(r.transition){r.transition.time-=dt;if(r.transition.time<=0){const to=r.transition.to,from=r.id;r.transition=null;if(customLoadMap(to,from)){if(r.survival&&from&&from!==to)svAdvanceHour(r,1);if(!r.map.bossSpawn&&!r.map.tankerEvent)notify('КАРТА: '+r.map.name);}else notify('КАРТА НЕ НАЙДЕНА');}updateHUD();iaPerfUpdateEnd(12,iaUp);return;}
  if(r.survival&&sv27SceneTick(dt)){updateHUD();iaPerfUpdateEnd(12,iaUp);return;}iaPerfUpdateEnd(9,iaUp);iaUp=iaPerfPhaseStart();
  r.cool=Math.max(0,r.cool-dt);svAdvanceHour(r,dt/120);if(r.survival){let sub=iaPerfPhaseStart();svWorldTick(dt);iaPerfUpdateEnd(13,sub);sub=iaPerfPhaseStart();sv29WorldTick(r,dt);iaPerfUpdateEnd(14,sub);sub=iaPerfPhaseStart();sv32WorldTick(r,dt);iaPerfUpdateEnd(15,sub);sub=iaPerfPhaseStart();v33WorldTick(r,dt);iaPerfUpdateEnd(16,sub);}iaPerfUpdateEnd(0,iaUp);iaUp=iaPerfPhaseStart();shake*=Math.pow(.002,dt);
  const control=mergedInput(),speed=Math.hypot(p.vx,p.vy);if(r.survival){control.boost=false;if(!iaOptAllocs||pickups.some(q=>q.kind==='boost'))pickups=pickups.filter(q=>q.kind!=='boost');}
