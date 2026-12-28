@@ -52,24 +52,8 @@ function svLampReach(c){return (c.highBeam?315:190)*(1+clamp(c.pitch||0,-.8,.8)*
 function svLampOrigins(c){const d=sprungGeometry(c),arr=[-d.B*.66,d.B*.66].map(y=>{const p=d.project(d.L-1.6,y,d.belt);return {x:p[0],y:p[1],reach:svLampReach(c),width:c.highBeam?70:62};});
  if(c.spec.bodyClass==='pickup'&&!c.barDetached||['lightbar','fogBar'].includes(c.equipment?.roof?.id)){const extra=['lightbar','fogBar'].includes(c.equipment?.roof?.id),z=d.roof+2;for(const y of [-d.B*.60,0,d.B*.60]){const p=d.project(extra?d.rhi-3:d.lo-4,y,z);arr.push({x:p[0],y:p[1],reach:svLampReach(c)*(c.equipment?.roof?.id==='fogBar'&&svWeather()==='fog'?3.1:extra?1.65:1.25),width:extra?112:82,yellow:c.equipment?.roof?.id==='fogBar'});}}return arr;
 }
-const svLampMask=(()=>{const cv=document.createElement('canvas');cv.width=256;cv.height=128;const g=cv.getContext('2d'),im=g.createImageData(256,128),data=im.data;
- for(let y=0;y<128;y++)for(let x=0;x<256;x++){const t=x/255,d=Math.abs(y-63.5),w=3+t*51,lat=Math.exp(-2.5*(d/w)**2),long=(1-t)**.66,core=Math.exp(-6*(d/(w+1))**2);data[(y*256+x)*4+3]=Math.round(Math.min(1,lat*long*.88+core*long*.3)*255);}g.putImageData(im,0,0);return cv;})();
 function svWorldTransform(q){if(settings.cameraMode==='follow'||matchMode==='highway'){q.translate(view.w/2,view.h/2);q.rotate(view.rotation);q.scale(view.s,view.s);q.translate(-view.cx,-view.cy);}else{q.translate(view.x,view.y);q.scale(view.s,view.s);}}
-function svVisionRange(c,a){
- const rel=Math.abs(angleDiff(a,c.a)),night=svNight(),factor=sv29WeatherVision(),van=c.spec.bodyClass==='van';
- const screen=c===player?sv29ScreenRay(c,a,factor):Infinity;
- if(!night)return c===player?screen:490*factor*(van?(rel>2.35?1.22:rel>.85?.73:1.04):1);
- let reach=(c.lightsOff?77*factor:rel<.68?svLampReach(c)+25*factor:rel<1.12?95*factor:67*factor)* (van&&rel>.85?.8:1);
- if(svBarOn(c)&&rel<.55)reach=Math.max(reach,svLampReach(c)*1.65);
- if(svWeather()==='fog'&&svBarItem(c)?.id==='fogBar'&&svBarOn(c)&&rel<.55)reach*=1.3;
- return Math.min(screen,reach);
-}
-function svVisibility(c,v){
- const dx=v.x-c.x,dy=v.y-c.y,d=Math.hypot(dx,dy),a=Math.atan2(dy,dx);if(d<1)return true;return sv32Sight(c,v.x,v.y);
- if(c===player&&d>sv29ScreenRay(c,a,sv29WeatherVision()))return false;
- if(d>svVisionRange(c,a)&&!(svNight()&&!v.lightsOff&&d<320*sv29WeatherVision()&&Math.abs(angleDiff(Math.atan2(-dy,-dx),v.a))<.52))return false;
- return !svRayBlocked(c.x,c.y,v.x,v.y);
-}
+function svVisibility(c,v){const dx=v.x-c.x,dy=v.y-c.y;return Math.hypot(dx,dy)<1||sv32Sight(c,v.x,v.y);}
 function svCanSee(c,v){if(v33EntryProtected(v,c))return false;
  if(sv25Hidden(v)&&Math.hypot(v.x-c.x,v.y-c.y)>70)return false;if(c.zone?.fort&&!svNight()&&svWeather()!=='fog'&&customRun.map.objects.some(o=>o.type==='watchtower'&&Math.hypot(o.x-v.x,o.y-v.y)<620&&!svRayBlocked(o.x,o.y,v.x,v.y)))return true;const dx=v.x-c.x,dy=v.y-c.y,d=Math.hypot(dx,dy),speed=Math.hypot(v.vx,v.vy),unoccluded=(40+Math.min(145,speed*.28+(v.throttle||0)*65)+(v.sv32ShotUntil>clock?160:0))*sv32Noise(v),sound=iaOptCombat&&unoccluded>=0&&d>unoccluded?unoccluded:unoccluded*sv32SoundFactor(c.x,c.y,v.x,v.y);
  if(d<=sound&&!svRayBlocked(c.x,c.y,v.x,v.y,false))return true;
@@ -117,12 +101,6 @@ function svReveal(){
  set.add(cy*d.cols+cx);
  }finally{v34EndPass();}
 }
-function svVisionPolygon(q,c,rangeFn){
- const now=performance.now(),key=[svNight(),svWeather(),customRun.id,Math.round(view.s*100),view.w,view.h,Math.round(view.rotation*25),Math.round(view.cx/12),Math.round(view.cy/12),Math.round(c.x/10),Math.round(c.y/10),Math.round(c.a*20)].join('|');let cached=c.sv29VisionCache;if(cached?.key===key&&now-cached.time<160){q.beginPath();cached.points.forEach(([x,y],i)=>i?q.lineTo(x,y):q.moveTo(x,y));q.closePath();return;}
- const N=180,span=Math.hypot(view.w,view.h)/view.s,near=obstacles.filter(o=>Math.hypot(o.x-c.x,o.y-c.y)<Math.max(700,span)+o.r+(o.visionR||0)),points=[];
- for(let i=0;i<N;i++){const a=i*TAU/N,dx=Math.cos(a),dy=Math.sin(a);let r=rangeFn(a);for(const o of near)r=Math.min(r,svRayHit(o,c.x,c.y,dx,dy,r,true));points.push([c.x+dx*r,c.y+dy*r]);}
- c.sv29VisionCache={key,time:now,points};q.beginPath();points.forEach(([x,y],i)=>i?q.lineTo(x,y):q.moveTo(x,y));q.closePath();
-}
 const svRainDrops=Array.from({length:950},()=>({x:iaVfxRand(),y:iaVfxRand(),v:.65+iaVfxRand()*.9,len:5+iaVfxRand()*12,a:.06+iaVfxRand()*.16,phase:iaVfxRand()}));
 function svEnvironmentRender(g,now){v33Atmosphere(g,now);}
 
@@ -169,10 +147,6 @@ function svLightHUD(){
  if(window.innerWidth<window.innerHeight||x+76>score.left&&y<score.bottom){x=t.left;y=t.bottom+25+(settings.showCassette===false?0:56);}
  else if(!svBar.hidden&&x<b.right&&x+76>b.left&&y<b.bottom)y=b.bottom+4;
  iaHudStyle(svLightControls,'left',Math.max(3,Math.min(x,view.w-76))+'px');iaHudStyle(svLightControls,'top',Math.max(3,y)+'px');
-}
-function svAddHighwayTunnel(m,depth){if(m.highwayRoute||m.id===SURV_RANGE||m.objects.some(o=>o.target?.startsWith('sv-highway-'))||iaGameRand()>=.30)return;const d=mapDims(m);
- const x=d.w*.38,y=d.h*.055;for(let yy=0;yy<Math.min(d.rows,Math.ceil(d.h*.24/MAP_CELL));yy++)for(let xx=0;xx<d.cols;xx++)if(Math.abs((xx+.5)*MAP_CELL-x)<68)m.cells[yy*d.cols+xx]='asphalt';
- m.objects=m.objects.filter(o=>!(Math.abs(o.x-x)<72&&o.y<d.h*.24&&['barrier','tree','wreck'].includes(o.type)));m.objects.push({id:m.id+'-highway',type:'tunnel',x,y,rot:90,name:'Шоссе',role:'none',target:'sv-highway-'+depth});
 }
 function svGenerateHighway(id,from){const depth=Number(id.split('-').at(-1))||2,m=blankMap('Битва на шоссе',7,17),d=mapDims(m);m.id=id;m.procedural=true;m.highwayRoute=true;m.zones=[];m.roads=[];const bend=svRand(-1,1)*155,phase=svRand(0,TAU),center=y=>d.w*.5+bend*Math.sin(y/d.h*TAU*.8+phase);m.highwayCenter={bend,phase};
  for(let yy=0;yy<d.rows;yy++)for(let xx=0;xx<d.cols;xx++){const y=(yy+.5)*MAP_CELL,x=(xx+.5)*MAP_CELL,diff=Math.abs(x-center(y));m.cells[yy*d.cols+xx]=diff<190?'asphalt':diff<245?'gravel':'grass';}

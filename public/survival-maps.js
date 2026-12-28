@@ -34,7 +34,3 @@ function survivalCreateMap(isRange){
 function survivalEnsureMaps(){for(const [id,isRange] of [[SURV_CITY,false],[SURV_RANGE,true]]){const existing=userMaps.find(m=>m.id===id);if(!existing)userMaps.push(survivalCreateMap(isRange));else existing.mode='survival';}}
 survivalEnsureMaps();
 function survivalOptions(){survivalEnsureMaps();return userMaps.filter(m=>m.mode==='survival').map(m=>[m.id,m.name]);}
-function survivalRandomZones(m){if(m.id!==SURV_CITY||m.zones.length)return m;const d=mapDims(m),spawn=m.spawn;
- const spots=[[.31,.32],[.66,.28],[.78,.59],[.14,.55],[.84,.79],[.45,.71]].sort(()=>iaGameRand()-.5);
- m=meClone(m);for(let i=0;i<3;i++){const [x,y]=spots[i],cx=x*d.w,cy=y*d.h;if(Math.hypot(cx-spawn.x,cy-spawn.y)<350)continue;m.zones.push({id:'zone-'+i,x:clamp(cx-240,70,d.w-580),y:clamp(cy-230,70,d.h-540),w:500,h:460,count:1+Math.floor(iaGameRand()*3),strength:.8+iaGameRand()*.45,vision:360});}return m;
-}

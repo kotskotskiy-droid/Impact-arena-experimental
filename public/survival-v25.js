@@ -1,10 +1,50 @@
 'use strict';
 // Survival expansion: persistent encounters, traversable structures, weather and customization.
-function sv25NextWeather(){return svPick(['clear','clear','rain','storm','snow','heat','fog']);}
-function sv25WeatherTick(r,dt){
- const w=svWeather();if(['rain','storm'].includes(w))r.wetDay=true;
- if(r.hour<(r.lastHour||0)){r.wetYesterday=!!r.wetDay;r.wetDay=false;r.morningRolled=false;}
- if(r.hour>=5&&r.hour<9&&!r.morningRolled){r.morningRolled=true;if(iaGameRand()<((r.wetYesterday||r.wetDay)?.65:.25)){r.weather='fog';r.weatherTimer=(9-r.hour)*120;r.nextWeather='clear';}}
+// Automatic climate: the first extreme observed in a territory fixes its
+// climate for this run. Opposite extremes require at least one intervening
+// territory, even if the weather has already returned to clear.
+const SV25_WEATHER_POOL=['clear','clear','rain','storm','snow','heat'];
+function sv25Extreme(w){return w==='snow'||w==='heat';}
+function sv25WeatherAllowed(r,w){
+ if(!SV25_WEATHER_POOL.includes(w))return false;if(!sv25Extreme(w)||!r?.id)return true;
+ const history=r.sv25ClimateMaps,opposite=w==='snow'?'heat':'snow';
+ if(history?.[r.id]===opposite||history?.[r.sv25ClimatePrevious]===opposite)return false;
+ if(r.sv25ClimateLast===opposite&&(r.sv25ClimateVisit||0)-(r.sv25ClimateLastVisit||0)<2)return false;
+ // A known connected territory cannot acquire the opposite climate.
+ return !r.map?.objects?.some(o=>o.type==='tunnel'&&history?.[o.target]===opposite);
+}
+function sv25NextWeather(r=customRun){return svPick(SV25_WEATHER_POOL.filter(w=>sv25WeatherAllowed(r,w)));}
+function sv25RecordExtreme(r,w){
+ if(!r.id||!sv25Extreme(w))return;
+ (r.sv25ClimateMaps??=Object.create(null))[r.id]=w;r.sv25ClimateLast=w;r.sv25ClimateLastVisit=r.sv25ClimateVisit||1;
+}
+function sv25ClimateEnter(r){
+ if(r.sv25ClimateMap===r.id)return;
+ const previous=r.sv25ClimateMap;r.sv25ClimatePrevious=previous;r.sv25ClimateMap=r.id;r.sv25ClimateVisit=(r.sv25ClimateVisit||0)+1;
+ // Leave extreme precipitation/heat behind when travelling. A compatible
+ // weather event can still start later in the new territory.
+ if((previous&&sv25Extreme(r.weather))||(r.weather!=='fog'&&!sv25WeatherAllowed(r,r.weather)))r.weather='clear';
+ if(previous)r.v33WeatherWeights={[settings.survWeather==='auto'?r.weather:settings.survWeather||'clear']:1};
+ sv25RecordExtreme(r,r.weather);
+ if(!sv25WeatherAllowed(r,r.nextWeather))r.nextWeather=sv25NextWeather(r);
+}
+function sv25WeatherRoll(r){
+ const w=sv25WeatherAllowed(r,r.nextWeather)?r.nextWeather:sv25NextWeather(r);
+ r.weather=w;sv25RecordExtreme(r,w);r.nextWeather=sv25NextWeather(r);r.weatherTimer=svRand(100,190);
+}
+function sv25WeatherTick(r){
+ if(r.hour<(r.lastHour??r.hour)){r.wetYesterday=!!r.wetDay;r.wetDay=false;r.morningRolled=false;}
+ if(r.weather==='rain'||r.weather==='storm')r.wetDay=true;
+ const morning=r.hour>=5&&r.hour<9;
+ // Fog is a dawn event only; time jumps must not leave it active into noon.
+ if(r.weather==='fog'){
+  if(!morning){r.weather='clear';r.nextWeather=sv25NextWeather(r);r.weatherTimer=svRand(100,190);}
+  else r.weatherTimer=Math.min(r.weatherTimer,(9-r.hour)*120);
+ }
+ if(morning&&!r.morningRolled){
+  r.morningRolled=true;
+  if(iaGameRand()<((r.wetYesterday||r.wetDay)?.65:.25)){r.weather='fog';r.weatherTimer=(9-r.hour)*120;r.nextWeather='clear';}
+ }
  r.lastHour=r.hour;
 }
 function sv25Shape(o){const r=MAP_OBJECTS[o.type]?.[1]||48;return o.role==='fuel'?{w:r*1.45,h:r*1.06,kind:'fuel'}:o.role==='garage'||o.type==='bigGarage'?{w:o.type==='bigGarage'?112:r*.79,h:o.type==='bigGarage'?70:r*.65,kind:'garage',big:o.type==='bigGarage'}:o.role==='shop'?{w:r*.79,h:r*.62,kind:'shop'}:null;}
@@ -60,7 +100,7 @@ function sv25Prepare(m){if(!m.procedural){if(m.id===SURV_CITY&&iaGameRand()<.10)
 }
 function sv25Transition(id){const r=customRun;if(r.hostage?.state==='escort'||r.map.hostage&&!['declined','rescued'].includes(r.map.hostage.state)||r.map.mystery)return id;if(!id.startsWith('sv-gen-')||r.zoneCache?.[id]||r.map.bossSpawn||r.map.tankerEvent||r.map.storyPeople?.some(p=>!p.dead&&!p.inCar)||r.map.plot==='Укреплённая территория'||iaGameRand()>=.15)return id;const depth=Number(id.split('-').at(-1)),key='sv-highway-tanker-'+depth;const m=svGenerateHighway(key,r.id);m.name='Шоссе · Цистерна';m.tankerEvent=true;m.zones=[];m.v34ExitTarget=id;r.generated[key]=m;const exit=r.map.objects.find(o=>o.type==='tunnel'&&o.target===id);if(exit)exit.target=key;const destination=r.generated[id];const back=destination?.objects.find(o=>o.type==='tunnel'&&o.target===r.id);if(back)back.target=key;return key;}
 function sv25TestTank(){const r=customRun;if(r.root!==SURV_RANGE)return;const old=cars.find(v=>v.bossTank);if(old){cars=cars.filter(v=>v!==old);survLoot=survLoot.filter(v=>v.car!==old);return;}const m=r.map;m.bossSpawn={x:Math.min(W-120,player.x+300),y:Math.min(H-120,player.y+210)};sv25Enter(m,false);delete m.bossSpawn;}
-function sv25Enter(m,saved){player.svVisionCache=null;if(saved)return;
+function sv25Enter(m,saved){if(saved)return;
  if(m.bossSpawn){const p=m.bossSpawn,c=makeCar(90,p.x,p.y,0,'pickup');c.bossTank=true;c.spec={...c.spec,model:'Танк',length:108,width:62,mass:22000,armor:1};c.hp=c.maxHp=99;c.color='#626d47';c.turretA=0;c.nextTankShot=clock+5;c.lightsOff=true;survEquip(c);c.spec={...c.spec,length:108,width:62,mass:22000,armor:1};cars.push(c);shake=16;notify('ЗЕМЛЯ ДРОЖИТ · ТАНК');}
  if(m.storyPeople){const group=cars.filter(c=>c.zoneId==='story-scav');group.forEach((c,i)=>{c.storyParked=true;c.lightsOff=true;const h=c.zone.home,a=i*TAU/4; m.storyPeople.push({x:h.x+Math.cos(a)*50,y:h.y+Math.sin(a)*35,car:c.id,hp:14,a,dead:false,inCar:false});});}
  if(m.tankerEvent){const y=m.spawn.y-400,x=svHighwayCenter(m,y),a=Math.atan2(-100,svHighwayCenter(m,y-100)-x),c=makeCar(91,x,y,a,'pickup');c.tanker=true;

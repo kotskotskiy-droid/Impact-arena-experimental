@@ -49,8 +49,6 @@ function sv32Lights(){
  sv32LightCache.stamp=clock;sv32LightCache.map=map;
  return emit;
 }
-function sv32BeamClip(g,l){v34BeamClip(g,l);}
-function sv32Beam(g,l,mask=false){v34Beam(g,l,mask);}
 // Preserve the original quantised alpha at BOTH gradient stops. The original
 // compositing mode/globalAlpha remain untouched (including destination-out).
 const iaPoolLRU=new Map();let iaPoolBytes=0,iaPoolCreates=0;const iaPoolMaxBytes=8*1024*1024;
@@ -174,7 +172,7 @@ function svFearTunnelTick(){
 }
 function sv32Fear(c,dt){
  const p=player;if(c.sv32Chupa||c.bossTank||c.sv32Bigfoot||c.tanker||c.storyParked||c.faction==='wander'||customRun.root===SURV_RANGE)return null;
- if(c.svFearRage){const v=c.svFearRage;if(v.alive&&!v.sv32Gone&&!v33EntryProtected(v,c))return svFearFight(c,v,dt);c.svFearRage=null;c.sv32FearRolled=false;}
+ if(c.svFearRage){const v=c.svFearRage;if(v.alive&&!v.sv32Gone&&cars.includes(v)&&!v33EntryProtected(v,c))return svFearFight(c,v,dt);c.svFearRage=null;c.sv32FearRolled=false;}
  if(!c.sv32Scared){
   if(!c.alert)return null;let n=0;for(const v of cars)if(v!==p&&v.alive&&v.alert&&svHostile(v,p)&&Math.hypot(v.x-p.x,v.y-p.y)<430)n++;
   const b=sv32Brut(p),dist=Math.hypot(c.x-p.x,c.y-p.y);if(n>=3||dist>460){c.sv32FearRolled=false;return null;}if(b<120||n===2&&b<130)return null;
