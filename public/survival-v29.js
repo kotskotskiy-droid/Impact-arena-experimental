@@ -49,6 +49,7 @@ function sv29Ground(m,i,j){
  return Object.keys(votes).sort((a,b)=>votes[b]-votes[a])[0]||'grass';
 }
 function sv29Surface(m,x,y){
+ if(sv712FuelSurface(m,x,y))return 'asphalt';
  const d=mapDims(m),cx=clamp(Math.floor(x/MAP_CELL),0,d.cols-1),cy=clamp(Math.floor(y/MAP_CELL),0,d.rows-1),k=m.cells[cy*d.cols+cx]||'grass';
  const p=sv29PatchAt(m,x,y,'water')||sv29PatchAt(m,x,y,'mud')||sv29PatchAt(m,x,y,'fineSand');
  if(m.v34Vector&&!p){
@@ -92,7 +93,7 @@ function sv29Enter(r){
 function sv29WorldTick(r,dt){
  const w=svWeather(),wet=['rain','storm'].includes(w);r.wetness=clamp((r.wetness||0)+dt*(wet?.014:w==='heat'?-.008:-.0025),0,1);
  const wind=r.sv29Wind??(r.sv29Wind={a:iaGameRand()*TAU,strength:.6,target:0,timer:20});if(r.root===SURV_RANGE&&r.svRangeWind!=null){wind.a=wind.target=r.svRangeWind;wind.strength=wind.nextStrength=1;}else{wind.timer-=dt;if(wind.timer<=0){wind.target=iaGameRand()*TAU;wind.timer=svRand(20,50);wind.nextStrength=svRand(.15,1);}
- wind.a+=angleDiff(wind.target,wind.a)*dt*.13;wind.strength=lerp(wind.strength,wind.nextStrength??.6,Math.min(1,dt*.14));}
+ wind.a=(wind.a+angleDiff(wind.target,wind.a)*dt*.13+TAU)%TAU;wind.strength=lerp(wind.strength,wind.nextStrength??.6,Math.min(1,dt*.14));}
  if(w==='storm'){r.sv29StormClock=(r.sv29StormClock||0)+dt;if(r.sv29StormClock>=60){r.sv29StormClock-=60;for(const c of cars){if(!c.alive||!Object.values(c.equipment||{}).some(i=>['rail','lightning'].includes(i?.id))||iaGameRand()>=.4)continue;for(const item of [c.equipment?.battery,...(c.cargo||[])]){const d=survDef(item);if(d?.charge)item.charge=item.id==='badBat'?clamp(item.sv29Capacity??d.charge,40,70):d.charge;}c.sv29Charged=true;r.thunder=.45;survFx.push({type:'bolt',x:c.x-22,y:c.y-95,tx:c.x,ty:c.y,life:.45,max:.45,owner:c});spark(c.x,c.y,12,'#b8dfff',80);if(c===player)notify('УДАР МОЛНИИ · АКБ ЗАРЯЖЕНЫ · +60% К СЛЕДУЮЩЕМУ УДАРУ');svThunder();}}}else r.sv29StormClock=0;
 }
 function sv29WindBullet(p,dt){const wind=customRun?.sv29Wind;if(!wind||p.travel<12)return;p.a+=Math.sin(wind.a-p.a)*wind.strength*(['rain','storm'].includes(svWeather())?.19:.09)*dt*clamp(p.travel/180,0,2);}
@@ -150,7 +151,7 @@ function sv29HUD(){
  const r=customRun,c=player,p=r.sv29Push,w=svWeather(),wind=r.sv29Wind,hot=c.sv29Temp||0;
  const text=$('sv29Telemetry'),now=performance.now();if(now>=svMiniHudAt||view.w!==svMiniHudW||view.h!==svMiniHudH){svMiniHudAt=now+160;svMiniHudW=view.w;svMiniHudH=view.h;
   const map=$('minimap').getBoundingClientRect();iaHudStyle(sv29Panel,'left',map.left+'px');iaHudStyle(sv29Panel,'top',map.bottom+3+'px');iaHudStyle(sv29Panel,'width',map.width+'px');iaHudStyle(sv29Panel,'opacity',String(settings.hudOpacity?.minimap==null?1:settings.hudOpacity.minimap/100));
-  iaHudText($('svTempValue'),c.sv29Breakdown>0?Math.ceil(c.sv29Breakdown)+'с':Math.round(hot)+'%');iaHudText($('svWindValue'),wind?['→','↘','↓','↙','←','↖','↑','↗'][Math.round((wind.a+TAU)%TAU/(TAU/8))%8]+' '+Math.round(wind.strength*20)+' км/ч':'—');iaHudText($('svBrutValue'),sv32Brut(c));
+  iaHudText($('svTempValue'),c.sv29Breakdown>0?Math.ceil(c.sv29Breakdown)+'с':Math.round(hot)+'%');iaHudText($('svWindValue'),wind?['→','↘','↓','↙','←','↖','↑','↗'][((Math.round((wind.a||0)/(TAU/8))%8)+8)%8]+' '+Math.round(wind.strength*20)+' км/ч':'—');iaHudText($('svBrutValue'),sv32Brut(c));
   const weather=$('svWeatherIcon');iaHudText(weather,({clear:'☀',rain:'☔',storm:'⛈',snow:'❄',blizzard:'❄≋',fog:'≋',heat:'🌡'})[w]||'☀');weather.title=({clear:'Ясно',rain:'Дождь',storm:'Гроза',snow:'Снег',blizzard:'Метель',fog:'Туман',heat:'Жара'})[w]||'Погода';iaHudText($('svMoneyValue'),r.money||0);$('svChargeIcon').hidden=!c.sv29Charged;text.classList.toggle('hot',hot>=70||c.sv29Breakdown>0);
  }
  const btn=$('sv29PushButton'),prompt=$('sv29PushPrompt');btn.hidden=!(p||c.sv29Stuck||r.fuel<=.01)||c.sv29Breakdown>0;btn.textContent=p?'СЕСТЬ В МАШИНУ':'ТОЛКНУТЬ';prompt.hidden=!p;if(p)prompt.textContent=(p.cool>0?'ЖДИ…':p.next==='gas'?'НАЖМИ ГАЗ':'НАЖМИ ТОРМОЗ')+' · '+(p.reason==='mud'?Math.min(6,p.steps)+'/6':'РУЛИ К АЗС')+' · '+p.hits+'/3';

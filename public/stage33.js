@@ -106,7 +106,7 @@ function v33CarShadow(g,c){
  let sp=null;
  if(iaOptShadows&&g.globalAlpha===1&&g.globalCompositeOperation==='source-over'){
   const s=c.spec;let damage='clean';if(c.marks?.length){let id=iaShadowIds.get(c);if(!id){id=iaShadowNextId++;iaShadowIds.set(c,id);}damage=id+':'+(c.damageVersion||0)+':'+c.marks.length;}
-  const angle=iaShadowAngle(g),stable=iaCarShadowLastAngle.get(c)===angle;iaCarShadowLastAngle.set(c,angle);const scale=stable&&iaShadowCameraStable&&Math.abs(c.yawRate||0)<.025?iaShadowScale():0;if(scale)sp=iaShadowGet('car|'+s.shape+'|'+s.length+'|'+s.width+'|'+q+'|'+damage,scale,s.length/2+20,s.width/2+20,q===3?9:q===2?4:0,sg=>iaCarShadowPaint(sg,c,q),angle);
+  const angle=0,scale=iaShadowCameraStable?iaShadowScale():0;if(scale)sp=iaShadowGet('car|'+s.shape+'|'+s.length+'|'+s.width+'|'+q+'|'+damage,scale,s.length/2+20,s.width/2+20,q===3?9:q===2?4:0,sg=>iaCarShadowPaint(sg,c,q),angle);
  }
  if(sp)iaShadowDraw(g,sp);else iaCarShadowPaint(g,c,q);g.restore();
 }
@@ -122,8 +122,8 @@ function iaObstacleShadow(g,o,sun,q,scale){
  if(scale&&q>=2){
   // Paint BOTH semi-transparent fill and its shadow into the sprite, not an opaque
   // silhouette with alpha applied afterwards. Preserve source-over composition.
-  const a8=Math.round(alpha*255),key='obs|'+Number(isBox)+'|'+rx+'|'+ry+'|'+q+'|'+a8;
-  sp=iaShadowGet(key,scale,isBox?rx:rx*1.15,isBox?ry:ry*.85,q===3?10:5,sg=>iaObstacleShadowPaint(sg,isBox,rx,ry,q,a8/255),iaShadowAngle(g));
+  const a8=Math.round(alpha*64)*4,key='obs|'+Number(isBox)+'|'+rx+'|'+ry+'|'+q+'|'+a8;
+  sp=iaShadowGet(key,scale,isBox?rx:rx*1.15,isBox?ry:ry*.85,q===3?10:5,sg=>iaObstacleShadowPaint(sg,isBox,rx,ry,q,a8/255),0);
  }
  if(sp)iaShadowDraw(g,sp);else iaObstacleShadowPaint(g,isBox,rx,ry,q,alpha);g.restore();
 }

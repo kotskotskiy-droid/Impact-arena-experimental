@@ -30,7 +30,7 @@ function sv32Emitters(c){
   if(!extra){const p=d.project(d.lo-4,0,d.roof+2);lamp(p[0],p[1],0,r,.48,'#e9f7ff',.88);}
   else for(let i=0;i<3;i++){const f=i-1,p=d.project(mount?mount.x:extra&&c.spec.bodyClass!=='pickup'?d.rhi-4:d.lo-4,mount?f*20*mount.sy:f*d.B*.78,mount?mount.z:d.roof+2);lamp(p[0],p[1],f*.13,r*(1-Math.abs(f)*.14),.34,yellow?'#ffd25a':'#e9f7ff',.54);}
  }
- if(svSearchOn(c))for(const slot of SV_SEEK_SLOTS){if(c.equipment[slot]?.id!=='searchlight'||!svHasRack(c,svRackParent(slot)))continue;const m=svSearchMount(c,slot,d),p=d.project(m.x+Math.cos(m.dir)*4,m.y+Math.sin(m.dir)*4,m.z);lamp(p[0],p[1],m.dir,460*sv29WeatherVision(),.24,'#eefaff',.94);}
+ if(svSearchOn(c))for(const slot of SV_SEEK_SLOTS){if(c.equipment[slot]?.id!=='searchlight'||!svHasRack(c,svRackParent(slot)))continue;const m=svSearchMount(c,slot,d),p=d.project(m.x+Math.cos(m.dir)*4,m.y+Math.sin(m.dir)*4,m.z);lamp(p[0],p[1],m.dir,460*sv29WeatherVision(),.24,'#eefaff',.94);out.at(-1).search=true;}
  const hazard=!c.alive&&Math.floor(clock*2.5)%2===0,brake=c.brakeLights||0;
  if(c.alive&&(!c.lightsOff||brake>.05)||hazard){for(const side of [-1,1]){const p=d.project(-d.L+1,side*d.B*.73,d.belt);lamp(p[0],p[1],Math.PI,brake>.1?65:45,.68,hazard?'#ffb13b':'#ff4341',hazard?.85:.55+brake*.35);if(hazard){const f=d.project(d.L-1,side*d.B*.75,d.belt);lamp(f[0],f[1],0,48,.72,'#ffb13b',.85);}}}
  if(c.alive&&c.vx*co+c.vy*si<-3)for(const side of [-1,1]){const p=d.project(-d.L,side*d.B*.52,d.belt);lamp(p[0],p[1],Math.PI,65,.4,'#edf7ff',.72);}
@@ -278,3 +278,9 @@ function sv32Damage(c,n,attacker,impact){if(c.equipment?.exhaust?.id==='exHole'&
  if(c.sv32Chupa&&!c.sv32Escape&&c.hp-n<=1){n=Math.max(0,c.hp-1);c.sv32Escape=clock;c.alert=false;customRun.map.sv32ChupaDone=true;const id=iaGameRand()<.5?'chupaFront':'chupaRear';survLoot.push({x:c.x,y:c.y,items:[survItem(id)],cash:0});sv32FinishEvent();notify('ЧУПАКАПРИС ПОБЕЖДЁН · КЛЫКИ · СНЯТЬ ТОЛЬКО НОЧЬЮ');}else if(c.sv32Chupa&&c.sv32Escape)n=Math.min(n,Math.max(0,c.hp-1));return n;}
 function sv32DamageAfter(c,lost,attacker,impact){if(impact?.sv32Fang&&attacker?.alive)attacker.hp=Math.min(100,attacker.hp+lost*.5);}
 function sv32Contact(a,b,approach,point){const hit=new Set();for(const [c,t] of [[a,b],[b,a]]){if(!c.alive||!t.alive||c.sv32Escape||c.sv32FangAt>clock)continue;const zone=survArmorSlot(c,point);if(!survGet(c,zone)?.fang)continue;c.sv32FangAt=clock+.9;hit.add(t);damage(t,15+25*clamp(Math.max(0,approach)*SPEED_KMH/70,0,1),c,{...point,sv32Fang:true,weapon:true,tankBlast:true});}return hit;}
+const sv712SearchTextures=new Map();
+function sv712SearchTexture(color){
+ let c=sv712SearchTextures.get(color);if(c)return c;c=document.createElement('canvas');c.width=220;c.height=160;const g=c.getContext('2d'),im=g.createImageData(220,160),rgb=color.slice(1).match(/../g).map(x=>parseInt(x,16));
+ for(let x=0;x<220;x++){const t=x/219,edge=.15+.85*t,fade=(.72+.28*Math.exp(-Math.pow((t-.32)/.32,2)))*(1-v33Smooth(clamp((t-.48)/.52,0,1)));for(let y=0;y<160;y++){const d=Math.abs(y-79.5)/79.5/edge,soft=Math.exp(-3.8*d*d)*(1-v33Smooth(clamp((d-.28)/.72,0,1))),i=(y*220+x)*4;im.data[i]=rgb[0];im.data[i+1]=rgb[1];im.data[i+2]=rgb[2];im.data[i+3]=Math.round(255*soft*fade);}}
+ g.putImageData(im,0,0);sv712SearchTextures.set(color,c);return c;
+}

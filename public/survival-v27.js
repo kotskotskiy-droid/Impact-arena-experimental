@@ -141,28 +141,35 @@ function sv27HostageChoice(){
 }
 function sv27MysteryPrepare(m){
  m=meClone(m);m.zones=[];delete m.bossSpawn;delete m.storyPeople;delete m.hostage;delete m.tankerEvent;delete m.plot;
- const d=mapDims(m),x=clamp(m.spawn.x+210,250,d.w-250),y=clamp(m.spawn.y+420,240,d.h-240);
- m.objects=m.objects.filter(o=>o.type==='tunnel'||Math.hypot(o.x-x,o.y-y)>180);for(let j=Math.max(0,Math.floor((y-160)/MAP_CELL));j<Math.min(d.rows,Math.ceil((y+160)/MAP_CELL));j++)for(let i=Math.max(0,Math.floor((x-160)/MAP_CELL));i<Math.min(d.cols,Math.ceil((x+160)/MAP_CELL));i++)m.cells[j*d.cols+i]='asphalt';
- m.mystery={x,y,phase:'waiting',t:0};return m;
+ const d=mapDims(m),houses=m.objects.filter(o=>/^(house|flat)/.test(o.type)),portals=m.objects.filter(o=>o.type==='tunnel'),roads=m.roads||[];let best=null,score=-Infinity;
+ // Select a real settlement street, not coordinates relative to the entrance.
+ for(const road of roads){if(road.type!=='asphalt'||road.access||road.parking||road.width<90)continue;for(let i=1;i<road.p.length;i++){const a=road.p[i-1],b=road.p[i],dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);if(len<130)continue;for(const t of [.22,.5,.78]){const x=a.x+dx*t,y=a.y+dy*t;if(x<270||x>d.w-270||y<270||y>d.h-270||portals.some(p=>Math.hypot(p.x-x,p.y-y)<650))continue;let near=0;for(const h of houses){const dd=Math.hypot(x-h.x,y-h.y);if(dd<650)near+=1-dd/850;}const s=near*100+Math.min(900,Math.hypot(x-m.spawn.x,y-m.spawn.y))*.015;if(s>score){score=s;best={x,y,a:Math.atan2(dy,dx)};}}}}
+ if(!best){const h=houses.filter(h=>portals.every(p=>Math.hypot(p.x-h.x,p.y-h.y)>600))[0];best={x:clamp(h?.x??d.w*.5,280,d.w-280),y:clamp((h?.y??d.h*.5)+210,280,d.h-280),a:0};}
+ const {x,y,a}=best,co=Math.cos(a),si=Math.sin(a),at=(f,l)=>({x:x+f*co-l*si,y:y+f*si+l*co});
+ m.objects=m.objects.filter(o=>o.type==='tunnel'||Math.hypot(o.x-x,o.y-y)>sv711ObjectRadius(o)+145);
+ if(m.v34Vector){v34Road(m,[at(-95,0),at(95,0)],220,'asphalt');m.roads.at(-1).parking=true;v34Raster(m);}
+ else for(let j=Math.max(0,Math.floor((y-160)/MAP_CELL));j<Math.min(d.rows,Math.ceil((y+160)/MAP_CELL));j++)for(let i=Math.max(0,Math.floor((x-160)/MAP_CELL));i<Math.min(d.cols,Math.ceil((x+160)/MAP_CELL));i++)m.cells[j*d.cols+i]='asphalt';
+ const vans=[-65,65].map(l=>({...at(-30,l),a:a+Math.PI})),people=[];for(const l of [-65,65])for(let i=0;i<4;i++)people.push({...at(55+Math.floor(i/2)*25,l+(i%2?13:-13)),color:i===0?'#385a82':'#c2a981'});
+ m.mystery={x,y,a,vans,people,phase:'waiting',t:0};return m;
 }
 function sv27SceneTick(dt){
  const r=customRun,m=r.map,s=m.mystery;if(s?.phase!=='running')return false;s.t+=dt;player.vx=player.vy=0;clearInput();
  if(s.t>=1.5&&!s.landed){s.landed=true;survSound('rocket',s.x,s.y);}
  if(s.t>=2.35&&!s.lightning){s.lightning=true;r.thunder=.42;survSound('lightning',s.x,s.y);svThunder();shake=6;}
- if(s.t>=3.4&&!s.cleared){s.cleared=true;cars=[player];survShots=[];survFx=[];r.hostage=null;r.mysteryResolved=true;}
- if(s.t>=5.6){s.phase='done';r.cool=2;notify('…');}return true;
+ if(s.t>=3.05&&!s.cleared){s.cleared=true;cars=[player];survShots=[];survFx=[];r.hostage=null;r.mysteryResolved=true;}
+ if(s.t>=5.6){s.phase='done';r.cool=2;r.thunder=0;notify('…');}return true;
 }
-function sv27Person(g,x,y,color='#857c6d'){g.fillStyle=color;g.beginPath();g.ellipse(x,y,3.6,6,0,0,TAU);g.fill();g.fillStyle='#c7aa8c';g.beginPath();g.arc(x,y-5,2.8,0,TAU);g.fill();}
+function sv27Person(g,x,y,color='#857c6d'){g.save();g.translate(x,y);g.fillStyle='#1b2125a0';g.beginPath();g.ellipse(2,3,6,10,0,0,TAU);g.fill();g.fillStyle=color;g.strokeStyle='#222b30';g.lineWidth=1.2;g.beginPath();g.roundRect(-5,-5,10,12,3);g.fill();g.stroke();g.fillStyle='#dabda1';g.beginPath();g.arc(0,-7,4,0,TAU);g.fill();g.stroke();g.restore();}
+function sv712RedTrace(g,p,i){g.save();g.translate(p.x,p.y);g.fillStyle='#751e25b8';g.beginPath();g.ellipse(0,0,10+(i%3)*3,8+(i%2)*4,i*.7,0,TAU);g.fill();for(let n=0;n<7;n++){const a=n*2.399+i*1.4,r=8+(n%4)*5;g.fillStyle=n%2?'#922b30b0':'#6b2026a0';g.beginPath();g.ellipse(Math.cos(a)*r,Math.sin(a)*r,2+(n%3),1+(n%2),a,0,TAU);g.fill();}g.restore();}
 function sv27DrawWorld(g){
  const r=customRun,m=r.map,e=m.hostage;
  if(r.history?.completed.length>=3)for(const o of m.objects.filter(o=>o.type==='tunnel')){const b=sv27Billboard(o);g.save();g.translate(b.x,b.y);g.fillStyle='#272c29';g.fillRect(-22,-13,44,26);g.fillStyle='#98a9a2';g.fillRect(-19,-10,38,20);g.strokeStyle='#527b72';g.lineWidth=2;g.beginPath();g.moveTo(-14,6);g.lineTo(-7,-5);g.lineTo(2,2);g.lineTo(14,-6);g.stroke();g.restore();}
  if(e?.state==='running'&&e.person)sv27Person(g,e.person.x,e.person.y,'#4a607c');
- const s=m.mystery;if(!s)return;
- for(const dx of [-58,58]){const x=s.x+dx,y=s.y;const key=Object.keys(VEHICLES).find(k=>VEHICLES[k].bodyClass==='van');sv27PaintCar(g,x,y,-Math.PI/2,'#b6c3cf',key);
-  if(s.cleared||s.phase==='done'){g.fillStyle='#222c31';g.fillRect(x-13,y+18,26,11);g.fillStyle='#b5c2c8';g.fillRect(x-24,y+20,11,18);g.fillRect(x+13,y+20,11,18);g.strokeStyle='#763d3f';g.lineWidth=3;g.beginPath();g.moveTo(x-7,y+22);g.lineTo(x+5,y+28);g.lineTo(x+9,y+17);g.stroke();}
-  else for(let i=0;i<4;i++)sv27Person(g,x-9+(i%2)*18,y+35+Math.floor(i/2)*18,i===0?'#51677d':'#ad9c7e');
- }
- if(s.phase==='running'&&s.t>.5&&!s.cleared){const f=clamp((s.t-.5)/1,0,1),rx=s.x-650*(1-f),ry=s.y-420*(1-f);g.save();g.translate(rx,ry);g.rotate(.5);g.fillStyle='#909c9f';g.fillRect(-12,-3,24,6);g.fillStyle='#dfe6db';g.beginPath();g.moveTo(12,-3);g.lineTo(20,0);g.lineTo(12,3);g.fill();g.restore();if(s.t>=2.2){g.save();g.strokeStyle='#9ddcff';g.shadowColor='#c0e7ff';g.shadowBlur=14;g.lineWidth=3;for(let j=0;j<12;j++){const a=j*TAU/12+Math.sin(s.t*22+j)*.25;g.beginPath();g.moveTo(s.x,s.y);for(let q=1;q<=5;q++){const l=q*33;g.lineTo(s.x+Math.cos(a)*l+Math.sin(q*8+j+s.t*30)*12,s.y+Math.sin(a)*l+Math.cos(q*7-j+s.t*23)*10);}g.stroke();}g.restore();}}
+ const s=m.mystery;if(!s||Math.hypot(s.x-view.cx,s.y-view.cy)>Math.hypot(view.w,view.h)/view.s+250)return;
+ const key=Object.keys(VEHICLES).find(k=>VEHICLES[k].bodyClass==='van');for(const v of s.vans||[])sv27PaintCar(g,v.x,v.y,v.a,'#b6c3cf',key);
+ const cleared=s.cleared||s.phase==='done';for(let i=0;i<(s.people||[]).length;i++){const p=s.people[i];if(cleared)sv712RedTrace(g,p,i);else sv27Person(g,p.x,p.y,p.color);}
+ if(s.phase==='running'&&s.t>.5&&!cleared){const f=clamp((s.t-.5)/1,0,1),rx=s.x-650*(1-f),ry=s.y-420*(1-f);g.save();g.translate(rx,ry);g.rotate(.574);if(!s.landed){g.fillStyle='#f5a452';g.beginPath();g.moveTo(-13,-4);g.lineTo(-28,0);g.lineTo(-13,4);g.closePath();g.fill();}g.fillStyle='#a5afb2';g.fillRect(-13,-4,26,8);g.fillStyle='#dfe6db';g.beginPath();g.moveTo(13,-4);g.lineTo(21,0);g.lineTo(13,4);g.fill();g.restore();
+ if(s.t>=2.2){const age=clamp((s.t-2.2)/.85,0,1);g.save();g.strokeStyle='#a5dfff';g.lineWidth=3;g.globalAlpha=1-age*.45;g.beginPath();for(let j=0;j<12;j++){const a=j*TAU/12+Math.sin(s.t*22+j)*.25;g.moveTo(s.x,s.y);for(let q=1;q<=5;q++){const l=q*38;g.lineTo(s.x+Math.cos(a)*l+Math.sin(q*8+j+s.t*30)*12,s.y+Math.sin(a)*l+Math.cos(q*7-j+s.t*23)*10);}}g.stroke();g.strokeStyle='#edfaff';g.lineWidth=1;g.stroke();g.restore();}}
 }
 const sv27Pins=document.createElement('div');sv27Pins.id='sv27Pins';sv27Pins.innerHTML='<button id="sv27MapPin" hidden title="Дерево карт" aria-label="Дерево карт">▤</button><button id="sv27HostagePin" hidden title="Заложница" aria-label="Заложница">!</button>';document.body.append(sv27Pins);
 $('sv27MapPin').onclick=sv27OpenTree;$('sv27HostagePin').onclick=sv27HostageChoice;
@@ -173,7 +180,7 @@ function sv27HUD(){
  let board=null,house=null;if(active){if(r.history?.completed.length>=3){const o=r.map.objects.filter(o=>o.type==='tunnel').sort((a,b)=>Math.hypot(a.x-player.x,a.y-player.y)-Math.hypot(b.x-player.x,b.y-player.y))[0];if(o&&Math.hypot(o.x-player.x,o.y-player.y)<190)board=sv27Billboard(o);}
   const e=r.map.hostage;if(e?.state==='choice'&&Math.hypot(e.x-player.x,e.y-player.y)<165)house=e;
  }sv27Pin('sv27MapPin',board);sv27Pin('sv27HostagePin',house);
- const scene=active?r.map.mystery:null;const t=scene?.phase==='running'?scene.t:0;sv27Fade.style.opacity=t>=2.5&&t<=5.1?String(Math.min(1,(t-2.5)/.65,(5.1-t)/.9)):'0';
+ const scene=active?r.map.mystery:null;const t=scene?.phase==='running'?scene.t:0;sv27Fade.style.background='#e1f5ff';sv27Fade.style.opacity=t>=2.35&&t<=3.15?String(Math.max(0,.8*(1-(t-2.35)/.8))):'0';
 }
 function sv27Minimap(g,s,ox,oy){
  const r=customRun,m=r.map;if(r.hostage?.state==='escort'&&r.hostage.from===r.id){const o=m.objects.find(o=>o.type==='tunnel'&&o.target===r.hostage.target);if(o){g.fillStyle=Math.floor(clock*3)%2?'#ffffc3':'#e8a83e';g.beginPath();g.arc(ox+o.x*s,oy+o.y*s,5.5,0,TAU);g.fill();}}
