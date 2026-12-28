@@ -171,7 +171,7 @@ function svFearTunnelTick(){
  if(escaped){cars=cars.filter(c=>!c.sv32Gone);sv32LightCache.stamp=-1;}
 }
 function sv32Fear(c,dt){
- const p=player;if(c.sv32Chupa||c.bossTank||c.sv32Bigfoot||c.tanker||c.storyParked||c.faction==='wander'||customRun.root===SURV_RANGE)return null;
+ const p=player;if(c.sv32Chupa||c.bossTank||c.sv32Bigfoot||c.tanker||c.storyParked||c.faction==='wander'||c.faction==='highway'||customRun.root===SURV_RANGE)return null;
  if(c.svFearRage){const v=c.svFearRage;if(v.alive&&!v.sv32Gone&&!v33EntryProtected(v,c))return svFearFight(c,v,dt);c.svFearRage=null;c.sv32FearRolled=false;}
  if(!c.sv32Scared){
   if(!c.alert)return null;let n=0;for(const v of cars)if(v!==p&&v.alive&&v.alert&&svHostile(v,p)&&Math.hypot(v.x-p.x,v.y-p.y)<430)n++;
