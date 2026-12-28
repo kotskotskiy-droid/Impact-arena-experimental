@@ -15,11 +15,11 @@ function survAmmoGauge(c){const i=c.equipment?.[survActiveSlot()],d=survDef(i),b
 $('svCargo').onclick=()=>svOpen('cargo');$('svWeapon').onclick=()=>survCycleWeapon();$('svBots').onclick=()=>svOpen('bots');
 addEventListener('keydown',e=>{if(!customRun?.survival||state!=='playing'||e.repeat)return;if(e.code==='KeyI')svOpen('cargo');else if(e.code==='KeyQ')survCycleWeapon(-1);else if(e.code==='KeyE')survCycleWeapon(1);});
 addEventListener('blur',survClearFire);
-function survLootDistance(p){const c=p.car||p;const d=Math.hypot(c.x-player.x,c.y-player.y);return d<105&&svRayBlocked(player.x,player.y,c.x,c.y,false)?Infinity:d;}
-function survNearestLoot(){return survLoot.filter(p=>(p.items?.some(Boolean)||p.cash>0||p.fuel>0||p.weather||p.tanker&&!p.claimed)&&survLootDistance(p)<105).sort((a,b)=>survLootDistance(a)-survLootDistance(b))[0];}
-function svMakeLootButton(){const b=document.createElement('button');b.type='button';b.className='sv-loot-pin';b.setAttribute('aria-label','Открыть добычу разбитой машины');b.innerHTML='<span class="sv-backpack"><i></i><b></b></span>';b.onclick=()=>{if(b.loot&&survLootDistance(b.loot)<105&&state==='playing')svOpen('loot',b.loot);};svLootLayer.appendChild(b);return b;}
+function survLootDistance(p){const c=p.car||p;const d=Math.hypot(c.x-player.x,c.y-player.y);return d<157.5&&svRayBlocked(player.x,player.y,c.x,c.y,false)?Infinity:d;}
+function survNearestLoot(){return survLoot.filter(p=>(p.items?.some(Boolean)||p.cash>0||p.fuel>0||p.weather||p.tanker&&!p.claimed)&&survLootDistance(p)<157.5).sort((a,b)=>survLootDistance(a)-survLootDistance(b))[0];}
+function svMakeLootButton(){const b=document.createElement('button');b.type='button';b.className='sv-loot-pin';b.setAttribute('aria-label','Открыть добычу разбитой машины');b.innerHTML='<span class="sv-backpack"><i></i><b></b></span>';b.onclick=()=>{if(b.loot&&survLootDistance(b.loot)<157.5&&state==='playing')svOpen('loot',b.loot);};svLootLayer.appendChild(b);return b;}
 function survLootPins(active){svLootLayer.hidden=!active;if(!active)return;
- const list=survLoot.filter(p=>(p.items?.some(Boolean)||p.cash>0||p.fuel>0||p.weather||p.tanker&&!p.claimed)&&survLootDistance(p)<105);
+ const list=survLoot.filter(p=>(p.items?.some(Boolean)||p.cash>0||p.fuel>0||p.weather||p.tanker&&!p.claimed)&&survLootDistance(p)<157.5);
  while(svLootLayer.children.length<list.length)svMakeLootButton();
  const co=Math.cos(view.rotation),si=Math.sin(view.rotation);
  for(let i=0;i<svLootLayer.children.length;i++){const b=svLootLayer.children[i],p=list[i];if(!p){b.hidden=true;continue;}const c=p.car||p,dx=c.x-view.cx,dy=c.y-view.cy,x=settings.cameraMode==='follow'?view.w/2+(dx*co-dy*si)*view.s:c.x*view.s+view.x,y=(settings.cameraMode==='follow'?view.h/2+(dx*si+dy*co)*view.s:c.y*view.s+view.y)-(c.spec?.length||55)*view.s*.52-16;b.hidden=x<16||x>view.w-16||y<16||y>view.h-16;b.style.left=x+'px';b.style.top=y+'px';b.loot=p;}
@@ -157,7 +157,7 @@ function svRender(){
 }
 function survService(o){
  const r=customRun,role=o.role;csClear(o.name||MAP_ROLES[role]);
- if(role==='meteo'&&r.root===SURV_RANGE){sv79WeatherMenu(r);return;}
+ if(role==='events'&&r.root===SURV_RANGE){sv713EventMenu(r);return;}if(role==='meteo'&&r.root===SURV_RANGE){sv79WeatherMenu(r);return;}
  if(role==='fuel'){csPercent('Заправить бак',v=>r.fuel=Math.min(survCapacity(player),r.fuel+survCapacity(player)*v/100));if(player.cargo.some(i=>i?.id==='can'))csPercent('Заправить канистру',v=>{const i=player.cargo.find(i=>i?.id==='can');i.fuel=Math.min(20,i.fuel+20*v/100);});else csText('Канистру можно взять в магазине.');csPercent('Ремонт',customRepair);csText('Шины: '+svTireName(r.tireType));for(const [k,n] of Object.entries(SV_TIRES))csButton(n,()=>{if(player.equipment?.wheels?.id==='bigfootWheels'){notify('НОГИ БИГФУТА НЕ ЗАМЕНЯЮТСЯ');return;}r.tireType=k;r.tires=player.sv32TireWear=100;player.sv32Puncture=null;player.sv32SpareUsed=false;showCustomService();});}
  else if(role==='shop'||role==='garage'){csButton(role==='shop'?'Открыть магазин':'Установка деталей',()=>{v34Slot=null;svSource='catalog';svFilter='all';svPage='equipment';svTargetKind=role;svCar=0;svSelected=null;svCaptureBaseline();svRender();});if(role==='garage'){for(const k of ['warehouse','arsenal'])csButton(k==='warehouse'?'Склад':'Арсенал',()=>{v34Slot=null;svSource=k;svPage='equipment';svTargetKind=role;svCar=0;svSelected=null;svCaptureBaseline();svRender();});csPercent('Ремонт',customRepair);csButton('Лечь спать · 6 часов',()=>{r.hour=(r.hour+6)%24;showCustomService();});csButton('Заправить из канистры',()=>{const i=player.cargo.find(i=>i?.id==='can');if(i){let n=Math.min(i.fuel,survCapacity(player)-r.fuel);i.fuel-=n;r.fuel+=n;}showCustomService();});}}
  else if(role==='hospital')csPercent('Ремонт',customRepair);else csText('Здание · '+MAP_ROLES[role]);
@@ -165,3 +165,16 @@ function survService(o){
 function svBegin(id,editor=false){survivalEnsureMaps();svSelected=null;svTargetKind=null;svWeapon='left';startCustomTest(id,true,editor);}
 // Populate available maps after all survival modules are initialized.
 updateMatchHint();
+
+
+function sv713EventMenu(r){
+ csText('Запуск отдельного испытания. Назад — через входной тоннель, где он доступен.');
+ const load=(kind)=>{const from=r.id,depth=9000+(++r.sv713EventSerial|| (r.sv713EventSerial=1));let id;
+  if(kind==='hunt')id=sv32Jungle(from);
+  else if(kind==='tank'){closeCustomService();sv25TestTank();return;}
+  else if(kind==='tanker'||kind==='chase'){id='sv-highway-'+(kind==='tanker'?'tanker-':'')+depth;const m=svGenerateHighway(id,from);if(kind==='tanker'){m.tankerEvent=true;m.zones=[];}else{m.encounter.flee=true;}r.generated[id]=m;}
+  else {id='sv-gen-'+depth;const m=v34Layout(id,from);if(kind==='hostage')sv27HostagePrepare(m);else sv27MysteryPrepare(m);r.generated[id]=m;r.zoneCache[id]=sv713FinalizeMap(m);}
+  closeCustomService();sv711StartLoad(id);
+ };
+ for(const [k,n] of [['tank','Танк'],['tanker','Цистерна'],['chase','Погоня за двумя машинами'],['hunt','Бигфут'],['hostage','Заложница'],['mystery','Секретное оружие']])csButton(n,()=>load(k));
+}

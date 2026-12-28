@@ -31,6 +31,6 @@ function survivalCreateMap(isRange){
  }
  return m;
 }
-function survivalEnsureMaps(){for(const [id,isRange] of [[SURV_CITY,false],[SURV_RANGE,true]]){const existing=userMaps.find(m=>m.id===id);if(!existing)userMaps.push(survivalCreateMap(isRange));else existing.mode='survival';if(isRange){const m=existing||userMaps.at(-1);if(!m.objects.some(o=>o.role==='meteo')){const d=mapDims(m);m.objects.push({id:SURV_RANGE+'-meteo',type:'building',x:d.w*.85,y:d.h*.15,rot:0,role:'meteo',name:'Метеостанция',target:''});}}}}
+function survivalEnsureMaps(){for(const [id,isRange] of [[SURV_CITY,false],[SURV_RANGE,true]]){const existing=userMaps.find(m=>m.id===id);if(!existing)userMaps.push(survivalCreateMap(isRange));else existing.mode='survival';if(isRange){const m=existing||userMaps.at(-1);if(!m.objects.some(o=>o.role==='events')){const d=mapDims(m);m.objects.push({id:SURV_RANGE+'-events',type:'building',x:d.w*.85,y:d.h*.80,rot:0,role:'events',name:'Испытания событий',target:''});}if(!m.objects.some(o=>o.role==='meteo')){const d=mapDims(m);m.objects.push({id:SURV_RANGE+'-meteo',type:'building',x:d.w*.85,y:d.h*.15,rot:0,role:'meteo',name:'Метеостанция',target:''});}}}}
 survivalEnsureMaps();
 function survivalOptions(){survivalEnsureMaps();return userMaps.filter(m=>m.mode==='survival').map(m=>[m.id,m.name]);}

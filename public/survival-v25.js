@@ -50,8 +50,8 @@ function sv25WeatherTick(r){
  r.lastHour=r.hour;
 }
 function sv25Shape(o){const r=MAP_OBJECTS[o.type]?.[1]||48;return o.role==='fuel'?{w:r*2.90,h:r*2.12,kind:'fuel'}:o.role==='garage'||o.type==='bigGarage'?{w:o.type==='bigGarage'?168:r*1.185,h:o.type==='bigGarage'?105:r*.975,kind:'garage',big:o.type==='bigGarage'}:o.role==='shop'?{w:r*2.37,h:r*1.86,kind:'shop'}:null;}
-function sv711ObjectRadius(o){const r=MAP_OBJECTS[o.type]?.[1]||20;return o.role==='fuel'?r*3.593:o.type==='bigGarage'?199:o.role==='garage'?r*1.535:o.role==='shop'?r*3.013:r;}
-function sv711MarkerDistance(o){const b=sv25Shape(o);return (b?b.h:(MAP_OBJECTS[o.type]?.[1]||20)*.62)+42;}
+function sv711ObjectRadius(o){const r=MAP_OBJECTS[o.type]?.[1]||20;return o.role==='fuel'?Math.hypot(r*2.90+98,r*2.12+104):o.role==='hospital'?r*4:o.role==='police'?r*2:o.type==='bigGarage'?199:o.role==='garage'?r*1.535:o.role==='shop'?r*3.013:r;}
+function sv711MarkerDistance(o){const b=sv25Shape(o);return (b?b.h+(o.role==='fuel'?65:0):(MAP_OBJECTS[o.type]?.[1]||20)*.62*sv713BuildingScale(o))+42;}
 function sv25Local(o,x,y){const a=(o.rot||0)*Math.PI/180,co=Math.cos(a),si=Math.sin(a),dx=x-o.x,dy=y-o.y;return {x:dx*co+dy*si,y:-dx*si+dy*co};}
 function sv25Inside(o,c){const b=sv25Shape(o);if(!b)return false;const p=sv25Local(o,c.x,c.y);return Math.abs(p.x)<b.w&&p.y>-b.h&&p.y<b.h+(b.kind==='garage'?37:0);}
 function sv25Obstacles(o){
@@ -95,21 +95,21 @@ function sv25Overlay(g){const m=customRun.map;for(const o of m.objects){if(Math.
 
 }
 function sv25Prepare(m){if(!m.procedural){if(m.id===SURV_CITY&&iaGameRand()<.10)sv27HostagePrepare(m);return m;}const d=mapDims(m),safe=(x,y)=>!m.objects.some(o=>Math.hypot(o.x-x,o.y-y)<(MAP_OBJECTS[o.type]?.[1]||20)+70)&&Math.hypot(x-m.spawn.x,y-m.spawn.y)>500;let anchor=null;for(let k=0;k<250;k++){const x=svRand(.15,.85)*d.w,y=svRand(.30,.85)*d.h;if(safe(x,y)&&['asphalt','dirt'].includes(svSurfaceType(m,x,y))){anchor={x,y};break;}}if(!anchor)return m;
- const roll=iaGameRand();if(roll<.05){m.bossSpawn=anchor;m.plot='Тяжёлый гул';}
+ const roll=m.id.includes('-fort-')?.20:iaGameRand();if(roll<.05){m.bossSpawn=anchor;m.plot='Тяжёлый гул';}
  else if(roll<.15&&sv27HostagePrepare(m)){}
- else if(roll<.30){m.plot='Укреплённая территория';const f=svPick(['law','snp','scav']);for(const s of [-1,1])for(const t of [-1,1])m.objects.push({id:uid(),type:'watchtower',x:anchor.x+s*145,y:anchor.y+t*145,rot:0,role:'none'});for(const s of [-1,1])for(let k=-2;k<=2;k++){m.objects.push({id:uid(),type:'barrier',x:anchor.x+s*145,y:anchor.y+k*45,rot:90,role:'none'});}m.zones.push({id:'fort',faction:f,x:anchor.x-110,y:anchor.y-110,w:220,h:220,count:3,strength:1.15,vision:750,home:anchor,fort:true});}
+ else if(roll<.30){m.plot='Укреплённая территория';const f=m.id.includes('-fort-')?m.id.split('-').at(-2):svPick(['law','snp','scav']);for(const s of [-1,1])for(const t of [-1,1])m.objects.push({id:uid(),type:'watchtower',x:anchor.x+s*145,y:anchor.y+t*145,rot:0,role:'none'});for(const s of [-1,1])for(let k=-2;k<=2;k++){m.objects.push({id:uid(),type:'barrier',x:anchor.x+s*145,y:anchor.y+k*45,rot:90,role:'none'});}m.zones.push({id:'fort',faction:f,x:anchor.x-110,y:anchor.y-110,w:220,h:220,count:3,strength:1.15,vision:750,home:anchor,fort:true});}
  else if(roll<.65){m.plot='Чужая добыча';m.objects.push({id:uid(),type:'wreck',...anchor,rot:25,role:'none'});m.zones.push({id:'story-scav',faction:'scav',x:anchor.x-170,y:anchor.y-170,w:340,h:340,count:4,strength:1,vision:440,home:anchor,story:true});m.storyPeople=[];}
  else{m.plot='Брошенный груз';m.objects.push({id:uid(),type:'truckBox',...anchor,rot:40,role:'none'});m.objects.push({id:uid(),type:'repair',x:anchor.x-90,y:anchor.y+70,rot:0,role:'none'});}
  return m;
 }
-function sv25Transition(id){const r=customRun;if(r.hostage?.state==='escort'||r.map.hostage&&!['declined','rescued'].includes(r.map.hostage.state)||r.map.mystery)return id;if(!id.startsWith('sv-gen-')||r.zoneCache?.[id]||r.map.bossSpawn||r.map.tankerEvent||r.map.storyPeople?.some(p=>!p.dead&&!p.inCar)||r.map.plot==='Укреплённая территория'||iaGameRand()>=.15)return id;const depth=Number(id.split('-').at(-1)),key='sv-highway-tanker-'+depth;const m=svGenerateHighway(key,r.id);m.name='Шоссе · Цистерна';m.tankerEvent=true;m.zones=[];m.v34ExitTarget=id;r.generated[key]=m;const exit=r.map.objects.find(o=>o.type==='tunnel'&&o.target===id);if(exit)exit.target=key;const destination=r.generated[id];const back=destination?.objects.find(o=>o.type==='tunnel'&&o.target===r.id);if(back)back.target=key;return key;}
+function sv25Transition(id){const r=customRun;if(r.hostage?.state==='escort'||r.map.hostage&&!['declined','rescued'].includes(r.map.hostage.state)||r.map.mystery)return id;if(id.includes('-fort-')||!id.startsWith('sv-gen-')||r.zoneCache?.[id]||r.map.bossSpawn||r.map.tankerEvent||r.map.storyPeople?.some(p=>!p.dead&&!p.inCar)||r.map.plot==='Укреплённая территория'||iaGameRand()>=.15)return id;const depth=Number(id.split('-').at(-1)),key='sv-highway-tanker-'+depth;const m=svGenerateHighway(key,r.id);m.name='Шоссе · Цистерна';m.tankerEvent=true;m.zones=[];m.v34ExitTarget=id;r.generated[key]=m;const exit=r.map.objects.find(o=>o.type==='tunnel'&&o.target===id);if(exit)exit.target=key;const destination=r.generated[id];const back=destination?.objects.find(o=>o.type==='tunnel'&&o.target===r.id);if(back)back.target=key;return key;}
 function sv25TestTank(){const r=customRun;if(r.root!==SURV_RANGE)return;const old=cars.find(v=>v.bossTank);if(old){cars=cars.filter(v=>v!==old);survLoot=survLoot.filter(v=>v.car!==old);return;}const m=r.map;m.bossSpawn={x:Math.min(W-120,player.x+300),y:Math.min(H-120,player.y+210)};sv25Enter(m,false);delete m.bossSpawn;}
 function sv25Enter(m,saved){if(saved)return;
  if(m.bossSpawn){const p=m.bossSpawn,c=makeCar(90,p.x,p.y,0,'pickup');c.bossTank=true;c.spec={...c.spec,model:'Танк',length:108,width:62,mass:22000,armor:1};c.hp=c.maxHp=99;c.color='#626d47';c.turretA=0;c.nextTankShot=clock+5;c.lightsOff=true;survEquip(c);c.spec={...c.spec,length:108,width:62,mass:22000,armor:1};cars.push(c);shake=16;notify('ЗЕМЛЯ ДРОЖИТ · ТАНК');}
  if(m.storyPeople){const group=cars.filter(c=>c.zoneId==='story-scav');group.forEach((c,i)=>{c.storyParked=true;c.lightsOff=true;const h=c.zone.home,a=i*TAU/4; m.storyPeople.push({x:h.x+Math.cos(a)*50,y:h.y+Math.sin(a)*35,car:c.id,hp:14,a,dead:false,inCar:false});});}
  if(m.tankerEvent){const y=m.spawn.y-400,x=svHighwayCenter(m,y),a=Math.atan2(-100,svHighwayCenter(m,y-100)-x),c=makeCar(91,x,y,a,'pickup');c.tanker=true;
   // Mass throughout vehicleStep is in tonnes. Use a loaded truck drivetrain, not a 12,000-tonne pickup.
-  c.spec={...c.spec,model:'Цистерна',length:184,width:44,mass:12,armor:2,engine:'truck',drive:'RWD',accel:500,torqueFactor:1.45,height:1.6,wheelbase:.66};c.hp=100;c.driverHP=30;c.lightsOff=false;c.maxHp=100;c.barDetached=true;
+  c.spec={...c.spec,model:'Цистерна',length:300,width:52,mass:16,armor:2,engine:'truck',drive:'RWD',accel:500,torqueFactor:1.45,height:1.6,wheelbase:.66};c.hp=100;c.driverHP=30;c.lightsOff=false;c.maxHp=100;c.barDetached=true;
   const speed=125;c.vx=Math.cos(a)*speed;c.vy=Math.sin(a)*speed;cars.push(c);notify('ЦИСТЕРНА · ОСТАНОВИ ВОДИТЕЛЯ');}
 }
 function sv25BossHide(c,dt){const boss=cars.find(v=>v.bossTank&&v.alive);if(!boss||c===boss||!c.faction)return false;const a=Math.atan2(c.y-boss.y,c.x-boss.x),d=Math.hypot(c.x-boss.x,c.y-boss.y);c.alert=false;c.lightsOff=true;c.hideControl=d>500&&svRayBlocked(boss.x,boss.y,c.x,c.y)?{gas:0,brake:.4,steer:0}:botSteer(c,clamp(c.x+Math.cos(a)*300,M+45,W-M-45),clamp(c.y+Math.sin(a)*300,M+45,H-M-45),dt,{speed:165,avoidCars:true});return true;}
@@ -129,7 +129,7 @@ function sv25TankerControl(c,dt){
  const target=lerp(220,85,clamp(Math.abs(err)/1.1,0,1));
  return {gas:clamp((target-u)/45,0,1),brake:u>target+10?clamp((u-target-10)/50,0,.65):0,steer:clamp(err*2.1-(c.yawRate||0)*.32,-.75,.75)};
 }
-function sv25TankerHit(c,p,q){if(c.tankerStopped||c.tankerEscaped)return;const local=sv25Local({x:c.x,y:c.y,rot:c.a*180/Math.PI},q.x,q.y);if(['window','trunkWeapon'].includes(p.sourceSlot)&&local.x>50){c.driverHP-=p.damage;if(c.driverHP<=0)sv25StopTanker(c);}}
+function sv25TankerHit(c,p,q){if(c.tankerStopped||c.tankerEscaped)return;const local=sv25Local({x:c.x,y:c.y,rot:c.a*180/Math.PI},q.x,q.y);if(local.x>c.spec.length*.30&&local.x<c.spec.length*.53&&Math.abs(local.y)<c.spec.width*.54){c.driverHP-=p.damage;if(c.driverHP<=0)sv25StopTanker(c);}}
 function sv25StopTanker(c){
  if(c.tankerStopped)return;c.tankerStopped=true;c.vx=c.vy=c.yawRate=0;c.driverHP=0;c.lightsOff=true;c.alert=false;c.targetedUntil=0;c.targetedBy=null;sv32LightCache.stamp=-1;
  const m=customRun.map;m.v34TankerWon=true;customRun.forecaster=true;
@@ -143,7 +143,7 @@ function sv25Tick(dt){const m=customRun.map;for(const o of m.objects)if(o.explod
 }
 function sv25DrawTank(g,c){g.save();g.translate(c.x,c.y);g.rotate(c.a);g.fillStyle='#1a221d';for(const y of [-29,19]){g.fillRect(-54,y,108,10);for(let x=-50;x<50;x+=7){g.fillStyle='#566057';g.fillRect(x,y+1,4,8);}}g.fillStyle='#66714c';g.fillRect(-48,-22,96,44);g.strokeStyle='#252e24';g.lineWidth=3;g.strokeRect(-48,-22,96,44);g.fillStyle='#344037';for(let x=-41;x<-12;x+=6)g.fillRect(x,-17,3,34);g.rotate((c.turretA??c.a)-c.a);g.fillStyle='#7c855c';g.beginPath();g.roundRect(-24,-20,50,40,7);g.fill();g.stroke();g.fillStyle='#575f42';g.fillRect(12,-4,56,8);g.fillStyle='#252c25';g.fillRect(59,-5,9,10);g.restore();if(!v34NightBars())sv25DrawTankTag(g,c);}
 function sv25DrawTankTag(g,c){g.save();g.translate(c.x,c.y);g.rotate(-view.rotation);g.fillStyle='#212b2d';g.fillRect(-31,-48,62,5);g.fillStyle='#ee6853';g.fillRect(-31,-48,62*c.hp/99,5);g.restore();}
-function sv25DrawTanker(g,c){if(c.tankerEscaped)return;paintMapObject(g,{type:'truckTank',x:c.x,y:c.y,rot:c.a*180/Math.PI,role:'none'});g.save();g.translate(c.x,c.y);g.rotate(c.a);g.fillStyle=c.alive&&!c.lightsOff?'#ef5550':'#693b38';g.fillRect(-92,-17,3,6);g.fillRect(-92,11,3,6);g.restore();if(c.tankerStopped){g.fillStyle='#e8cc58';g.fillRect(c.x-3,c.y-3,6,6);}}
+function sv25DrawTanker(g,c){if(c.tankerEscaped)return;g.save();g.translate(c.x,c.y);g.rotate(c.a);g.scale(c.spec.length/184,c.spec.width/44);paintMapObject(g,{type:'truckTank',x:0,y:0,rot:0,role:'none'});g.restore();g.save();g.translate(c.x,c.y);g.rotate(c.a);g.fillStyle=c.alive&&!c.lightsOff?'#ef5550':'#693b38';g.fillRect(-c.spec.length/2,-c.spec.width*.39,3,6);g.fillRect(-c.spec.length/2,c.spec.width*.25,3,6);g.restore();if(c.tankerStopped){g.fillStyle='#e8cc58';g.fillRect(c.x-3,c.y-3,6,6);}}
 const sv25Clock=document.createElement('div');sv25Clock.id='svClock';sv25Clock.hidden=true;document.body.append(sv25Clock);
 const sv25Full=document.createElement('button');sv25Full.id='homeFull';sv25Full.textContent='⛶';sv25Full.title='Полноэкранный режим';sv25Full.setAttribute('aria-label',sv25Full.title);sv25Full.onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch{alert('Открой игру в отдельном браузере для полноэкранного режима.');}};document.body.append(sv25Full);
 let iaClockHudAt=0,iaClockHudW=0,iaClockHudH=0;
@@ -169,7 +169,7 @@ const sv25YellowBeam=(()=>{const cv=document.createElement('canvas');cv.width=gr
 const sv712FuelCache=new WeakMap();
 function sv712FuelCourts(m){
  let c=sv712FuelCache.get(m);if(c)return c;c=[];
- for(const o of m.objects||[]){if(o.role!=='fuel')continue;const b=sv25Shape(o),a=(o.rot||0)*Math.PI/180;c.push({o,b,a,co:Math.cos(a),si:Math.sin(a),w:b.w+58,h:b.h+62});}
+ for(const o of m.objects||[]){if(o.role!=='fuel')continue;const b=sv25Shape(o),a=(o.rot||0)*Math.PI/180;c.push({o,b,a,co:Math.cos(a),si:Math.sin(a),w:b.w+98,h:b.h+104});}
  sv712FuelCache.set(m,c);return c;
 }
 function sv712FuelSurface(m,x,y){for(const c of sv712FuelCourts(m)){const dx=x-c.o.x,dy=y-c.o.y;if(Math.abs(dx*c.co+dy*c.si)<=c.w&&Math.abs(-dx*c.si+dy*c.co)<=c.h)return true;}return false;}
@@ -179,10 +179,10 @@ function sv712FuelMarks(g,w,h){
 }
 function sv712PaintFuelCourts(g,m){
  for(const c of sv712FuelCourts(m)){const {o,w,h,a,b}=c;g.save();g.translate(o.x,o.y);g.rotate(a);g.fillStyle='#85857a';g.fillRect(-w-3,-h-3,2*w+6,2*h+6);g.fillStyle='#414851';g.fillRect(-w,-h,2*w,2*h);
- g.strokeStyle='#d7d8ccaa';g.lineWidth=2;g.strokeRect(-w+6,-h+6,2*w-12,2*h-12);
- for(const x of [-w+28,w-28]){sv712FuelArrow(g,x,0,x<0?1:-1);sv712FuelArrow(g,x,h-30,x<0?1:-1);}
+ g.strokeStyle='#d7d8ccaa';g.lineWidth=2;g.beginPath();g.moveTo(-w+6,h-6);g.lineTo(-w+6,-h+6);g.lineTo(w-6,-h+6);g.lineTo(w-6,h-6);g.moveTo(-w+6,h-6);g.lineTo(-w+40,h-6);g.moveTo(w-40,h-6);g.lineTo(w-6,h-6);g.stroke();
+ for(const x of [-w+50,w-50]){sv712FuelArrow(g,x,0,x<0?1:-1);sv712FuelArrow(g,x,h-30,x<0?1:-1);}
  g.fillStyle='#e0d6b7';for(let x=-34;x<34;x+=12)g.fillRect(x,h-14,6,11);
- g.fillStyle='#d8d7c9';g.font='bold 11px system-ui';g.textAlign='center';g.fillText('ВЪЕЗД',-50,h-25);g.fillText('ВЫЕЗД',50,h-25);g.restore();}
+ g.fillStyle='#d8d7c9';g.font='bold 11px system-ui';g.textAlign='center';g.fillText('ВЪЕЗД',-70,h-25);g.fillText('ВЫЕЗД',70,h-25);g.restore();}
 }
 let sv712BushCanvas=null;
 function sv712BushSprite(){

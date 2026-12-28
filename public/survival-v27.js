@@ -118,16 +118,16 @@ function sv27Billboard(o){const a=(o.rot||0)*Math.PI/180;return {x:o.x+Math.cos(
 function sv27HostagePrepare(m){
  const d=mapDims(m),houses=m.objects.filter(o=>/^house|^flat/.test(o.type)&&Math.hypot(o.x-m.spawn.x,o.y-m.spawn.y)>(m.id===SURV_CITY?50*SV32_M:250));if(!houses.length)return false;
  for(const house of houses.sort(()=>iaGameRand()-.5)){
-  for(const a of [0,Math.PI/2,Math.PI,Math.PI*1.5]){const dist=(MAP_OBJECTS[house.type]?.[1]||42)+55,x=house.x+Math.cos(a)*dist,y=house.y+Math.sin(a)*dist;
+  for(const a of [0,Math.PI/2,Math.PI,Math.PI*1.5]){const dist=(MAP_OBJECTS[house.type]?.[1]||42)*2+55,x=house.x+Math.cos(a)*dist,y=house.y+Math.sin(a)*dist;
    if(x<100||y<100||x>d.w-100||y>d.h-100||m.id===SURV_CITY&&Math.hypot(x-m.spawn.x,y-m.spawn.y)<50*SV32_M||m.objects.some(o=>o!==house&&Math.hypot(o.x-x,o.y-y)<(MAP_OBJECTS[o.type]?.[1]||20)+38)||m.zones.some(z=>Math.hypot(x-z.x-z.w/2,y-z.y-z.h/2)<200))continue;
-   m.hostage={houseId:house.id,x:house.x,y:house.y,carX:x,carY:y,state:'waiting'};m.plot='Заложница';m.zones.push({id:'hostage-law',faction:'law',x:x-15,y:y-15,w:30,h:30,count:1,strength:1,vision:500,home:{x,y}});return true;
+   house.role='police';house.name='Полицейский участок';m.hostage={houseId:house.id,x:house.x,y:house.y,carX:x,carY:y,state:'waiting'};m.plot='Заложница';m.zones.push({id:'hostage-law',faction:'law',x:x-15,y:y-15,w:30,h:30,count:1,strength:1,vision:500,home:{x,y}});return true;
   }
  }return false;
 }
 function sv27HelpVoice(){try{if('speechSynthesis'in window){const u=new SpeechSynthesisUtterance('Помогите!');u.lang='ru-RU';u.pitch=1.3;u.rate=1.12;u.volume=.65;speechSynthesis.speak(u);}}catch{}}
 function sv27Tick(dt){
  const r=customRun,m=r.map,p=player;sv27AutoRepair();const e=m.hostage;if(e){const c=cars.find(v=>v.id===e.carId),dist=Math.hypot(p.x-e.x,p.y-e.y);
-  if(e.state==='waiting'&&dist<300){if(!e.cried){e.cried=true;notify('ИЗ ДОМА: «ПОМОГИТЕ!»');sv27HelpVoice();}if(dist<175){e.state='running';e.person={x:e.x,y:e.y};notify('ЛАВ · ОХРАННИК ВЫБЕГАЕТ');}}
+  if(e.state==='waiting'&&dist<300){if(!e.cried){e.cried=true;notify('ИЗ ДОМА: «ПОМОГИТЕ!»');sv27HelpVoice();}if(dist<175){e.state='running';e.person={x:e.x,y:e.y,car:e.carId,hp:14,dead:false,inCar:false};notify('ЛАВ · ОХРАННИК ВЫБЕГАЕТ');}}
   if(e.state==='running'&&c?.alive){const a=Math.atan2(c.y-e.person.y,c.x-e.person.x);e.person.x+=Math.cos(a)*75*dt;e.person.y+=Math.sin(a)*75*dt;if(Math.hypot(c.x-e.person.x,c.y-e.person.y)<12){e.state='battle';c.storyParked=false;c.alert=true;c.factionTarget=p;c.lightsOff=false;c.seenAt=clock;c.lastKnown={x:p.x,y:p.y};}}
   if(['waiting','running','battle'].includes(e.state)&&c&&!c.alive){e.state='choice';notify('ЗАЛОЖНИЦА · ПОДЪЕДЬ К ДОМУ');}
  }

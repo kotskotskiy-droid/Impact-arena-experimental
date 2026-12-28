@@ -16,8 +16,8 @@ function sv32Emitters(c){
   if(c.tankerEscaped)return out;
   // Truck art: cab front +92, lamp centres y +/-13. No pickup roof bar.
   for(const side of [-1,1]){
-   if(c.alive&&!c.lightsOff)lamp(91,side*13,0,reach,c.highBeam?a*.82:a,'#eaf5ff',.86);
-   const brake=c.brakeLights||0;if(c.alive&&(!c.lightsOff||brake>.05))lamp(-91,side*14,Math.PI,brake>.1?65:45,.68,'#ff4341',.55+brake*.35);
+   if(c.alive&&!c.lightsOff)lamp(c.spec.length*.494,side*c.spec.width*.30,0,reach,c.highBeam?a*.82:a,'#eaf5ff',.86);
+   const brake=c.brakeLights||0;if(c.alive&&(!c.lightsOff||brake>.05))lamp(-c.spec.length*.494,side*c.spec.width*.32,Math.PI,brake>.1?65:45,.68,'#ff4341',.55+brake*.35);
   }return out;
  }
  const d=sprungGeometry(c);
@@ -176,7 +176,7 @@ function sv32Fear(c,dt){
  if(!c.sv32Scared){
   if(!c.alert)return null;let n=0;for(const v of cars)if(v!==p&&v.alive&&v.alert&&svHostile(v,p)&&Math.hypot(v.x-p.x,v.y-p.y)<430)n++;
   const b=sv32Brut(p),dist=Math.hypot(c.x-p.x,c.y-p.y);if(n>=3||dist>460){c.sv32FearRolled=false;return null;}if(b<120||n===2&&b<130)return null;
-  if(!c.sv32FearRolled&&dist<315){c.sv32FearRolled=true;const weak=c.hp*c.spec.mass*(c.equipment?.roof?1.35:1)<p.hp*p.spec.mass*1.25;if(weak&&iaGameRand()<Math.min(1,(b-100)/100)){c.sv32Scared=true;c.svFearSince=clock;c.svFearCheck=clock;c.svFearTunnelAt=clock+9;notify('БРУТ '+b+' · ПРОТИВНИК ОТСТУПАЕТ');}}
+  if(!c.sv32FearRolled&&dist<315){c.sv32FearRolled=true;const weak=c.hp*c.spec.mass*(c.equipment?.roof?1.35:1)<p.hp*p.spec.mass*1.25;if(weak&&iaGameRand()<Math.min(1,(b-100)/100)*.5){c.sv32Scared=true;c.svFearSince=clock;c.svFearCheck=clock;c.svFearTunnelAt=clock+9;notify('БРУТ '+b+' · ПРОТИВНИК ОТСТУПАЕТ');}}
   if(!c.sv32Scared)return null;
  }
  c.svFearSince??=clock;c.svFearTunnelAt??=clock+9;
@@ -194,7 +194,7 @@ function sv32Fear(c,dt){
   if(!threat&&clock-c.svFearSince>12){c.sv32Scared=false;c.svFearSince=null;c.svFearTunnelAt=null;c.alert=false;c.factionTarget=null;return null;}
  }
  const v=c.svFearThreat||p,a=Math.atan2(c.y-v.y,c.x-v.x),x=clamp(c.x+Math.cos(a)*350,M+50,W-M-50),y=clamp(c.y+Math.sin(a)*350,M+50,H-M-50);
- return botSteer(c,x,y,dt,{speed:220,avoidCars:true});
+ const q=sv713FleeRoad(c,v,x,y);return botSteer(c,q.x,q.y,dt,{speed:220,avoidCars:true});
 }
 function sv32FireFlare(c,target,angle,x,y){
  if(target){const q=survSegment(c,x,y,angle,190);if(q.hit){q.hit.burn=10;q.hit.burnSource=c;q.hit.flameUntil=clock+.2;spark(q.x,q.y,12,'#ff9b43',77);}survFx.push({type:'muzzle',x,y,a:angle,life:.15,max:.15,big:true,owner:c});return;}
@@ -235,9 +235,9 @@ function sv32Kill(c){if(c===player||c.sv32Bigfoot||c.sv32Chupa||customRun.root==
 function sv32Obj(m,type,x,y,rot=0,extra={}){const o={id:uid(),type,x,y,rot,role:'none',name:'',target:'',...extra};m.objects.push(o);return o;}
 function sv32Trail(m){const d=mapDims(m);let a=null,b=null;for(let i=0;i<180&&!a;i++){const x=svRand(.18,.82)*d.w,y=svRand(.18,.82)*d.h,angle=svRand(0,TAU),tx=clamp(x+Math.cos(angle)*390,130,d.w-130),ty=clamp(y+Math.sin(angle)*390,130,d.h-130);if(!['asphalt','dirt'].includes(svSurfaceType(m,x,y))||m.objects.some(o=>Math.hypot(o.x-tx,o.y-ty)<100))continue;a={x,y};b={x:tx,y:ty};}
  if(!a)return false;const pts=[];for(let i=0;i<=14;i++){const t=i/14;pts.push({x:lerp(a.x,b.x,t)+Math.sin(t*TAU)*22,y:lerp(a.y,b.y,t)+Math.sin(t*Math.PI)*24});}m.sv32Trail={pts,end:b,state:'unseen',deadline:0};sv32Obj(m,'bush',b.x,b.y);sv32Obj(m,'bush',b.x+42,b.y+25);return true;}
-function sv32Jungle(source){const id='sv-hunt-'+Date.now(),m=blankMap('Джунгли · Охота',9,9),d=mapDims(m);m.id=id;m.sv32Hunt=true;m.zones=[];m.cells.fill('grass');const raw=[[.13,.88],[.13,.67],[.38,.67],[.38,.40],[.64,.40],[.64,.19],[.84,.19],[.84,.43]],pts=raw.map(([x,y])=>({x:x*d.w,y:y*d.h}));m.sv32Path=pts;
- for(let y=0;y<d.rows;y++)for(let x=0;x<d.cols;x++){const xx=(x+.5)*MAP_CELL,yy=(y+.5)*MAP_CELL;for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],dx=b.x-a.x,dy=b.y-a.y,t=clamp(((xx-a.x)*dx+(yy-a.y)*dy)/(dx*dx+dy*dy),0,1);if(Math.hypot(xx-a.x-t*dx,yy-a.y-t*dy)<148)m.cells[y*d.cols+x]=iaGameRand()<.07?'mud':'dirt';}}
- for(let i=0;i<500;i++){const x=svRand(90,d.w-90),y=svRand(90,d.h-90);if(m.cells[Math.floor(y/MAP_CELL)*d.cols+Math.floor(x/MAP_CELL)]==='grass'&&pts.slice(1).every((q,j)=>v34DistSeg(x,y,pts[j],q)>164))sv32Obj(m,iaGameRand()<.27?'bush':'tree',x,y);}
+function sv32Jungle(source){const id='sv-hunt-'+Date.now(),m=blankMap('Джунгли · Охота',9,9),d=mapDims(m);m.id=id;m.sv32Hunt=true;m.zones=[];m.cells.fill('grass');const raw=[[.13,.88],[.13,.67],[.38,.67],[.38,.40],[.64,.40],[.64,.19],[.84,.19],[.84,.43]],pts=raw.map(([x,y])=>({x:x*d.w,y:y*d.h}));m.sv32Path=pts;const paths=[pts,...[[[.13,.67],[.13,.40],[.38,.40]],[[.38,.67],[.64,.67],[.64,.40]],[[.64,.67],[.84,.67],[.84,.43]],[[.38,.40],[.38,.19],[.64,.19]]].map(raw=>raw.map(([x,y])=>({x:x*d.w,y:y*d.h})))];
+ for(let y=0;y<d.rows;y++)for(let x=0;x<d.cols;x++){const xx=(x+.5)*MAP_CELL,yy=(y+.5)*MAP_CELL;for(const path of paths)for(let i=1;i<path.length;i++){const a=path[i-1],b=path[i],dx=b.x-a.x,dy=b.y-a.y,t=clamp(((xx-a.x)*dx+(yy-a.y)*dy)/(dx*dx+dy*dy),0,1);if(Math.hypot(xx-a.x-t*dx,yy-a.y-t*dy)<148)m.cells[y*d.cols+x]=iaGameRand()<.07?'mud':'dirt';}}
+ for(let i=0;i<500;i++){const x=svRand(90,d.w-90),y=svRand(90,d.h-90);if(m.cells[Math.floor(y/MAP_CELL)*d.cols+Math.floor(x/MAP_CELL)]==='grass'&&paths.every(path=>path.slice(1).every((q,j)=>v34DistSeg(x,y,path[j],q)>164)))sv32Obj(m,iaGameRand()<.27?'bush':'tree',x,y);}
  const first=pts[0],last=pts.at(-1);m.spawn={x:first.x,y:first.y-100};sv32Obj(m,'tunnel',first.x,first.y,270,{target:source,name:'Назад'});for(let i=-1;i<=1;i++)sv32Obj(m,'tree',last.x+i*72,last.y+105);customRun.generated[id]=m;return id;}
 function sv32Prepare(m){if(m.id===SURV_RANGE||m.sv32Hunt||m.highwayRoute)return m;const p=sv32Progress();if(m.bossSpawn||m.hostage||m.mystery||m.tankerEvent||m.plot==='Укреплённая территория'){sv32FinishEvent();return m;}if(iaGameRand()<Math.min(.42,.12+(p.kills||0)*.008)&&sv32Trail(m))return m;m.sv32ChupaEligible=true;return m;}
 function sv32Canopies(m){

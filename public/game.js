@@ -180,7 +180,7 @@ function tireSmoke(c,front,amount,dt){
 function damage(c,n,attacker,impact){
   if(impact?.weapon&&!impact?.sv32Fang)n*=v33WeaponFactor(c,attacker);if(matchMode==='bomb'||(onlineSession&&c.remote)||!c.alive||c.spawnShield>0||n<.15)return;n=n*(impact?.tankBlast?1:zoneDamageFactor(c,impact)/c.spec.armor)*(Number(settings.damageScale)||1)*(c.bossTank?.8:1);if(matchMode==='custom'&&attacker?.encounterDamage)n*=attacker.encounterDamage;if(matchMode==='highway'&&attacker?.police)n*=c.truckPlayer?.32:.56;if(matchMode==='custom'&&typeof customRun!=='undefined'&&customRun?.parts.includes('Усиленный бампер')&&c===player&&impactZone(c,impact)==='front')n*=.80;if(c.armorUntil>clock&&impactZone(c,impact)==='front')n*=.5;if(attacker?.armorUntil>clock)n*=1.2;if(matchMode==='custom'&&typeof survArmorDamage==='function'&&c.equipment)n=survArmorDamage(c,n,attacker,impact,!!impact?.weapon);if(matchMode==='custom'&&customRun?.survival)n=sv32Damage(c,n,attacker,impact);if(n<=0)return;const lost=Math.min(c.hp,n);if(c===player&&testMode)lastTestHit=lost;c.hp=Math.max(0,c.hp-n);if(matchMode==='custom'&&customRun?.survival)sv32DamageAfter(c,lost,attacker,impact);awardImpact(c,attacker,lost,impact);impactMarks(c,n,impact,attacker);panelImpact(c,n,impact);c.flash=.10;if(attacker&&attacker!==c){c.lastHit=attacker.id;c.lastHitAt=clock;}
   if(c===player)shake=Math.min(9,shake+n*.23);
-  if(c.hp<=0){c.alive=false;c.boosting=false;spark(c.x,c.y,42,'#ff8650',260);for(let i=0;i<13;i++)smoke(c.x+(iaVfxRand()-.5)*35,c.y+(iaVfxRand()-.5)*20);noteElimination(c);sportElimination(c);}
+  if(c.hp<=0){if(matchMode==='custom'&&customRun?.survival&&!impact?.weapon&&iaGameRand()<.35){c.sv713FireUntil=clock+svRand(12,24);c.sv713FireAt=clock;}c.alive=false;c.boosting=false;spark(c.x,c.y,42,'#ff8650',260);for(let i=0;i<13;i++)smoke(c.x+(iaVfxRand()-.5)*35,c.y+(iaVfxRand()-.5)*20);noteElimination(c);sportElimination(c);}
 }
 function aiControl(c,dt){return matchMode==='bomb'?bombAI(c,dt):sportsMode()?tacticalSportAI(c,dt):tacticalBattleAI(c,dt);}
 function drive(c,controls,dt){
@@ -355,7 +355,7 @@ function collide(a,b){
   let best=null;const la=(a.spec.length-a.spec.width)*.5,lb=(b.spec.length-b.spec.width)*.5,ca=Math.cos(a.a),sa=Math.sin(a.a),cb=Math.cos(b.a),sb=Math.sin(b.a),wSum=(a.spec.width+b.spec.width)*.5,saArr=capsuleSamples(la,a.spec.width),sbArr=capsuleSamples(lb,b.spec.width);
   for(let ka=0;ka<saArr.length;ka++){const ia=saArr[ka],ax=a.x+ca*ia,ay=a.y+sa*ia;for(let kb=0;kb<sbArr.length;kb++){const ib=sbArr[kb],bx=b.x+cb*ib,by=b.y+sb*ib,d=Math.hypot(bx-ax,by-ay),over=wSum-d;if(over>0&&(!best||over>best.over))best={nx:(bx-ax)/(d||1),ny:(by-ay)/(d||1),over,x:(ax+bx)*.5,y:(ay+by)*.5};}}
   if(!best)return;if(matchMode==='bomb')bombContact(a,b);let {nx,ny,over,x,y}=best;if(Math.abs(nx)+Math.abs(ny)<.01){nx=1;ny=0;}
-  let ma=a.alive?1/a.spec.mass:0,mb=b.alive?1/b.spec.mass:0,total=ma+mb;
+  const movable=matchMode==='custom'&&customRun?.survival;let ma=a.alive?1/a.spec.mass:movable?.65/a.spec.mass:0,mb=b.alive?1/b.spec.mass:movable?.65/b.spec.mass:0,total=ma+mb;
   a.x-=nx*over*ma/total;a.y-=ny*over*ma/total;b.x+=nx*over*mb/total;b.y+=ny*over*mb/total;
   let approach=(a.vx-b.vx)*nx+(a.vy-b.vy)*ny;const fanged=matchMode==='custom'&&customRun?.survival?sv32Contact(a,b,approach,{x,y}):null;if(approach<=0)return;
   const speedA=Math.hypot(a.vx,a.vy),speedB=Math.hypot(b.vx,b.vy),contact={x,y,nx,ny},speedFactors=sameZoneSpeedFactors(a,b,contact,speedA,speedB);

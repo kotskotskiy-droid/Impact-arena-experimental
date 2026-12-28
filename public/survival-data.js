@@ -74,7 +74,7 @@ si('sawn','Обрез’анн','weapon',wing,'2 патрона · широки�
 si('rifle','Автомат','weapon',wing,'35 патронов · высокий темп',{ammo:'rifleAmmo',mag:35,delay:.11,reload:1.3,range:340,spread:.15,damage:4.5});
 si('sniper','Снайперская винтовка','weapon',wing,'5 патронов · большая дистанция',{ammo:'sniperAmmo',mag:5,delay:1.25,reload:3.1,range:680,spread:.022,damage:26});
 si('flame','Зажигалка','weapon',wing,'10 секунд на баллон · горение 10 секунд, 2 HP/с',{ammo:'gasCylinder',mag:10,delay:.2,reload:4.4,range:110,spread:.42,damage:2,flame:true});
-si('rocket','Ракетница','super',['roof'],'4 самонаводящиеся ракеты · 12 в слоте',{ammo:'rocketAmmo',mag:4,delay:.75,reload:3.8,range:580,damage:46,spread:.04});
+si('rocket','Ракетница','super',['roof'],'4 самонаводящиеся ракеты · 12 в слоте',{ammo:'rocketAmmo',mag:4,delay:.75,reload:3.8,range:580,damage:59.8,spread:.04});
 si('rail','Рельсотрон','super',['roof'],'Разгон 1 с · перезарядка 4 с · 20 выстрелов/АКБ',{energy:5,charge:1,delay:4,range:760,spread:0,damage:75});
 si('minigun','Миниган','super',['roof'],'300 патронов · раскрутка стволов',{ammo:'miniAmmo',mag:300,delay:.045,reload:3.8,range:395,spread:.14,damage:3.4,spin:1.35});
 si('lightning','Молния','super',['roof'],'3–4 разряда / 0,5 с · 20 с на АКБ',{energy:2.5,delay:.5,range:220,damage:24,area:true});

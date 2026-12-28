@@ -3,7 +3,7 @@
 function svObstacle(o){
  const r=MAP_OBJECTS[o.type][1],k=o.type,a=(o.rot||0)*Math.PI/180;
  let hx=0,hy=0,rad=r;
- if(mapBuilding(k)){const b=typeof sv25Shape==='function'?sv25Shape(o):null;hx=b?.w||r*.79;hy=b?.h||r*.62;}
+ if(mapBuilding(k)){const b=typeof sv25Shape==='function'?sv25Shape(o):null;hx=b?.w||r*.79*sv713BuildingScale(o);hy=b?.h||r*.62*sv713BuildingScale(o);}
  else if(/truck|cabover/i.test(k)){hx=r;hy=19;}
  else if(k==='wreck'){hx=r;hy=r*.4;}
  else if(k==='barrier'||k==='box'){hx=r;hy=r*.6;}else if(k==='dumpster'||k==='bench'){hx=r;hy=r*.48;}else if(k==='sign'){hx=r;hy=r*.45;}
@@ -162,7 +162,7 @@ function svGenerateHighway(id,from){const depth=Number(id.split('-').at(-1))||2,
 function svHighwayCenter(m,y){if(m.v34Highway)return v34HighwayCenter(m,y);const d=mapDims(m),p=m.highwayCenter;return d.w*.5+p.bend*Math.sin(y/d.h*TAU*.8+p.phase);}
 function svHighwayAI(c,dt){
  const p=player,m=customRun.map,dir=-1,dist=Math.hypot(c.x-p.x,c.y-p.y);c.alert=true;c.lightsOff=false;c.factionTarget=p;
- if(c.encounterFlee&&m.v34Highway){const y=Math.max(M+110,c.y-300),gap=player.y-c.y;return v33NavSteer(c,svHighwayCenter(m,y)+(c.id%2?65:-65),y,dt,{speed:gap>1050?100:gap>650?170:245,avoidCars:true,stop:c.y<M+180});}if(c.encounterFlee){const y=Math.max(M+95,c.y-350);if(c.y<M+165){return botSteer(c,svHighwayCenter(m,c.y)+((c.id%2)*2-1)*100,Math.min(H-M-60,c.y+240),dt,{speed:190,avoidCars:true});}return botSteer(c,svHighwayCenter(m,y)+(c.id%2?65:-65),y,dt,{speed:255,avoidCars:true});}
+ if(c.encounterFlee&&m.v34Highway){const y=Math.max(M+110,c.y-300),gap=player.y-c.y;const x=svHighwayCenter(m,y)+(c.id%2?65:-65);if(gap>1100)return {gas:0,brake:.8,steer:0};return botSteer(c,x,y,dt,{speed:gap>650?125:225,avoidCars:false,stop:c.y<M+180});}if(c.encounterFlee){const y=Math.max(M+95,c.y-350);if(c.y<M+165){return botSteer(c,svHighwayCenter(m,c.y)+((c.id%2)*2-1)*100,Math.min(H-M-60,c.y+240),dt,{speed:190,avoidCars:true});}return botSteer(c,svHighwayCenter(m,y)+(c.id%2?65:-65),y,dt,{speed:255,avoidCars:true});}
  const y=p.y+Math.min(150,dist*.3),x=p.x+(c.id%2?35:-35);return botSteer(c,clamp(x,M+55,W-M-55),clamp(y,M+65,H-M-65),dt,{speed:245,avoidCars:dist>180});
 }
 function svEquipHighway(c,z){const e=customRun.map.encounter;c.faction='highway';c.alert=true;c.encounterFlee=!!e.flee;c.encounterDamage=e.flee?1:.5;c.unit=10+c.id;c.a=-Math.PI/2;c.equipment.left=e.flee?null:survItem('rifle');c.equipment.window=survItem(svPick(['pistol','sawn']));c.equipment.right=null;c.cargo.fill(null);c.cargo[0]=survItem(survDef(c.equipment.window).ammo);if(c.cargo.length>1)c.cargo[1]=survItem(e.flee?svPick(['zbsBat','ponyEngine','heaven','goodBat','rail','sight3']):'rifleAmmo');if(e.flee&&c.cargo.length>2)c.cargo[2]=survItem(svPick(['strongBat','rocket','rpmEngine','bottomless']));c.cash=e.flee?svInt(40,85):svInt(8,20);survApplySpec(c);}

@@ -27,7 +27,7 @@ function customSaveRuntime(){
 }
 function customLoadMap(id,source,first=false){
  iaMiniBase=null;
- const r=customRun;let m=customMapRecord(id);if(!m)return false;if(!first&&r.survival&&!r.zoneCache?.[id])svLogClear(r);if(r.survival){r.zoneCache??={};m=r.zoneCache[id]??(r.zoneCache[id]=svPrepareMap(m));}
+ const r=customRun;let m=customMapRecord(id);if(!m)return false;if(!first&&r.survival&&!r.zoneCache?.[id])svLogClear(r);if(r.survival){r.zoneCache??={};m=r.zoneCache[id]??(r.zoneCache[id]=sv713FinalizeMap(svPrepareMap(m)));}
  if(!first){if(r.survival)sv32Leave(r,id);customSaveRuntime();}r.seenCars=new Map();r.sv711Dust=[];r.id=id;r.map=m;if(r.survival)sv25ClimateEnter(r);r.cool=2;r.serviceLock=null;const saved=r.maps[id];r.collected=saved?.collected||new Set();if(r.survival){survLoot=saved?.loot||[];survShots=[];survFx=[];}
  rallyActive=false;sportBall=null;bombState=null;highway=null;particles=[];skids=[];looseParts=[];shake=0;trackNodes=[];hitBadges=[];pickups=[];obstacles=[];arenaKey='custom';
  if(m.builtin){activateArena(m.builtin,false);trackNodes=[];}else{
@@ -95,7 +95,7 @@ function tickCustomMap(dt){
  // Static obstacle geometry is unchanged in this vehicle loop. The exact
  // grid sync above is still run every tick; live car poses are not cached.
  const obsPass=iaOptCombat&&r.survival;if(obsPass){iaObstacleReadPass=true;v34BeginPass();}try{
- for(const c of cars){iaUp=iaPerfPhaseStart();tickVehicleExtras(c,dt);engineSmoke(c,dt);if(c.alive){c.customGrip=r.survival?svGrip(c,dt):customSurface(c)*(c===p?.65+.35*r.tires/100:1);iaPerfUpdateEnd(10,iaUp);iaUp=iaPerfPhaseStart();let cc=c===p?control:customEnemyControl(c,dt);iaPerfUpdateEnd(1,iaUp);iaUp=iaPerfPhaseStart();if(c.v34Person&&!c.v34Person.dead){cc={gas:0,brake:1,steer:0};}if(r.survival&&c!==p&&!c.bossTank)v33SafeControl(c,cc,dt);iaPerfUpdateEnd(2,iaUp);iaUp=iaPerfPhaseStart();if(r.survival)cc.boost=false;if(c.stunnedUntil>clock){Object.assign(cc,{gas:0,brake:0,steer:0,boost:false,handbrake:0});}if(r.survival&&(sv32Vehicle(c,cc,dt)||sv29VehicleTick(c,cc,dt))){}else if(c.bossTank)sv25TankDrive(c,dt);else drive(c,cc,dt);contactWall(c);iaPerfUpdateEnd(3,iaUp);iaUp=iaPerfPhaseStart();resolveObstacleCollisions(c);iaPerfUpdateEnd(4,iaUp);}else{c.vx*=Math.exp(-5*dt);c.vy*=Math.exp(-5*dt);c.x+=c.vx*dt;c.y+=c.vy*dt;iaPerfUpdateEnd(10,iaUp);}}
+ for(const c of cars){iaUp=iaPerfPhaseStart();tickVehicleExtras(c,dt);engineSmoke(c,dt);if(c.alive){c.customGrip=r.survival?svGrip(c,dt):customSurface(c)*(c===p?.65+.35*r.tires/100:1);iaPerfUpdateEnd(10,iaUp);iaUp=iaPerfPhaseStart();let cc=c===p?control:customEnemyControl(c,dt);iaPerfUpdateEnd(1,iaUp);iaUp=iaPerfPhaseStart();if(c.v34Person&&!c.v34Person.dead){cc={gas:0,brake:1,steer:0};}if(r.survival&&c!==p&&!c.bossTank)v33SafeControl(c,cc,dt);iaPerfUpdateEnd(2,iaUp);iaUp=iaPerfPhaseStart();if(r.survival)cc.boost=false;if(c.stunnedUntil>clock){Object.assign(cc,{gas:0,brake:0,steer:0,boost:false,handbrake:0});}if(r.survival&&(sv32Vehicle(c,cc,dt)||sv29VehicleTick(c,cc,dt))){}else if(c.bossTank)sv25TankDrive(c,dt);else drive(c,cc,dt);contactWall(c);iaPerfUpdateEnd(3,iaUp);iaUp=iaPerfPhaseStart();resolveObstacleCollisions(c);iaPerfUpdateEnd(4,iaUp);}else{c.vx*=Math.exp(-5*dt);c.vy*=Math.exp(-5*dt);c.x+=c.vx*dt;c.y+=c.vy*dt;if(r.survival&&Math.abs(c.vx)+Math.abs(c.vy)>.5){contactWall(c);resolveObstacleCollisions(c);}iaPerfUpdateEnd(10,iaUp);}}
  }finally{if(obsPass){iaObstacleReadPass=false;v34EndPass();}}
  iaUp=iaPerfPhaseStart();resolveCarCollisions();iaPerfUpdateEnd(5,iaUp);
  iaUp=iaPerfPhaseStart();if(r.survival){
@@ -126,7 +126,7 @@ function drawCustomMinimap(g,s,ox,oy,cachedBase=false){
 }
 function csButton(label,action,parent=$('csBody')){const b=document.createElement('button');b.textContent=label;b.onclick=action;parent.appendChild(b);return b;}
 function csText(text,parent=$('csBody')){const p=document.createElement('p');p.textContent=text;parent.appendChild(p);}
-function csClear(title){$('csClose').hidden=!['fuel','meteo'].includes(customServiceObject?.role);customService.classList.remove('sv-inventory');$('csTitle').textContent=title;$('csStats').textContent=customStats();$('csBody').replaceChildren();}
+function csClear(title){$('csClose').hidden=!['fuel','meteo','events'].includes(customServiceObject?.role);customService.classList.remove('sv-inventory');$('csTitle').textContent=title;$('csStats').textContent=customStats();$('csBody').replaceChildren();}
 function closeCustomService(){if(!customServiceOpen)return;$('v34ItemInfo')?.remove();customServiceOpen=false;customService.hidden=true;customService.classList.remove('sv-inventory');customServiceObject=null;state='playing';clearInput();prev=performance.now();accum=0;gameAudioStart();}
 function openCustomService(o){customServiceObject=o;customServiceOpen=true;customService.hidden=false;state='custom-service';player.vx=player.vy=0;clearInput();gameAudioQuiet();showCustomService();}
 function csPercent(label,fn){
