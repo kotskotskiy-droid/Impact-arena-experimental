@@ -20,12 +20,13 @@ function svGrip(c,dt){
  const awd=c.spec.drive==='AWD',trap=svAwdMudTrap(c,s,w,t);
  const drag=muddy?(1-grip)*(.16+1.8/(1+speed/42))+(1-grip)*.36: s==='water'?.23:0;
  c.svAwdMudTrap=trap;
+ c.svMonoMudTrap=!awd&&muddy&&(w==='rain'||w==='storm')&&speed*SPEED_KMH<50;
  if(awd){
   // A moving AWD can pull through mud; only a stopped vehicle on road tyres
   // in an actual rain-soaked mud patch may accumulate sink.
   c.mudSink=trap?clamp((c.mudSink||0)+dt*(speed<5?.20+(customRun.wetness||0)*.20:-1.6),0,1):0;
   c.surfaceDrag=muddy?Math.min(drag,.14)+(trap?c.mudSink*.85:0):drag;
- }else{c.surfaceDrag=drag;c.mudSink=muddy?clamp((c.mudSink||0)+dt*(speed<35&&grip<.81?.20+(customRun.wetness||0)*.20:-.55),0,1):0;if(muddy&&c.mudSink>0)c.surfaceDrag+=c.mudSink*(1-grip)*(1.0+(customRun.wetness||0)*2.4);}
+ }else{c.surfaceDrag=drag;c.mudSink=c.svMonoMudTrap&&!c.sv29Escape?1:muddy?Math.max(0,(c.mudSink||0)-dt*.55):0;if(muddy&&c.mudSink>0)c.surfaceDrag+=c.mudSink*(1-grip)*(1.0+(customRun.wetness||0)*2.4);}
  svGroundSpray(c,dt,s,w,speed);
  return base*(awd&&muddy&&!trap?Math.max(grip,.75):grip)*(c===player?.65+.35*customRun.tires/100:1)*(c.equipment?.wheels?.id==='wheelUp'?1.12:1);
 }
@@ -86,13 +87,17 @@ function svWanderAI(c,dt){
  c.alert=false;c.factionTarget=null;c.campPerson=0;c.lightsOff=false;
  const g=v33NavGrid(),m=customRun.map,n=c.svWander||(c.svWander={goal:null,check:0,until:0,progress:0,dist:Infinity});
  if(clock>=n.check){
-  n.check=clock+.75;let threat=null,threatD=300;
+  n.check=clock+.75;let threat=null,threatD=380;
   for(const v of cars){if(v===c||!v.alive||!v.faction||v.faction==='wander')continue;const d=Math.hypot(v.x-c.x,v.y-c.y);if(d<threatD){threat=v;threatD=d;}}
   const goal=n.goal,dist=goal?Math.hypot(goal.x-c.x,goal.y-c.y):Infinity;
   if(!goal||dist<80||clock>n.until||dist<n.dist-20){n.progress=clock;n.dist=dist;}
   const stalled=goal&&clock-n.progress>5;
   const unsafe=threat&&goal&&(Math.hypot(goal.x-threat.x,goal.y-threat.y)<threatD+180||threatD<250&&((goal.x-c.x)*(threat.x-c.x)+(goal.y-c.y)*(threat.y-c.y))>0);
-  if(!goal||dist<80||clock>n.until||stalled||unsafe){
+  if(n.tunnel&&(unsafe||!svFearTunnelValid(m.objects.find(o=>o.id===n.tunnel))||svEscapeBlocker(c,goal.x,goal.y,true))){n.tunnel=null;n.goal=null;}
+  if(!n.goal||(!n.tunnel&&dist<80)||clock>n.until||stalled||unsafe){
+   const portal=!threat?svFearChooseTunnel(c,true):null;
+   if(portal){n.tunnel=portal.id;n.goal={x:portal.x,y:portal.y};n.until=clock+35;n.progress=clock;n.dist=Math.hypot(portal.x-c.x,portal.y-c.y);delete c.v33Nav;return botSteer(c,portal.x,portal.y,dt,{speed:88,avoidCars:true});}
+   n.tunnel=null;
    let best=null;const zones=m.zones||[],start=v33Nearest(g,c.x,c.y),candidates=[];
    for(let i=0;i<24;i++){const a=iaGameRand()*TAU,dist=svRand(350,Math.min(1550,Math.max(W,H)*.62)),x=clamp(c.x+Math.cos(a)*dist,M+75,W-M-75),y=clamp(c.y+Math.sin(a)*dist,M+75,H-M-75),id=v33Cell(g,x,y);if(g.blocked[id])continue;const p=v33CellPoint(g,id),d=Math.hypot(p.x-c.x,p.y-c.y);if(d<260)continue;
     let sep=1100,routePenalty=0;const dx=p.x-c.x,dy=p.y-c.y,d2=dx*dx+dy*dy;
@@ -110,7 +115,7 @@ function svWanderAI(c,dt){
   }
  }
  const p=n.goal||{x:clamp(c.x+Math.cos(c.a)*180,M+50,W-M-50),y:clamp(c.y+Math.sin(c.a)*180,M+50,H-M-50)};
- return botSteer(c,p.x,p.y,dt,{speed:155,avoidCars:true});
+ return botSteer(c,p.x,p.y,dt,{speed:88,avoidCars:true});
 }
 function svFactionAI(c,dt){
  const extra=v33Tactics(c,dt);if(extra)return extra;const home=c.factionHome||{x:c.ai.homeX,y:c.ai.homeY},night=svNight(),f=c.faction;

@@ -2,7 +2,7 @@
 // Performance diagnostics: numeric accumulators only in the frame loop.
 // Context snapshots and DOM updates at most once per 2 seconds. Storage writes
 // happen on pause, exit, export or when the page is backgrounded, not in driving.
-const iaPerfBuild='33.1.1-perf7.5';
+const iaPerfBuild='33.1.1-perf7.6';
 // Non-persistent A/B switch: compare identical builds with individual optimisations disabled.
 const iaPerfQuery=new URLSearchParams(location.search),iaOpt=iaPerfQuery.get('opt')||'all';
 const iaOptShadows=iaOpt==='all'||iaOpt==='shadows',iaOptLights=iaOpt==='all'||iaOpt==='lights',iaOptAllocs=iaOpt==='all'||iaOpt==='allocs';

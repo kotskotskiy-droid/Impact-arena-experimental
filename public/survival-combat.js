@@ -120,7 +120,7 @@ function survCombatTick(dt,control={}){
  for(const c of cars)if(c!==player&&!c.alive&&!c.lootDropped&&c.equipment){c.lootDropped=true;const racks=[];for(const slot of ['trunkWeapon','roof'])if(svHasRack(c,slot))racks.push(svPackRack(c,slot));const items=[...c.cargo,...Object.values(c.equipment),...racks].filter(i=>i&&!['stockTank','stockSuspension','trunkReserved'].includes(i.id));if(c.sv32Bigfoot){items.length=0;items.push(survItem('bigfootWheels'));sv32FinishEvent();}else if(c.bossTank){items.length=0;items.push(survItem('tankTurret'));}else if(c.faction&&iaGameRand()<.05){const ammo=survItem('tankShellAmmo');ammo.n=svInt(1,5);items.push(ammo);}if(c.faction==='law'&&c.svLawSeeker===true&&!c.bossTank&&!c.sv32Bigfoot)items.push(survItem('searchlight'));if(items.length||c.cash>0)survLoot.push({x:c.x,y:c.y,items,car:c,cash:c.cash||0});}
 }
 // Laser is a visual sight, never a headlight cone or a second weapon.
-const SV_LASER_RANGE=20*3.6/SPEED_KMH,SV_LASER_FADE=8*3.6/SPEED_KMH;
+const SV_LASER_RANGE=40*3.6/SPEED_KMH,SV_LASER_NOTICE_RANGE=20*3.6/SPEED_KMH,SV_LASER_FADE=8*3.6/SPEED_KMH;
 let svLaserFrame=null;
 function svLaserActive(c){const d=survGet(c,'sight');return c.alive&&d?.laser&&c.equipment?.battery?.charge>0?d:null;}
 function svLaserTrace(c){
@@ -139,7 +139,7 @@ function svDrawLaser(g,l){
  g.restore();
 }
 function svLaserNotice(observer,target){
- if(!svLaserActive(target))return false;const dx=target.x-observer.x,dy=target.y-observer.y;if(dx*dx+dy*dy>SV_LASER_RANGE*SV_LASER_RANGE)return false;
+ if(!svLaserActive(target))return false;const dx=target.x-observer.x,dy=target.y-observer.y;if(dx*dx+dy*dy>SV_LASER_NOTICE_RANGE*SV_LASER_NOTICE_RANGE)return false;
  const x=target.x+Math.cos(target.a)*target.spec.length*.49,y=target.y+Math.sin(target.a)*target.spec.length*.49;return v34Clear(observer.x,observer.y,x,y,observer,target);
 }
 function drawSurvivalWorld(g){

@@ -114,25 +114,90 @@ function sv32Brut(c){const e=c.equipment||{},w={shotgun:5,sawn:20,pistol:1,rifle
  b+=e.left?.id&&e.left.id===e.right?.id?4:(w[e.left?.id]||0)+(w[e.right?.id]||0);for(const slot of ['front','rear','sideL','sideR'])b+=a[e[slot]?.id]||survGet(c,slot)?.brut||0;if(e.front?.id==='heaven'&&e.rear?.id==='hell')b+=4;
  b+=survGet(c,'roof')?.cat==='super'?7:svBarItem(c)?.id==='lightbar'?4:svBarItem(c)?.id==='fogBar'?6:0;if(e.window)b+=2+(w[e.window.id]||0);if(e.trunkWeapon)b+=w[e.trunkWeapon.id]||0;if(c.sv32RevUntil>clock)b+=c.sv32RevBrut||0;return b;}
 function svFearTunnelValid(o){return o?.type==='tunnel'&&o.target&&o.target!==customRun.id&&!o.v34Locked;}
-function svFearChooseTunnel(c){
- const m=customRun.map,p=player;if(m.highwayRoute||m.tankerEvent||m.mystery||c.storyParked||c.bossTank||c.sv32Chupa||c.sv32Bigfoot)return null;
+// Escape is an occasional second stage of fear, not the default steering goal.
+function svEscapeBlocker(c,tx,ty,wide=false){
+ const dx=tx-c.x,dy=ty-c.y,d2=dx*dx+dy*dy;let blocker=null,best=Infinity;
+ for(const v of cars){
+  if(v===c||!v.alive||v.sv32Gone||v.tankerStopped||v33EntryProtected(v,c))continue;
+  if(wide?v===player||!v.faction||v.faction==='wander':!svHostile(c,v))continue;
+  const t=d2?clamp(((v.x-c.x)*dx+(v.y-c.y)*dy)/d2,0,1):0;
+  const ex=v.x-c.x-dx*t,ey=v.y-c.y-dy*t,rr=wide?190:110;
+  if(ex*ex+ey*ey>=rr*rr)continue;
+  const d=(v.x-c.x)**2+(v.y-c.y)**2;if(d<best){best=d;blocker=v;}
+ }
+ return blocker;
+}
+function svFearChooseTunnel(c,wide=false){
+ const m=customRun.map;if(m.highwayRoute||m.tankerEvent||m.mystery||c.storyParked||c.bossTank||c.sv32Chupa||c.sv32Bigfoot)return null;
  const g=v33NavGrid(),start=v33Nearest(g,c.x,c.y);if(start<0)return null;
- const distToPlayer=Math.hypot(c.x-p.x,c.y-p.y),candidates=[];
- for(const o of m.objects){if(!svFearTunnelValid(o))continue;const d=Math.hypot(c.x-o.x,c.y-o.y),pd=Math.hypot(p.x-o.x,p.y-o.y);if(pd<Math.max(100,distToPlayer*.75))continue;candidates.push({o,score:d+Math.max(0,distToPlayer-pd)*2});}
- candidates.sort((a,b)=>a.score-b.score);
- for(const {o} of candidates){const goal=v33Nearest(g,o.x,o.y);if(goal<0)continue;const point=v33CellPoint(g,goal);if(Math.hypot(point.x-o.x,point.y-o.y)>44)continue;if(start===goal)return o;const path=v33Path(g,start,goal);if(path.at(-1)===goal)return o;}
- return null;
+ let best=null,score=Infinity;
+ for(const o of m.objects){
+  if(!svFearTunnelValid(o))continue;const d=Math.hypot(c.x-o.x,c.y-o.y);if(d>=score)continue;
+  const goal=v33Nearest(g,o.x,o.y);if(goal<0)continue;const point=v33CellPoint(g,goal);if(Math.hypot(point.x-o.x,point.y-o.y)>44)continue;
+  const path=start===goal?[goal]:v33Line(g,c.x,c.y,point.x,point.y)?[goal]:v33Path(g,start,goal);if(path.at(-1)!==goal)continue;
+  // Check the actual initial route and the exit itself rather than driving at an enemy through a wall.
+  const next=v33CellPoint(g,path[Math.min(path.length-1,3)]);
+  if(svEscapeBlocker(c,next.x,next.y,wide)||cars.some(v=>v!==c&&v.alive&&!v.sv32Gone&&(wide?v!==player&&v.faction&&v.faction!=='wander':svHostile(c,v)&&!v33EntryProtected(v,c))&&Math.hypot(v.x-o.x,v.y-o.y)<(wide?200:130)))continue;
+  best=o;score=d;
+ }
+ return best;
+}
+function svFearThreat(c,range=410){
+ let best=null,d2=range*range;for(const v of cars){if(!svHostile(c,v)||v33EntryProtected(v,c))continue;const ds=(v.x-c.x)**2+(v.y-c.y)**2;if(ds<d2){d2=ds;best=v;}}return best;
+}
+function svFearFight(c,v,dt){
+ c.sv32Scared=false;c.svFearTunnelId=null;c.svFearRage=v;c.alert=true;c.factionTarget=v;c.campPerson=0;c.lightsOff=false;
+ c.directSeenAt=c.seenAt=clock;c.lastKnown={x:v.x,y:v.y};
+ return botSteer(c,v.x+v.vx*.18,v.y+v.vy*.18,dt,{speed:270,avoidCars:false});
 }
 function svFearTunnelControl(c,dt){
  if(!c.sv32Scared)return null;let o=c.svFearTunnelId&&customRun.map.objects.find(o=>o.id===c.svFearTunnelId);
- if(!svFearTunnelValid(o)){c.svFearTunnelId=null;if((c.svFearTunnelAt??-Infinity)>clock)return null;c.svFearTunnelAt=clock+2;o=svFearChooseTunnel(c);if(!o)return null;c.svFearTunnelId=o.id;}
+ if(!svFearTunnelValid(o)){c.svFearTunnelId=null;return null;}
+ if(clock>=(c.svFearRouteCheck||0)){
+  c.svFearRouteCheck=clock+.65;const n=c.v33Nav,g=v33NavGrid(),point=n?.path?.length?v33CellPoint(g,n.path[Math.min(n.path.length-1,2)]):o;
+  const d=Math.hypot(c.x-o.x,c.y-o.y);if(d<(c.svFearBestDist??Infinity)-20){c.svFearBestDist=d;c.svFearProgress=clock;}
+  const blocked=svEscapeBlocker(c,point.x,point.y);
+  if(blocked||clock-(c.svFearProgress??clock)>5){
+   const alt=svFearChooseTunnel(c);if(alt&&alt!==o){o=alt;c.svFearTunnelId=o.id;c.svFearBestDist=Infinity;c.svFearProgress=clock;delete c.v33Nav;}
+   else{const enemy=blocked||svFearThreat(c,220);if(enemy)return svFearFight(c,enemy,dt);c.svFearTunnelId=null;c.svFearTunnelAt=clock+5;return null;}
+  }
+ }
  return botSteer(c,o.x,o.y,dt,{speed:220,avoidCars:true});
 }
 function svFearTunnelTick(){
- let escaped=false;for(const c of cars){if(c===player||!c.alive||!c.sv32Scared||!c.svFearTunnelId)continue;const o=customRun.map.objects.find(o=>o.id===c.svFearTunnelId);if(!svFearTunnelValid(o)||Math.hypot(c.x-o.x,c.y-o.y)>=38)continue;c.sv32Gone=true;c.lootDropped=true;c.alive=false;escaped=true;customRun.seenCars?.delete(c.id);}
+ let escaped=false;for(const c of cars){
+  if(c===player||!c.alive||c.svFearRage)continue;const id=c.sv32Scared?c.svFearTunnelId:c.faction==='wander'&&!c.provoked?c.svWander?.tunnel:null;if(!id)continue;
+  const o=customRun.map.objects.find(o=>o.id===id);if(!svFearTunnelValid(o)||Math.hypot(c.x-o.x,c.y-o.y)>=38||svEscapeBlocker(c,o.x,o.y,c.faction==='wander'))continue;
+  c.sv32Gone=true;c.lootDropped=true;c.alive=false;escaped=true;customRun.seenCars?.delete(c.id);
+ }
  if(escaped){cars=cars.filter(c=>!c.sv32Gone);sv32LightCache.stamp=-1;}
 }
-function sv32Fear(c,dt){const p=player;if(c.sv32Chupa||c.bossTank||c.sv32Bigfoot||customRun.root===SURV_RANGE)return null;if(c.sv32Scared&&c.svFearTunnelId){const route=svFearTunnelControl(c,dt);if(route)return route;}if(!c.alert)return null;let n;if(iaOptNav){n=0;for(const v of cars)if(v!==p&&v.alive&&v.alert&&svHostile(v,p)&&Math.hypot(v.x-p.x,v.y-p.y)<430)n++;}else n=cars.filter(v=>v!==p&&v.alive&&v.alert&&svHostile(v,p)&&Math.hypot(v.x-p.x,v.y-p.y)<430).length;const b=sv32Brut(p),dist=Math.hypot(c.x-p.x,c.y-p.y);if(n>=3||dist>460){c.sv32Scared=false;c.sv32FearRolled=false;return null;}if(b<120||n===2&&b<130)return null;if(!c.sv32FearRolled&&dist<315){c.sv32FearRolled=true;const weak=c.hp*c.spec.mass*(c.equipment?.roof?1.35:1)<p.hp*p.spec.mass*1.25;if(weak&&iaGameRand()<Math.min(1,(b-100)/100)){c.sv32Scared=true;notify('БРУТ '+b+' · ПРОТИВНИК ОТСТУПАЕТ');}}if(!c.sv32Scared)return null;const route=svFearTunnelControl(c,dt);if(route)return route;const a=Math.atan2(c.y-p.y,c.x-p.x);return botSteer(c,clamp(c.x+Math.cos(a)*350,M+50,W-M-50),clamp(c.y+Math.sin(a)*350,M+50,H-M-50),dt,{speed:220,avoidCars:true});}
+function sv32Fear(c,dt){
+ const p=player;if(c.sv32Chupa||c.bossTank||c.sv32Bigfoot||c.tanker||c.storyParked||c.faction==='wander'||customRun.root===SURV_RANGE)return null;
+ if(c.svFearRage){const v=c.svFearRage;if(v.alive&&!v.sv32Gone&&!v33EntryProtected(v,c))return svFearFight(c,v,dt);c.svFearRage=null;c.sv32FearRolled=false;}
+ if(!c.sv32Scared){
+  if(!c.alert)return null;let n=0;for(const v of cars)if(v!==p&&v.alive&&v.alert&&svHostile(v,p)&&Math.hypot(v.x-p.x,v.y-p.y)<430)n++;
+  const b=sv32Brut(p),dist=Math.hypot(c.x-p.x,c.y-p.y);if(n>=3||dist>460){c.sv32FearRolled=false;return null;}if(b<120||n===2&&b<130)return null;
+  if(!c.sv32FearRolled&&dist<315){c.sv32FearRolled=true;const weak=c.hp*c.spec.mass*(c.equipment?.roof?1.35:1)<p.hp*p.spec.mass*1.25;if(weak&&iaGameRand()<Math.min(1,(b-100)/100)){c.sv32Scared=true;c.svFearSince=clock;c.svFearCheck=clock;c.svFearTunnelAt=clock+9;notify('БРУТ '+b+' · ПРОТИВНИК ОТСТУПАЕТ');}}
+  if(!c.sv32Scared)return null;
+ }
+ c.svFearSince??=clock;c.svFearTunnelAt??=clock+9;
+ if(c.svFearTunnelId){const route=svFearTunnelControl(c,dt);if(route)return route;}
+ if(clock>=(c.svFearCheck||0)){
+  c.svFearCheck=clock+.65;const threat=svFearThreat(c);c.svFearThreat=threat;
+  if(clock>=c.svFearTunnelAt){
+   c.svFearTunnelAt=clock+4;const o=svFearChooseTunnel(c);
+   if(o&&threat&&clock>=(customRun.svFearNextExit||0)&&!cars.some(v=>v!==c&&v.alive&&v.svFearTunnelId)){
+    customRun.svFearNextExit=clock+30;c.svFearTunnelId=o.id;c.svFearProgress=clock;c.svFearBestDist=Infinity;c.svFearRouteCheck=clock;delete c.v33Nav;return svFearTunnelControl(c,dt);
+   }
+   if(!o&&threat&&Math.hypot(threat.x-c.x,threat.y-c.y)<220)return svFearFight(c,threat,dt);
+  }
+  // Once out of danger, most cars hide instead of leaving the map.
+  if(!threat&&clock-c.svFearSince>12){c.sv32Scared=false;c.svFearSince=null;c.svFearTunnelAt=null;c.alert=false;c.factionTarget=null;return null;}
+ }
+ const v=c.svFearThreat||p,a=Math.atan2(c.y-v.y,c.x-v.x),x=clamp(c.x+Math.cos(a)*350,M+50,W-M-50),y=clamp(c.y+Math.sin(a)*350,M+50,H-M-50);
+ return botSteer(c,x,y,dt,{speed:220,avoidCars:true});
+}
 function sv32FireFlare(c,target,angle,x,y){
  if(target){const q=survSegment(c,x,y,angle,190);if(q.hit){q.hit.burn=10;q.hit.burnSource=c;q.hit.flameUntil=clock+.2;spark(q.x,q.y,12,'#ff9b43',77);}survFx.push({type:'muzzle',x,y,a:angle,life:.15,max:.15,big:true,owner:c});return;}
  const f={x:c.x,y:c.y,age:0,called:false,color:svPick(['#ff4b3b','#ffd78b','#96e7ff','#8aff9e','#e9b3ff'])};(customRun.sv32Flares??=[]).push(f);notify('СИГНАЛЬНАЯ РАКЕТА · 4 С');
@@ -158,7 +223,7 @@ sv32TireButton.onclick=()=>{const c=player;if(!c.sv32Puncture||c.sv32Changing)re
 function sv32RegisterHUD(id,name){names25[id]=name;if(!hudLayoutIds.includes(id))hudLayoutIds.push(id);const el=sv25Field($('settings-controls'),'Прозрачность · '+name,'hudOpacity-'+id,'range');el.min=20;el.max=100;el.step=5;el.value=settings.hudOpacity?.[id]??100;el.oninput=()=>{settings.hudOpacity??={};settings.hudOpacity[id]=+el.value;persistSettings();sv25StyleHUD();};}
 sv32RegisterHUD('sv32TireButton','Замена колеса');
 function sv32HUD(){const on=state==='playing'&&matchMode==='custom'&&customRun?.survival;if(!on)sv32Release.hidden=true;sv32TireButton.hidden=!on||!player.sv32Puncture;if(on&&player.sv32Puncture)sv32TireButton.textContent=player.sv32Changing?'ЗАМЕНА '+Math.ceil(5-player.sv32Changing.time)+' с':'◉ ЗАМЕНА КОЛЕСА';for(const id of ['sv32TireButton']){const el=$(id),p=settings.hudLayout?.[layoutOrientation()]?.[id];if(p){const styles={position:'fixed',left:p.x*innerWidth+'px',top:p.y*innerHeight+'px',right:'auto',bottom:'auto',transform:'scale('+p.sx+','+p.sy+')',transformOrigin:'top left'};if(!iaOptLights)Object.assign(el.style,styles);else for(const k of Object.keys(styles)){if(el.style[k]!==styles[k])el.style[k]=styles[k];}}const opacity=String((settings.hudOpacity?.[id]??100)/100);if(!iaOptLights||el.style.opacity!==opacity)el.style.opacity=opacity;}}
-function sv32DrawWorld(g){const r=customRun;for(const n of r.map.sv32Nails||[]){if(n.used||!sv29PointVisible(n.x,n.y))continue;g.save();g.translate(n.x,n.y);g.rotate(.6);g.fillStyle='#17191a';g.fillRect(-3,0,7,1.4);g.fillRect(-3,-2,2,5);if(svNight()&&sv32LightAt(n.x,n.y,player)){g.fillStyle='#d8e5e5';g.fillRect(0,0,2,1);}g.restore();}
+function sv32DrawWorld(g){const r=customRun;for(const n of r.map.sv32Nails||[]){if(n.used||!sv29PointVisible(n.x,n.y))continue;g.save();g.translate(n.x,n.y);g.rotate(.6);g.fillStyle='#17191a';g.fillRect(-3,0,7,1.4);g.fillRect(-3,-2,2,5);if(!svNight()||sv32LightAt(n.x,n.y,player)){g.fillStyle='#d8e5e5';g.fillRect(-2,-1,5,2.5);g.fillStyle='#ffffff';g.fillRect(-.5,-1.8,2,4);g.fillStyle='#b4d7e580';g.fillRect(-5,0,11,.8);}g.restore();}
  for(const f of r.sv32Flares||[]){const h=f.age<4?f.age/4:f.age<19?1-(f.age-4)/15:0;g.save();g.strokeStyle=f.color||'#f09f5b';g.beginPath();g.moveTo(f.x,f.y);g.lineTo(f.x+20*h,f.y-65*h);g.stroke();sv32Pool(g,f.x+20*h,f.y-65*h,16,.9,f.color||'#ffb55a');g.fillStyle='#fff3c7';g.beginPath();g.arc(f.x+20*h,f.y-65*h,3,0,TAU);g.fill();g.restore();}
  if(player.sv32Changing){const c=player,p=c.sv32Puncture,t=c.sv32Changing.time;g.save();g.translate(c.x,c.y);g.rotate(c.a);const x=(p.front?1:-1)*c.spec.length*.5*c.spec.wheelbase,y=p.side*(c.spec.width*.5+8),k=Math.min(1,t*2,(5-t)*2);g.translate(x*k,y*k);g.fillStyle='#788775';g.fillRect(-5,-4,10,7);g.fillStyle='#d4b49a';g.beginPath();g.arc(5,0,3.2,0,TAU);g.fill();g.restore();}
 

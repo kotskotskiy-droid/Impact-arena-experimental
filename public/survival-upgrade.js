@@ -74,7 +74,7 @@ function svCanSee(c,v){if(v33EntryProtected(v,c))return false;
  if(sv25Hidden(v)&&Math.hypot(v.x-c.x,v.y-c.y)>70)return false;if(c.zone?.fort&&!svNight()&&svWeather()!=='fog'&&customRun.map.objects.some(o=>o.type==='watchtower'&&Math.hypot(o.x-v.x,o.y-v.y)<620&&!svRayBlocked(o.x,o.y,v.x,v.y)))return true;const dx=v.x-c.x,dy=v.y-c.y,d=Math.hypot(dx,dy),speed=Math.hypot(v.vx,v.vy),unoccluded=(40+Math.min(145,speed*.28+(v.throttle||0)*65)+(v.sv32ShotUntil>clock?160:0))*sv32Noise(v),sound=iaOptCombat&&unoccluded>=0&&d>unoccluded?unoccluded:unoccluded*sv32SoundFactor(c.x,c.y,v.x,v.y);
  if(d<=sound&&!svRayBlocked(c.x,c.y,v.x,v.y,false))return true;
  if(d<=sound*.50)return true;
- if(d<=SV_LASER_RANGE&&svLaserNotice(c,v))return true;
+ if(d<=SV_LASER_NOTICE_RANGE&&svLaserNotice(c,v))return true;
  const angle=Math.atan2(dy,dx);if(!svNight()&&d>105&&Math.abs(angleDiff(angle,c.a))>1.9)return false;
  return svVisibility(c,v)||sv32SeesLight(c,v);
 }
