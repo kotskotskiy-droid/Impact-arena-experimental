@@ -7,21 +7,23 @@ const svTireName=k=>SV_TIRES[k]||SV_TIRES.normal;
 function svWeather(){const r=customRun;return r?.root===SURV_RANGE&&r.svRangeWeather?r.svRangeWeather:settings.survWeather==='auto'?(r?.weather||'clear'):settings.survWeather||'clear';}
 function svNight(){return !!settings.survNight||!!customRun&&v33Darkness()>.5;}
 function svTireGrip(t,surface,w){
- if(w==='blizzard'&&surface==='snow')return ({normal:.35,stud:.85,mud:.70,rain:.35})[t]??.35;
+ if(surface==='ice')return .01;if(w==='blizzard'&&surface==='mud')return .72;if(w==='blizzard'&&surface==='snow')return ({normal:.35,stud:.85,mud:.70,rain:.35})[t]??.35;
  if(w==='blizzard')w='snow';
  const category=surface==='mud'||(surface==='dirt'||surface==='grass')&&['rain','storm'].includes(w)?'mud':surface==='snow'||w==='snow'?'snow':['rain','storm'].includes(w)||surface==='water'?'rain':'dry';
  const table={normal:{dry:1,rain:.70,snow:.48,mud:.48},stud:{dry:.40,rain:.40,snow:1,mud:.90},rain:{dry:.85,rain:1,snow:.60,mud:.60},mud:{dry:.70,rain:.40,snow:.85,mud:1}};
  const k=table[t]||table.normal;if(surface==='grass'&&(w==='rain'||w==='storm'))return k.dry*.75;return k[category]*(w==='storm'&&category==='rain'?.86:1);
 }
-function svSurfaceType(m,x,y){if(sv79SnowAt(m,x,y))return 'snow';if(m.builtin)return 'asphalt';if(typeof sv29Surface==='function')return sv29Surface(m,x,y);const d=mapDims(m);return m.cells[clamp(Math.floor(y/MAP_CELL),0,d.rows-1)*d.cols+clamp(Math.floor(x/MAP_CELL),0,d.cols-1)]||'grass';}
+function svSurfaceType(m,x,y){if(m.builtin)return 'asphalt';if(svWeather()==='blizzard'){const surface=sv29Surface(m,x,y);if(surface==='water')return 'ice';return sv79SnowAt(m,x,y)?'snow':surface;}if(sv79SnowAt(m,x,y))return 'snow';if(typeof sv29Surface==='function')return sv29Surface(m,x,y);const d=mapDims(m);return m.cells[clamp(Math.floor(y/MAP_CELL),0,d.rows-1)*d.cols+clamp(Math.floor(x/MAP_CELL),0,d.cols-1)]||'grass';}
 function svAwdMudTrap(c,s,w,t){return c.spec.drive==='AWD'&&s==='mud'&&(w==='rain'||w==='storm')&&t==='normal'&&c.equipment?.wheels?.id!=='bigfootWheels';}
 function svGrip(c,dt){
  const m=customRun.map,s=svSurfaceType(m,c.x,c.y),w=svWeather(),t=c===player?customRun.tireType||'normal':c.tireType||'normal',grip=v33WeatherGrip(t,s==='dirt'&&(customRun.wetness||0)>.65?'mud':s,w),base={asphalt:1,concrete:1,dirt:.90,grass:.88,sand:.75,gravel:.90,mud:1,snow:1,water:.75}[s]||.8;
- const muddy=s==='mud'||s==='dirt'&&(customRun.wetness||0)>.65,speed=Math.hypot(c.vx,c.vy);
+ c.sv710Surface=s;
+ const muddy=w!=='blizzard'&&(s==='mud'||s==='dirt'&&(customRun.wetness||0)>.65),speed=Math.hypot(c.vx,c.vy);
  // Rolling resistance increases as a slow car sinks; fast entry retains momentum.
  const awd=c.spec.drive==='AWD',trap=svAwdMudTrap(c,s,w,t);
  const drag=muddy?(1-grip)*(.16+1.8/(1+speed/42))+(1-grip)*.36: s==='water'?.23:0;
  c.svAwdMudTrap=trap;
+ if(w==='blizzard'){c.mudSink=0;c.surfaceDrag=0;c.svAwdMudTrap=false;c.svMonoMudTrap=false;sv710GroundEffects(c,dt,s,w,speed);return s==='ice'?.01:base*grip*(c===player?.65+.35*customRun.tires/100:1)*(c.equipment?.wheels?.id==='wheelUp'?1.12:1);}
  c.svMonoMudTrap=!awd&&muddy&&(w==='rain'||w==='storm')&&speed*SPEED_KMH<50;
  if(awd){
   // A moving AWD can pull through mud; only a stopped vehicle on road tyres
@@ -29,7 +31,7 @@ function svGrip(c,dt){
   c.mudSink=trap?clamp((c.mudSink||0)+dt*(speed<5?.20+(customRun.wetness||0)*.20:-1.6),0,1):0;
   c.surfaceDrag=muddy?Math.min(drag,.14)+(trap?c.mudSink*.85:0):drag;
  }else{c.surfaceDrag=drag;c.mudSink=c.svMonoMudTrap&&!c.sv29Escape?1:muddy?Math.max(0,(c.mudSink||0)-dt*.55):0;if(muddy&&c.mudSink>0)c.surfaceDrag+=c.mudSink*(1-grip)*(1.0+(customRun.wetness||0)*2.4);}
- svGroundSpray(c,dt,s,w,speed);
+ svGroundSpray(c,dt,s,w,speed);sv710GroundEffects(c,dt,s,w,speed);
  return base*(awd&&muddy&&!trap?Math.max(grip,.75):grip)*(c===player?.65+.35*customRun.tires/100:1)*(c.equipment?.wheels?.id==='wheelUp'?1.12:1);
 }
 function svGroundSpray(c,dt,s,w,speed){

@@ -83,7 +83,7 @@ function v34Blockers(x,y,range,owner=null){
  return result;
 }
 function v34Ray(o,x,y,dx,dy,r){return svRayHit(o,x,y,dx,dy,r,true);}
-function v34Clear(x,y,tx,ty,owner=null,target=null){
+function v34Clear(x,y,tx,ty,owner=null,target=null,ignoreCars=false){
  const dx=tx-x,dy=ty-y,d=Math.hypot(dx,dy);if(d<3)return true;
  const ux=dx/d,uy=dy/d,maxD=d-3,len=obstacles.length;
  if(len<V34_GRID_THRESHOLD){
@@ -95,6 +95,7 @@ function v34Clear(x,y,tx,ty,owner=null,target=null){
   const idxs=_v34QueryObs(minX,maxX,minY,maxY,!iaOptV34);
   for(let k=0;k<idxs.length;k++){const o=obstacles[idxs[k]],ox=o.x-x,oy=o.y-y,lim=d+(o.visionR||o.r)+20;if(ox*ox+oy*oy>=lim*lim)continue;if(v34Ray(o,x,y,ux,uy,maxD)<maxD)return false;}
  }
+ if(ignoreCars)return true;
  for(let i=0;i<cars.length;i++){
   const c=cars[i];if(c===owner||c===target||c.sv32Gone)continue;
   const hx=c.spec.length*.48,hy=c.spec.width*.48,ox=c.x-x,oy=c.y-y,lim=d+hx+hy;
@@ -189,11 +190,11 @@ function v34Trace(g,pts,origin=null){if(origin)g.moveTo(origin.x,origin.y);for(l
 function v34Path(g,pts,origin=null){g.beginPath();v34Trace(g,pts,origin);}
 function v34SightClip(g,withSurface=false){
  _v34SyncObsGrid();const p=player,mapId=customRun.id,c=v34SightCache;
- if(!c||c.map!==mapId||c.clock!==clock||c.cx!==view.cx||c.cy!==view.cy||c.s!==view.s||c.rot!==view.rotation||c.w!==view.w||c.h!==view.h||c.px!==p.x||c.py!==p.y||c.obsVer!==_v34ObsVer){
+ if(!c||c.map!==mapId||c.clock!==clock||c.cx!==view.cx||c.cy!==view.cy||c.s!==view.s||c.rot!==view.rotation||c.w!==view.w||c.h!==view.h||c.px!==p.x||c.py!==p.y||c.obsVer!==_v34ObsVer||c.weather!==svWeather()){
   const phase=iaPerfPhaseStart(),span=Math.hypot(view.w,view.h)/view.s+60,surface=[],vision=iaOptRayBins?sv29WeatherVision():null,basis=iaOptRayBins?sv29ScreenRayBasis(p):null;
   const pts=v34Clip(g,p.x,p.y,span,v34Blockers(p.x,p.y,span,p),-Math.PI,Math.PI,a=>(basis?sv29ScreenRayFrom(basis,a,vision):sv29ScreenRay(p,a,sv29WeatherVision()))+3,surface);
   iaPerfPhaseEnd(8,phase);
-  v34SightCache={map:mapId,clock,cx:view.cx,cy:view.cy,s:view.s,rot:view.rotation,w:view.w,h:view.h,px:p.x,py:p.y,obsVer:_v34ObsVer,pts,surface};
+  v34SightCache={map:mapId,clock,cx:view.cx,cy:view.cy,s:view.s,rot:view.rotation,w:view.w,h:view.h,px:p.x,py:p.y,obsVer:_v34ObsVer,weather:svWeather(),pts,surface};
  }
  v34Path(g,withSurface?v34SightCache.surface:v34SightCache.pts);g.clip();
 }
@@ -221,7 +222,7 @@ function v34Beam(g,l,mask=false,surfaceOnly=false){
  if(!mask)g.globalCompositeOperation=l.color==='#ff2724'?'source-over':'screen';
  const w=Math.tan(l.arc)*l.r*2;g.drawImage(sv32BeamTexture(l.arc,mask?'#000000':l.color),0,-w/2,l.r,w);g.restore();
 }
-function v34GroundLights(g){g.save();v34BeginPass();try{v34SightClip(g);const span=Math.hypot(view.w,view.h)/view.s*.65;for(const l of sv32Lights())if(Math.hypot(l.x-view.cx,l.y-view.cy)<span+l.r)v34Beam(g,l);}finally{v34EndPass();g.restore();}}
+function v34GroundLights(g){g.save();v34BeginPass();try{v34SightClip(g);const span=Math.hypot(view.w,view.h)/view.s*.65;for(const l of sv32Lights())if(Math.hypot(l.x-view.cx,l.y-view.cy)<span+l.r)v34Beam(g,l);sv710WaterLights(g);}finally{v34EndPass();g.restore();}}
 // Draw only the added surface strip after vehicles and objects have been painted.
 function v34SurfaceLights(g){if(!v34SightCache?.surface)return;g.save();v34Path(g,v34SightCache.surface);g.clip();const span=Math.hypot(view.w,view.h)/(2*view.s);for(const l of sv32Lights()){if(!l.v34SurfaceClip?.hit)continue;if(iaOptV34&&Math.hypot(l.x-view.cx,l.y-view.cy)>span+l.r*1.05+8)continue;v34Beam(g,l,false,true);}g.restore();}
 // Transient visual light: bounded, reused textures and data. Never queried by AI,
@@ -421,12 +422,12 @@ function v34Layout(id,from){
  for(let i=0;i<nodes.length;i++){const near=nodes.map((p,j)=>({j,d:i===j?Infinity:dist(nodes[i],p)})).sort((a,b)=>a.d-b.d);if(iaGameRand()<.78)connect(i,near[1].j);if(topology==='кольцо'&&i<nodes.length-1)connect(i,(i+1)%(nodes.length-1));}
  for(const p of portals){const a=p.rot*Math.PI/180,q={x:p.x+Math.cos(a)*210,y:p.y+Math.sin(a)*210},n=nodes.reduce((a,b)=>dist(a,q)<dist(b,q)?a:b);v34Road(m,[p,q,n],156,'asphalt');}
  const roads=m.roads.slice(),reserve=(x,y,r)=>m.objects.every(o=>Math.hypot(x-o.x,y-o.y)>r+(MAP_OBJECTS[o.type]?.[1]||20)+28);
- function building(type,role,name){const rad=role==='garage'?140:role==='fuel'?100:role==='shop'?80:(MAP_OBJECTS[type]?.[1]||48);for(let i=0;i<400;i++){const r=svPick(roads),j=svInt(1,r.p.length-1),a=r.p[j-1],b=r.p[j],t=svRand(.17,.83),dx=b.x-a.x,dy=b.y-a.y,l=Math.hypot(dx,dy),s=iaGameRand()<.5?-1:1,nx=-dy/l*s,ny=dx/l*s,q={x:lerp(a.x,b.x,t),y:lerp(a.y,b.y,t)},gap=r.width/2+rad+54,x=q.x+nx*gap,y=q.y+ny*gap;if(x<rad+80||x>d.w-rad-80||y<rad+80||y>d.h-rad-80||!reserve(x,y,rad)||v34RoadDist(m,x,y)<rad+25)continue;const rot=(Math.atan2(-ny,-nx)-Math.PI/2)*180/Math.PI;sv32Obj(m,type,x,y,(rot+360)%360,{role,name});const end={x:x-nx*(MAP_OBJECTS[type][1]+42),y:y-ny*(MAP_OBJECTS[type][1]+42)};v34Road(m,[q,end],72,'dirt');return true;}return false;}
+ function building(type,role,name){const rad=role==='garage'?140:role==='fuel'?100:role==='shop'?80:(MAP_OBJECTS[type]?.[1]||48);for(let i=0;i<400;i++){const r=svPick(roads),j=svInt(1,r.p.length-1),a=r.p[j-1],b=r.p[j],t=svRand(.17,.83),dx=b.x-a.x,dy=b.y-a.y,l=Math.hypot(dx,dy),s=iaGameRand()<.5?-1:1,nx=-dy/l*s,ny=dx/l*s,q={x:lerp(a.x,b.x,t),y:lerp(a.y,b.y,t)},gap=r.width/2+rad+54,x=q.x+nx*gap,y=q.y+ny*gap;if(x<rad+80||x>d.w-rad-80||y<rad+80||y>d.h-rad-80||!reserve(x,y,rad)||v34RoadDist(m,x,y)<rad+25)continue;const rot=(Math.atan2(-ny,-nx)-Math.PI/2)*180/Math.PI;sv32Obj(m,type,x,y,(rot+360)%360,{role,name});const end={x:x-nx*(MAP_OBJECTS[type][1]+42),y:y-ny*(MAP_OBJECTS[type][1]+42)};v34Road(m,[q,end],72,'dirt');if(role==='shop'){const ex=end.x+nx*25,ey=end.y+ny*25,tx=ny*50,ty=-nx*50;v34Road(m,[{x:ex-tx,y:ey-ty},{x:ex+tx,y:ey+ty}],82,'asphalt');}return true;}return false;}
  building('bigGarage','garage','Гараж');building('building','fuel','АЗС');if(iaGameRand()<.8)building('building','shop','Магазин');if(iaGameRand()<.5)building('building','fuel','Вторая АЗС');building('building',svPick(['police','hospital','admin']),'Служебное здание');
  for(let i=0;i<(big?55:34);i++)building(iaGameRand()<.72?'house'+svInt(1,4):'flat'+svInt(1,3),'none','');
  for(let i=0;i<650;i++){const x=svRand(90,d.w-90),y=svRand(90,d.h-90),type=svPick(['tree','tree','tree','bush','bush','wreck','truckBox','caboverTank','dumpster']),rad=MAP_OBJECTS[type][1];if(v34RoadDist(m,x,y)<rad+35||!reserve(x,y,rad*.75))continue;if(type.includes('truck')||type.includes('cabover')){if(iaGameRand()<.85)continue;}sv32Obj(m,type,x,y,svInt(0,359));}
- for(let i=0;i<25;i++){const x=svInt(2,d.cols-3),y=svInt(2,d.rows-3),type=svPick(['mud','water','mud']);if(v34RoadDist(m,(x+.5)*MAP_CELL,(y+.5)*MAP_CELL)<90)continue;for(let yy=y-1;yy<=y+1;yy++)for(let xx=x-1;xx<=x+1;xx++)if(iaGameRand()<.7)m.cells[yy*d.cols+xx]=type;}
- v34Raster(m);return m;
+ for(let i=0;i<25;i++){const x=svInt(2,d.cols-3),y=svInt(2,d.rows-3),type=svPick(['mud','water','mud']);if(v34RoadDist(m,(x+.5)*MAP_CELL,(y+.5)*MAP_CELL)<90)continue;for(let yy=y-1;yy<=y+1;yy++)for(let xx=x-1;xx<=x+1;xx++)if(iaGameRand()<.7&&type==='mud')m.cells[yy*d.cols+xx]=type;}
+ v34Raster(m);sv710PlaceWater(m);return m;
 }
 function v34Generate(id,from){const prev=customRun?.generated?.[from]||customRun?.map,old=prev?.cells?v34Signature(prev):null;let best=null,score=-1;for(let i=0;i<5;i++){const m=v34Layout(id,from),s=old?v34Difference(old,v34Signature(m)):1;if(s>score){score=s;best=m;}if(s>=.4)break;}return best;}
 function v34RoadStroke(g,r,extra,color){g.strokeStyle=color;g.lineWidth=r.width+extra;g.beginPath();r.p.forEach((p,i)=>i?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y));g.stroke();}
@@ -444,7 +445,7 @@ function v34RoadFillets(g,m,type,extra,color){
  }g.fill();
 }
 function v34DrawRoads(g,m){
- const d=mapDims(m);g.fillStyle=MAP_SURFACES.grass[1];g.fillRect(0,0,d.w,d.h);g.save();g.lineCap='round';g.lineJoin='round';
+ const d=mapDims(m);g.fillStyle=MAP_SURFACES.grass[1];g.fillRect(0,0,d.w,d.h);sv710Grass(g,0,0,d.w,d.h);g.save();g.lineCap='round';g.lineJoin='round';
  // Paint the union of connecting surfaces, rather than outlining every road piece.
  for(const type of ['dirt','asphalt']){const color=type==='asphalt'?'#797b72':'#a08a66';for(const r of m.roads)if(r.type===type)v34RoadStroke(g,r,12,color);v34RoadFillets(g,m,type,12,color);}
  for(const type of ['dirt','asphalt']){const color=MAP_SURFACES[type][1];for(const r of m.roads)if(r.type===type)v34RoadStroke(g,r,0,color);v34RoadFillets(g,m,type,0,color);}
@@ -463,7 +464,7 @@ function v34RoadDetails(g,m){
     t+=step;phase+=step;
    }
   }
- }g.stroke();g.restore();
+ }g.stroke();g.restore();sv710Junctions(g,m);
 }
 function v34HighwayCenter(m,y){const d=mapDims(m),t=(y-(m.v34Offset||0))/1700,p=m.highwayCenter;const k=Math.floor(t),f=t-k,noise=i=>{const v=Math.sin(i*127.1+p.phase*311.7)*43758.5453;return (v-Math.floor(v))*2-1;};return d.w*.5+165*lerp(noise(k),noise(k+1),f*f*(3-2*f));}
 function v34HighwayRows(m){const d=mapDims(m);m.roads=[{type:'asphalt',width:380,p:Array.from({length:Math.ceil(d.h/32)+1},(_,i)=>({x:v34HighwayCenter(m,i*32),y:i*32}))}];if(m.tankerEvent)for(const o of m.objects)if(o.v34TankerExit){const y=o.y,c=v34HighwayCenter(m,y+160);m.roads.push({type:'asphalt',width:112,p:[{x:c-100,y:y+160},{x:v34HighwayCenter(m,y+80)-215,y:y+80},{x:o.x,y}]});}v34RoadInvalidate(m);m.cells.fill('grass');v34Raster(m);}
@@ -506,7 +507,7 @@ function v34TankerTick(m,dt){
  }
 }
 function v34Repaint(m){const d=mapDims(m),s=Math.min(1,3072/Math.max(d.w,d.h)),g=background.getContext('2d');g.setTransform(s,0,0,s,0,0);v34DrawRoads(g,m);sv29PaintTerrain(g,m);if(m.v34Highway)svDrawRoadDetails(g,m);else v34RoadDetails(g,m);g.strokeStyle='#a6a497';g.lineWidth=5;g.strokeRect(M,M,W-2*M,H-2*M);}
-function v34HighwayTick(r,dt){const m=r.map;if(!m.v34Highway)return;const living=m.tankerEvent?[]:cars.filter(c=>c.faction==='highway'&&c.alive);if((m.tankerEvent||!m.v34Won)&&Math.min(player.y,...living.map(c=>c.y+700))<1100&&player.y<H-1500){const dy=1280;const shift=o=>{if(o&&Number.isFinite(o.y))o.y+=dy;};for(const list of [cars,pickups,particles,skids,looseParts,survShots,survFx,survLoot,m.objects,r.sv32Flares||[]])for(const o of list){if(list===survLoot&&o.car)continue;shift(o);}for(const c of cars){if(c.spawn)shift(c.spawn);if(c.ai){c.ai.homeY+=dy;}delete c.v33Nav;}view.cy+=dy;m.v34Offset+=dy;m.objects=m.objects.filter(o=>o.y<H-50);if(m.tankerEvent)v34TankerExits(m);v34HighwayObjects(m,80,dy+70);v34HighwayRows(m);delete m.sv29Terrain;obstacles=m.objects.filter(o=>o.type!=='tunnel').flatMap(sv25Obstacles);r.v33Nav=null;r.seenCars?.clear();sv32LightCache.stamp=-1;v34InvalidateCache();const d=mapDims(m),set=r.discovered[r.id];if(set)r.discovered[r.id]=new Set([...set].map(i=>i+dy/MAP_CELL*d.cols).filter(i=>i<d.rows*d.cols));v34Repaint(m);}
+function v34HighwayTick(r,dt){const m=r.map;if(!m.v34Highway)return;const living=m.tankerEvent?[]:cars.filter(c=>c.faction==='highway'&&c.alive);if((m.tankerEvent||!m.v34Won)&&Math.min(player.y,...living.map(c=>c.y+700))<1100&&player.y<H-1500){const dy=1280;const shift=o=>{if(o&&Number.isFinite(o.y))o.y+=dy;};for(const list of [cars,pickups,particles,skids,looseParts,survShots,survFx,survLoot,m.objects,r.sv32Flares||[],r.sv710TracksMap===m?r.sv710Tracks||[]:[]])for(const o of list){if(list===survLoot&&o.car)continue;shift(o);}for(const c of cars){if(c.spawn)shift(c.spawn);if(c.ai){c.ai.homeY+=dy;}delete c.v33Nav;}view.cy+=dy;m.v34Offset+=dy;m.objects=m.objects.filter(o=>o.y<H-50);if(m.tankerEvent)v34TankerExits(m);v34HighwayObjects(m,80,dy+70);v34HighwayRows(m);delete m.sv29Terrain;obstacles=m.objects.filter(o=>o.type!=='tunnel').flatMap(sv25Obstacles);r.v33Nav=null;r.seenCars?.clear();sv32LightCache.stamp=-1;v34InvalidateCache();const d=mapDims(m),set=r.discovered[r.id];if(set)r.discovered[r.id]=new Set([...set].map(i=>i+dy/MAP_CELL*d.cols).filter(i=>i<d.rows*d.cols));v34Repaint(m);}
  if(m.tankerEvent){v34TankerTick(m,dt);return;}
  if(!living.length&&!m.v34Won){m.v34Won=true;const y=Math.max(120,player.y-550);sv32Obj(m,'tunnel',v34HighwayCenter(m,y),y,90,{target:m.v34ExitTarget,name:'Следующая территория'});for(const o of m.objects)delete o.v34Locked;notify('БИТВА ВЫИГРАНА · ТОННЕЛЬ ОТКРЫТ');}}
 function v34Bigfoot(c,dt){const path=customRun.map.sv32Path;if(c.sv32Corner)return {gas:0,brake:1,steer:0};let q=path[c.sv32PathIndex];if(!q)return {gas:0,brake:1,steer:0};if(Math.hypot(c.x-q.x,c.y-q.y)<(c.sv32PathIndex===path.length-1?42:90)){c.sv32PathIndex++;q=path[c.sv32PathIndex];if(!q){c.sv32Corner=true;return {gas:0,brake:1,steer:0};}}return v33NavSteer(c,q.x,q.y,dt,{speed:Math.hypot(c.x-player.x,c.y-player.y)<350?180:115,avoidCars:false});}

@@ -128,7 +128,7 @@ function sv25TankerControl(c,dt){
 function sv25TankerHit(c,p,q){if(c.tankerStopped||c.tankerEscaped)return;const local=sv25Local({x:c.x,y:c.y,rot:c.a*180/Math.PI},q.x,q.y);if(['window','trunkWeapon'].includes(p.sourceSlot)&&local.x>50){c.driverHP-=p.damage;if(c.driverHP<=0)sv25StopTanker(c);}}
 function sv25StopTanker(c){
  if(c.tankerStopped)return;c.tankerStopped=true;c.vx=c.vy=c.yawRate=0;c.driverHP=0;c.lightsOff=true;c.alert=false;c.targetedUntil=0;c.targetedBy=null;sv32LightCache.stamp=-1;
- const m=customRun.map;m.v34TankerWon=true;
+ const m=customRun.map;m.v34TankerWon=true;customRun.forecaster=true;
  if(!survLoot.some(q=>q.car===c&&q.tanker))survLoot.push({x:c.x,y:c.y,car:c,items:[survItem('zbsBat'),survItem('repairkit')],cash:svInt(5,10),fuel:280,weather:true,tanker:true});
  notify('ПОБЕДА · ЦИСТЕРНА ОСТАНОВЛЕНА\nВыход ищи слева по знаку',6500);
 }

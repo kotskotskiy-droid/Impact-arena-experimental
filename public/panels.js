@@ -108,5 +108,5 @@ function drawTachometer(c){
  g.fillStyle='#90adbc';g.font='bold 9px system-ui';g.fillText('RPM ×1000',0,R*.27);g.fillStyle='#d5f5ff';g.font='900 28px system-ui';g.fillText(c.displayGear||c.gear||1,0,R*.49);
  // Numeric values remain legible and the two arcs cannot be confused.
  g.font='800 14px system-ui';g.fillStyle=critical?'#ff6d6d':'#a5ed79';g.fillText(Math.ceil(hp*100)+'%',-R*.49,R*.80);g.fillStyle='#ffe77c';g.fillText(ammo?ammo.text:Math.floor(nitro*100)+'%',R*.49,R*.80);
- g.font='bold 8px system-ui';g.fillStyle='#b1c5bc';g.fillText('HP',-R*.49,R*.96);g.fillStyle='#cdbc87';g.fillText(surv?'БОЕЗ.':'NITRO',R*.49,R*.96);g.restore();
+ g.font='bold 8px system-ui';g.fillStyle='#b1c5bc';g.fillText('HP',-R*.49,R*.96);g.fillStyle='#cdbc87';g.fillText(surv?'БОЕЗ.':'NITRO',R*.49,R*.96);if(surv&&customRun.forecaster){const next=customRun.nextWeather==='snow'&&customRun.sv25SnowPreviousVisit?'blizzard':customRun.nextWeather;g.font='bold 11px system-ui';g.fillStyle='#d5f5ff';g.fillText('▶ '+(SV79_WEATHER_NAMES[next]||'—'),0,R*.82);}g.restore();
 }

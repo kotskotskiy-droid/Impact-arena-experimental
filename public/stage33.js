@@ -37,7 +37,7 @@ function v33SettingsUI(){
 const V33_WEATHERS=['clear','rain','storm','snow','fog','heat','blizzard'];
 function v33WeatherWeights(){const w=svWeather();return customRun?.v33WeatherWeights||{[w]:1};}
 function v33WeatherVision(){if(svWeather()==='blizzard')return .4;const rates={clear:1,rain:.90,storm:.83,snow:.95,fog:.85,heat:1,blizzard:.4};let f=0;for(const [key,value] of Object.entries(v33WeatherWeights()))f+=(rates[key]??1)*value;return f||1;}
-function v33WeatherGrip(t,s,w){if(w==='blizzard'&&s==='snow')return svTireGrip(t,s,w);let f=0;for(const [key,value] of Object.entries(v33WeatherWeights()))f+=svTireGrip(t,s,key)*value;return f||svTireGrip(t,s,w);}
+function v33WeatherGrip(t,s,w){if(w==='blizzard'&&['snow','ice','mud'].includes(s))return svTireGrip(t,s,w);let f=0;for(const [key,value] of Object.entries(v33WeatherWeights()))f+=svTireGrip(t,s,key)*value;return f||svTireGrip(t,s,w);}
 function v33Smooth(x){x=clamp(x,0,1);return x*x*(3-2*x);}
 const SV_DUSK=18.3;
 function svNightNumberInitial(hour){return hour>=SV_DUSK||hour<7?1:0;}
@@ -274,7 +274,7 @@ function v33SafeControl(c,cc,dt){
  if(c.v33BlindUntil>clock){cc.gas=0;cc.brake=u>5?.65:0;}
 }
 function v33EntryProtected(v,c){return v===player&&customRun?.survival&&customRun.root!==SURV_RANGE&&((customRun.v33GraceUntil||0)>clock||c?.v33Ambush&&Math.hypot(c.x-player.spawn.x,c.y-player.spawn.y)<50*SV32_M);}
-function v33BotCanFireAt(c,v){if(c.v33BlindUntil>clock||v33EntryProtected(v,c)||c.v33AmbushWaiting)return false;if(customRun?.root===SURV_RANGE&&!c.faction&&svWeather()!=='blizzard')return true;return svCanSee(c,v);}
+function v33BotCanFireAt(c,v){if(c.v33BlindUntil>clock||v33EntryProtected(v,c)||c.v33AmbushWaiting)return false;if(v===player&&c!==player&&!svVisibility(player,c)&&!sv710OccludedCar(c))return false;if(customRun?.root===SURV_RANGE&&!c.faction&&svWeather()!=='blizzard')return true;return svCanSee(c,v);}
 function v33FireClear(c,v){if(!c.faction)return true;const dx=v.x-c.x,dy=v.y-c.y,d=Math.hypot(dx,dy);if(d<1)return false;return !cars.some(a=>a!==c&&a!==v&&a.alive&&a.faction===c.faction&&((a.x-c.x)*dx+(a.y-c.y)*dy)/d>d*.07&&((a.x-c.x)*dx+(a.y-c.y)*dy)/d<d&&Math.abs((a.x-c.x)*dy-(a.y-c.y)*dx)/d<a.spec.width*.64+7);}
 // Conservative spawn clearance, independent of the collision broad phase.
 function v33SpawnClear(x,y,radius,ignore=null){
