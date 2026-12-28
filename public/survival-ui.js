@@ -30,7 +30,8 @@ function survHud(){
  $('svBots').hidden=customRun.root!==SURV_RANGE;$('svAlert').hidden=!(survGet(player,'locator')?.locator&&player.equipment.battery?.charge>0&&clock<(player.targetedUntil||0));
  iaHudText($('svCargo'),'Багаж '+player.cargo.filter(Boolean).length+'/'+player.cargo.length);
  const k=survActiveSlot(),i=player.equipment[k],d=survDef(i),st=player.weaponState[k],label=k==='left'?'Л':k==='right'?'П':k==='window'?'Окно':k==='trunkWeapon'?'Зад':'К';
- iaHudText($('svWeapon'),svIsWeapon(i)?label+' · '+d.name+' · '+(st?.reload>0?'Зарядка':survAmmoGauge(player).text):'Нет оружия');
+ const weaponEl=$('svWeapon'),weaponKey=svIsWeapon(i)?k+':'+i.id:'';if(weaponEl.dataset.weapon!==weaponKey){weaponEl.dataset.weapon=weaponKey;weaponEl.classList.remove('sv-selected-flash');if(weaponKey){void weaponEl.offsetWidth;weaponEl.classList.add('sv-selected-flash');}}
+ iaHudText(weaponEl,svIsWeapon(i)?label+' · '+d.name+' · '+(st?.reload>0?'Зарядка':survAmmoGauge(player).text):'Нет оружия');
  $('svWeapon').title='Нажми для выбора следующего оружия';
 }
 function svCaptureBaseline(){v34Slot=null;svBaseline=new Map(cars.filter(c=>c.equipment).map(c=>[c.id,{...c.equipment}]));svScroll={car:0,source:0};for(const id of ['svCarScroll','svSourceScroll']){const el=$(id);if(el)el.scrollTop=0;}}

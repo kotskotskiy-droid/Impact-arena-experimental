@@ -117,11 +117,34 @@ function survCombatTick(dt,control={}){
  }
  survShots=survShots.filter(p=>p.life>0);
  survFx=survFx.filter(f=>(f.life-=dt)>0).slice(-250);
- for(const c of cars)if(c!==player&&!c.alive&&!c.lootDropped&&c.equipment){c.lootDropped=true;const racks=[];for(const slot of ['trunkWeapon','roof'])if(svHasRack(c,slot))racks.push(svPackRack(c,slot));const items=[...c.cargo,...Object.values(c.equipment),...racks].filter(i=>i&&!['stockTank','stockSuspension','trunkReserved'].includes(i.id));if(c.sv32Bigfoot){items.length=0;items.push(survItem('bigfootWheels'));sv32FinishEvent();}else if(c.bossTank){items.length=0;items.push(survItem('tankTurret'));}else if(c.faction&&iaGameRand()<.05){const ammo=survItem('tankShellAmmo');ammo.n=svInt(1,5);items.push(ammo);}if(c.faction==='law'&&!c.bossTank&&!c.sv32Bigfoot)items.push(survItem('searchlight'));if(items.length||c.cash>0)survLoot.push({x:c.x,y:c.y,items,car:c,cash:c.cash||0});}
+ for(const c of cars)if(c!==player&&!c.alive&&!c.lootDropped&&c.equipment){c.lootDropped=true;const racks=[];for(const slot of ['trunkWeapon','roof'])if(svHasRack(c,slot))racks.push(svPackRack(c,slot));const items=[...c.cargo,...Object.values(c.equipment),...racks].filter(i=>i&&!['stockTank','stockSuspension','trunkReserved'].includes(i.id));if(c.sv32Bigfoot){items.length=0;items.push(survItem('bigfootWheels'));sv32FinishEvent();}else if(c.bossTank){items.length=0;items.push(survItem('tankTurret'));}else if(c.faction&&iaGameRand()<.05){const ammo=survItem('tankShellAmmo');ammo.n=svInt(1,5);items.push(ammo);}if(c.faction==='law'&&c.svLawSeeker===true&&!c.bossTank&&!c.sv32Bigfoot)items.push(survItem('searchlight'));if(items.length||c.cash>0)survLoot.push({x:c.x,y:c.y,items,car:c,cash:c.cash||0});}
+}
+// Laser is a visual sight, never a headlight cone or a second weapon.
+const SV_LASER_RANGE=20*3.6/SPEED_KMH,SV_LASER_FADE=8*3.6/SPEED_KMH;
+let svLaserFrame=null;
+function svLaserActive(c){const d=survGet(c,'sight');return c.alive&&d?.laser&&c.equipment?.battery?.charge>0?d:null;}
+function svLaserTrace(c){
+ const sight=svLaserActive(c);if(!sight)return null;
+ const dx=Math.cos(c.a),dy=Math.sin(c.a),origin=c.spec.length*.49,x=c.x+dx*origin,y=c.y+dy*origin;
+ let distance=SV_LASER_RANGE,hit=false;
+ for(const o of v34Blockers(x,y,distance,c)){const d=v34Ray(o,x,y,dx,dy,distance);if(Number.isFinite(d)&&d<distance){distance=d;hit=true;}}
+ const boundary=Math.min(dx>0?(W-M-x)/dx:dx<0?(M-x)/dx:Infinity,dy>0?(H-M-y)/dy:dy<0?(M-y)/dy:Infinity);
+ if(boundary>=0&&boundary<distance){distance=boundary;hit=false;}
+ return {x,y,dx,dy,a:c.a,distance,hit,tx:x+dx*distance,ty:y+dy*distance,color:sight.color};
+}
+function svDrawLaser(g,l){
+ if(!l)return;g.save();g.globalCompositeOperation='screen';
+ const len=Math.min(l.distance,SV_LASER_FADE);if(len>.1){g.save();g.translate(l.x,l.y);g.rotate(l.a);const grad=g.createLinearGradient(0,0,Math.max(1,SV_LASER_FADE),0);grad.addColorStop(0,l.color+'db');grad.addColorStop(1,l.color+'00');g.strokeStyle=grad;g.lineWidth=Math.max(.9,1.25/view.s);g.beginPath();g.moveTo(0,0);g.lineTo(len,0);g.stroke();g.restore();}
+ if(l.hit){sv32Pool(g,l.tx,l.ty,5,.82,l.color);g.fillStyle=l.color;g.beginPath();g.arc(l.tx,l.ty,Math.max(1.3,1.7/view.s),0,TAU);g.fill();}
+ g.restore();
+}
+function svLaserNotice(observer,target){
+ if(!svLaserActive(target))return false;const dx=target.x-observer.x,dy=target.y-observer.y;if(dx*dx+dy*dy>SV_LASER_RANGE*SV_LASER_RANGE)return false;
+ const x=target.x+Math.cos(target.a)*target.spec.length*.49,y=target.y+Math.sin(target.a)*target.spec.length*.49;return v34Clear(observer.x,observer.y,x,y,observer,target);
 }
 function drawSurvivalWorld(g){
  if(!customRun?.survival)return;const c=player,slot=survActiveSlot(),weapon=survGet(c,slot),s=survGet(c,'sight');
- if(c.alive&&weapon&&['weapon','super'].includes(weapon.cat)&&(settings.survAutoFire||s&&c.equipment.battery?.charge>0)){
+ if(!s?.laser&&c.alive&&weapon&&['weapon','super'].includes(weapon.cat)&&(settings.survAutoFire||s&&c.equipment.battery?.charge>0)){
   const target=survTarget(c,weapon,slot),r=Math.min(weapon.range,s?.range||weapon.range),theta=weapon.area?Math.PI:weapon.id==='rocket'?1.15:weapon.id==='rail'?.055:Math.max(.13,weapon.spread||0)+.10,origin=svMuzzle(c,slot,weapon),color=s?.color||'#9cdda8';
   g.save();g.translate(origin.x,origin.y);g.rotate(target?.base??(slot==='trunkWeapon'?c.a+Math.PI:slot==='window'?c.a-Math.PI/2:c.a));const grad=g.createRadialGradient(0,0,5,0,0,r);grad.addColorStop(0,color+'0b');grad.addColorStop(.50,color+'18');grad.addColorStop(1,color+'00');g.fillStyle=grad;g.beginPath();g.moveTo(0,0);g.arc(0,0,r,-theta,theta);g.closePath();g.fill();g.restore();
   if(target&&settings.survAutoFire){const v=target.v,rr=v.spec.width*.45;g.save();g.strokeStyle='#f5d78f';g.lineWidth=1.5;for(let i=0;i<4;i++){g.beginPath();g.arc(v.x,v.y,rr,i*Math.PI*.5+.22,i*Math.PI*.5+.84);g.stroke();}g.restore();}

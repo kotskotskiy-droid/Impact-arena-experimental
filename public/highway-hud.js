@@ -19,10 +19,10 @@ $('racePrevious').onclick=()=>{raceMusicUnlocked=true;selectRaceTrack(-1);};$('r
 document.addEventListener('pointerdown',()=>{raceMusicUnlocked=true;raceTryAt=0;},{passive:true,capture:true});document.addEventListener('keydown',()=>{raceMusicUnlocked=true;raceTryAt=0;},{capture:true});
 function updateHudExtras(now){
  const active=state==='playing'||state==='wreck',follow=active&&matchMode==='highway'&&settings.cameraMode==='follow';
- document.body.classList.toggle('hw-follow',follow);$('miniZoom').hidden=!active;$('cassettePlayer').hidden=!active;
+ document.body.classList.toggle('hw-follow',follow);$('miniZoom').hidden=true;$('cassettePlayer').hidden=!active||settings.showCassette===false;$('dialSpeed').hidden=!active;
  if(follow&&matchMode==='highway')$('sportNotice').hidden=now<=toastUntil;
  if(!active||now<extraHudAt)return;extraHudAt=now+220;
- const m=$('minimap').getBoundingClientRect(),t=$('tachometer').getBoundingClientRect(),z=$('miniZoom'),tape=$('cassettePlayer');
- z.style.left=Math.max(2,Math.min(innerWidth-32,m.left-35))+'px';z.style.top=Math.max(2,m.top+(m.height-60)/2)+'px';
- tape.style.left=Math.max(2,Math.min(innerWidth-53,t.left))+'px';tape.style.top=Math.min(innerHeight-34,t.bottom+3)+'px';
+ const t=$('tachometer').getBoundingClientRect(),tape=$('cassettePlayer'),speed=$('dialSpeed');
+ iaHudStyle(speed,'left',t.left+'px');iaHudStyle(speed,'width',t.width+'px');iaHudStyle(speed,'top',t.bottom+1+'px');
+ if(!settings.hudLayout?.[layoutOrientation()]?.cassettePlayer){iaHudStyle(tape,'left',Math.max(2,Math.min(innerWidth-53,t.left))+'px');iaHudStyle(tape,'top',Math.min(innerHeight-34,t.bottom+24)+'px');}
 }

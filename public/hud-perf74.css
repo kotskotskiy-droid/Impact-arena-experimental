@@ -1,0 +1,36 @@
+
+/* Perf7.4 compact HUD. Attached items follow their primary gauge, never their neighbours. */
+#miniZoom,#legacySpeedStat{display:none!important}
+#dialSpeed{position:fixed;z-index:3;text-align:center;pointer-events:none;color:#e9f6ff;font:800 clamp(11px,1.8vh,16px)/1.25 system-ui;text-shadow:0 1px 3px #000}
+#dialSpeed[hidden],.in-front-menu #dialSpeed{display:none!important}
+#svLightControls{grid-template-columns:1fr;gap:3px;width:73px;transform-origin:top left}
+#svLightControls .sv-light-row{display:grid;grid-template-columns:1fr 1fr;gap:3px}
+#svLightControls .sv-light-row button{height:31px;min-width:0;width:100%;padding:3px;font:700 17px/1 system-ui}
+#svBeam svg{display:block;margin:auto;width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#svBeam:not(.high) svg path:last-child{transform:rotate(-24deg);transform-origin:8px 12px}
+#svLightMore{min-height:20px;padding:0;font-size:13px;letter-spacing:2px}
+#svLightMore:disabled{opacity:.38}
+#svLightMenu{position:absolute;top:100%;left:0;z-index:7;display:grid;padding:4px;gap:3px;background:#10212a;border:1px solid var(--hud-tone,#8fc9d5);border-radius:6px;min-width:112px}
+#svLightMenu[hidden]{display:none!important}
+#svLightMenu button{font-size:11px;text-align:left}
+#sv29Status{transform:none;max-width:none;gap:3px;align-items:stretch;z-index:5}
+#sv29Telemetry{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:3px 7px;font-size:clamp(8px,1.35vh,11px);padding:3px!important;line-height:1.15}
+#sv29Telemetry span{display:inline-flex;align-items:center;gap:2px;white-space:nowrap}
+#sv29Telemetry b{font-weight:700}
+#sv29Telemetry i{width:13px;height:13px;display:inline-block;background:currentColor;mask-size:contain;mask-position:center;mask-repeat:no-repeat;-webkit-mask-size:contain;-webkit-mask-position:center;-webkit-mask-repeat:no-repeat}
+#sv29Telemetry .sv-icon-engine{mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%3E%3Cpath%20fill%3D'none'%20stroke%3D'black'%20stroke-width%3D'2'%20stroke-linejoin%3D'round'%20d%3D'M3%209h4l2-3h7l2%203h3v10H8l-3-3H3zM1%207v11M9%203h8M13%203v3M21%2011h2v6h-2'%2F%3E%3C%2Fsvg%3E");-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%3E%3Cpath%20fill%3D'none'%20stroke%3D'black'%20stroke-width%3D'2'%20stroke-linejoin%3D'round'%20d%3D'M3%209h4l2-3h7l2%203h3v10H8l-3-3H3zM1%207v11M9%203h8M13%203v3M21%2011h2v6h-2'%2F%3E%3C%2Fsvg%3E")}
+#sv29Telemetry .sv-icon-wind{mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%3E%3Cpath%20fill%3D'none'%20stroke%3D'black'%20stroke-width%3D'2'%20stroke-linecap%3D'round'%20d%3D'M2%206q5-4%2010%200t10%200M2%2012q5-4%2010%200t10%200M2%2018q5-4%2010%200t10%200'%2F%3E%3C%2Fsvg%3E");-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%3E%3Cpath%20fill%3D'none'%20stroke%3D'black'%20stroke-width%3D'2'%20stroke-linecap%3D'round'%20d%3D'M2%206q5-4%2010%200t10%200M2%2012q5-4%2010%200t10%200M2%2018q5-4%2010%200t10%200'%2F%3E%3C%2Fsvg%3E")}
+.survival-mode #countLabel,.survival-mode #killLabel{font-size:0}
+.survival-mode #countLabel::before,.survival-mode #killLabel::before{content:"";display:block;margin:auto;width:16px;height:16px;background:currentColor;mask-size:contain;mask-repeat:no-repeat;mask-position:center;-webkit-mask-size:contain;-webkit-mask-repeat:no-repeat;-webkit-mask-position:center}
+.survival-mode #countLabel::before{mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%3E%3Cpath%20fill%3D'black'%20d%3D'M12%202C9%207%204%2012%204%2016a8%208%200%201%200%2016%200c0-4-5-9-8-14zm-4%2014c0%202%201%203%203%204-3%200-5-2-5-4z'%2F%3E%3C%2Fsvg%3E");-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%3E%3Cpath%20fill%3D'black'%20d%3D'M12%202C9%207%204%2012%204%2016a8%208%200%201%200%2016%200c0-4-5-9-8-14zm-4%2014c0%202%201%203%203%204-3%200-5-2-5-4z'%2F%3E%3C%2Fsvg%3E")}
+.survival-mode #killLabel::before{mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%3E%3Ccircle%20cx%3D'12'%20cy%3D'12'%20r%3D'10'%20fill%3D'none'%20stroke%3D'black'%20stroke-width%3D'4'%2F%3E%3Ccircle%20cx%3D'12'%20cy%3D'12'%20r%3D'3'%20fill%3D'black'%2F%3E%3Cpath%20stroke%3D'black'%20stroke-width%3D'2'%20d%3D'M12%204v6M12%2014v6M4%2012h6M14%2012h6M6%206l4%204M14%2014l4%204M6%2018l4-4M14%2010l4-4'%2F%3E%3C%2Fsvg%3E");-webkit-mask-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%3E%3Ccircle%20cx%3D'12'%20cy%3D'12'%20r%3D'10'%20fill%3D'none'%20stroke%3D'black'%20stroke-width%3D'4'%2F%3E%3Ccircle%20cx%3D'12'%20cy%3D'12'%20r%3D'3'%20fill%3D'black'%2F%3E%3Cpath%20stroke%3D'black'%20stroke-width%3D'2'%20d%3D'M12%204v6M12%2014v6M4%2012h6M14%2012h6M6%206l4%204M14%2014l4%204M6%2018l4-4M14%2010l4-4'%2F%3E%3C%2Fsvg%3E")}
+#svWeapon[data-weapon]:not([data-weapon=""]){color:#b8f3ff!important;border-color:#5ec2eb!important}
+#svWeapon.sv-selected-flash{animation:sv-select .55s ease-out}
+@keyframes sv-select{0%{background:#53c9ff;color:#081c2b!important;box-shadow:0 0 10px #43b5ff}100%{background:#162b38ef;box-shadow:none}}
+@media(hover:hover) and (pointer:fine){#controls:not(.editing){display:none!important}}
+.hud-layout-active #miniZoom,.hud-layout-active #sv29Status{display:none!important}
+.hud-layout-active #svLightControls{display:grid!important}
+.hud-layout-active #svLightMenu[hidden]{display:none!important}
+body.survival-mode #scoreBar #countLabel,body.survival-mode #scoreBar #killLabel{font-size:0}
+#svLightMenu{left:calc(100% + 3px);top:0}
+@media(orientation:portrait){#svLightMenu{left:0;top:100%}}

@@ -301,7 +301,7 @@ function v34NightMask(q,g,scale,night,flash){
  iaRevealPlayerBody(q,scale);
  q.save();const span=Math.hypot(view.w,view.h)/view.s*.65;v34BeginPass();try{v34SightClip(q,true);
  for(const l of sv32Lights())if(Math.hypot(l.x-view.cx,l.y-view.cy)<span+l.r){v34Beam(q,l,true);if(l.owner===player){const r=l.r>100?24:16;sv32Pool(q,l.x+Math.cos(l.a)*5,l.y+Math.sin(l.a)*5,r,.32*l.alpha);}}
- v34DrawFxLights(q,true,dark);
+ v34DrawFxLights(q,true,dark);if(svLaserFrame?.hit)sv32Pool(q,svLaserFrame.tx,svLaserFrame.ty,7,.7);
  for(const f of customRun.sv32Flares||[]){const r=sv32FlareRad(f);if(r)sv32Pool(q,f.x,f.y,r,f.age>=14?.8:1);}
  for(const o of customRun.map.objects){const b=sv25Shape(o);if(b&&b.kind!=='shop'&&!o.destroyed&&Math.hypot(o.x-player.x,o.y-player.y)<350)sv32Pool(q,o.x,o.y,Math.max(b.w,b.h)*1.3,.48);}
  for(const z of customRun.map.zones||[])if(z.faction&&z.faction!=='law'&&z.faction!=='wander'&&z.home){

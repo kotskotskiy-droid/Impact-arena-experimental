@@ -18,8 +18,22 @@ function svGrip(c,dt){
  // Rolling resistance increases as a slow car sinks; fast entry retains momentum.
  const drag=muddy?(1-grip)*(.16+1.8/(1+speed/42))+(1-grip)*.36: s==='water'?.23:0;
  c.surfaceDrag=drag;c.mudSink=muddy?clamp((c.mudSink||0)+dt*(speed<35&&grip<.81?.20+(customRun.wetness||0)*.20:-.55),0,1):0;if(muddy&&c.mudSink>0)c.surfaceDrag+=c.mudSink*(1-grip)*(1.0+(customRun.wetness||0)*2.4);
- if(muddy&&speed>16&&iaVfxRand()<dt*3){particles.push({x:c.x-Math.cos(c.a)*c.spec.length*.35,y:c.y-Math.sin(c.a)*c.spec.length*.35,vx:c.vx*.1,vy:c.vy*.1,life:.36,max:.36,size:2+iaVfxRand()*2,color:'#73543b'});}
+ svGroundSpray(c,dt,s,w,speed);
  return base*grip*(c===player?.65+.35*customRun.tires/100:1)*(c.equipment?.wheels?.id==='wheelUp'?1.12:1);
+}
+function svGroundSpray(c,dt,s,w,speed){
+ const wet=s==='mud'||(s==='dirt'||s==='gravel')&&(['rain','storm'].includes(w)||(customRun.wetness||0)>.45);
+ const dust=!wet&&(s==='dirt'||s==='gravel')&&(w==='clear'||w==='heat');
+ c.svGroundFx=wet?'mud':dust?'dust':null;if(!c.svGroundFx){c.svGroundPuffs=0;return;}
+ const motion=Math.max(speed,Math.abs(c.wheelSpin||0)*120,(c.sv32Burnout?80:0));if(motion<12||particles.length>=290){c.svGroundPuffs=0;return;}
+ const dx=c.x-view.cx,dy=c.y-view.cy,span=Math.hypot(view.w,view.h)/(2*Math.max(.01,view.s))+150;if(c!==player&&dx*dx+dy*dy>span*span){c.svGroundPuffs=0;return;}
+ c.svGroundPuffs=(c.svGroundPuffs||0)+dt*(c===player?9:5)*Math.min(1.5,motion/80);if(c.svGroundPuffs<1)return;c.svGroundPuffs-=1;
+ const fx=Math.cos(c.a),fy=Math.sin(c.a),ax=c.spec.length*.5*c.spec.wheelbase,sign=c.vx*fx+c.vy*fy<0?-1:1;
+ const axle=(c.spec.drive==='FWD'?1:-1)*ax,drive=sign*(18+Math.min(90,motion*.55));
+ for(const side of [-1,1]){
+  const lat=side*c.spec.width*.43,scatter=side*(8+iaVfxRand()*20),life=wet?.32+iaVfxRand()*.26:.62+iaVfxRand()*.48;
+  particles.push({x:c.x+fx*axle-fy*lat,y:c.y+fy*axle+fx*lat,vx:c.vx*.17-fx*drive-fy*scatter,vy:c.vy*.17-fy*drive+fx*scatter,life,max:life,size:wet?1.5+iaVfxRand()*3.3:4+iaVfxRand()*4,color:wet?(iaVfxRand()<.5?'#513823':'#8a6344'):'#bba17b',ground:c.svGroundFx});
+ }
 }
 function svGenerate(id,from){return v34Generate(id,from);}
 function svWorldRecord(id,from){const r=customRun;if(!r?.survival||!/^sv-(gen|highway)-/.test(id))return null;r.generated??={};return r.generated[id]??(r.generated[id]=(id.startsWith('sv-highway-')?svGenerateHighway(id,from||r.id||SURV_CITY):svGenerate(id,from||r.id||SURV_CITY)));}
@@ -39,6 +53,9 @@ function svFactionKey(f,keys,z=null,i=0){if(f==='wander'&&z?.rackCarrier&&i===0)
 const available=arr=>arr.filter(k=>VEHICLES[k]);if(f==='law')return svPick(available(['caprice','pickup','sedan','prado']));
  if(f==='snp'){const cls=iaGameRand()<.2?['van']:['coupe','hatch','sedan'];return svPick(keys.filter(k=>cls.includes(VEHICLES[k].bodyClass)));}
  return svPick(keys);
+}
+function svAssignLawSeekers(){
+ let ordinal=0;for(const c of cars)if(c.faction==='law'&&!c.bossTank&&!c.sv32Bigfoot){ordinal++;if(c.svLawSeeker==null)c.svLawSeeker=ordinal%3===0;}
 }
 function svFactionEquip(c,f,z,i=0){
  c.faction=f;c.factionHome=z.home;c.unit=svInt(10,99);c.tireType=svPick(['normal','normal','normal','rain','mud']);c.patrol=svRand(0,TAU);c.factionTarget=null;c.seenAt=-999;c.provoked=false;c.campPerson=0;

@@ -137,14 +137,17 @@ function sv29VehicleTick(c,ctrl,dt){
  return false;
 }
 function sv29PushHit(){const r=customRun,p=r?.sv29Push;if(!p)return;p.lastHit=clock;p.hits++;if(p.hits>=3){player.hp=0;player.alive=false;r.sv29Push=null;noteElimination(player);notify('ВОДИТЕЛЬ ПОД ОБСТРЕЛОМ · ПОТРАЧЕНО');}else notify('ПОПАДАНИЕ В ВОДИТЕЛЯ · '+p.hits+'/3');}
-const sv29Panel=document.createElement('div');sv29Panel.id='sv29Status';sv29Panel.hidden=true;sv29Panel.innerHTML='<div id="sv29Telemetry"></div><button id="sv29PushButton" hidden>ТОЛКНУТЬ</button><small id="sv29PushPrompt" hidden></small>';document.body.append(sv29Panel);
+const sv29Panel=document.createElement('div');sv29Panel.id='sv29Status';sv29Panel.hidden=true;sv29Panel.innerHTML='<div id="sv29Telemetry"><span title="Температура двигателя" aria-label="Температура двигателя"><i class="sv-icon-engine"></i><b id="svTempValue">0%</b></span><span title="Ветер"><i class="sv-icon-wind"></i><b id="svWindValue">—</b></span><span title="Брутальность">😈 <b id="svBrutValue">100</b></span><span id="svWeatherIcon" title="Погода"></span><span title="Деньги">$<b id="svMoneyValue">0</b></span><span id="svChargeIcon" hidden>⚡+60%</span></div><button id="sv29PushButton" hidden>ТОЛКНУТЬ</button><small id="sv29PushPrompt" hidden></small>';document.body.append(sv29Panel);
 $('sv29PushButton').onclick=()=>{const r=customRun;if(!r?.survival||!player.alive||player.sv29Breakdown>0)return;if(r.sv29Push){r.sv29Push=null;clearInput();return;}if(r.fuel<=.01||player.sv29Stuck){r.sv29Push={reason:player.sv29Stuck?'mud':'fuel',next:'gas',cool:0,time:0,speed:0,steps:0,hits:0,gas:false,brake:false,feedback:''};clearInput();}};
+let svMiniHudAt=0,svMiniHudW=0,svMiniHudH=0;
 function sv29HUD(){
- const active=state==='playing'&&matchMode==='custom'&&customRun?.survival&&player.alive&&!customServiceOpen;sv29Panel.hidden=!active;if(!active)return;
- const r=customRun,c=player,p=r.sv29Push,w=svWeather(),wind=r.sv29Wind,hot=c.sv29Temp||0,info=[];
- if(w==='heat'||c.sv29Breakdown>0)info.push(c.sv29Breakdown>0?'ОСТЫВАЕТ '+Math.ceil(c.sv29Breakdown)+' с':'МОТОР '+Math.round(hot)+'%'+(sv29InShade(c)?' · ТЕНЬ':''));
- if(c.sv29Charged)info.push('⚡ +60%');if(wind)info.push('ВЕТЕР '+['→','↘','↓','↙','←','↖','↑','↗'][Math.round((wind.a+TAU)%TAU/(TAU/8))%8]+' '+Math.round(wind.strength*20)+' км/ч');
- const text=$('sv29Telemetry');const line=info.join(' · ');iaHudText(text,iaOptHud?line+' · БРУТ '+sv32Brut(player):line);text.classList.toggle('hot',hot>=70||c.sv29Breakdown>0);
+ const active=state==='playing'&&matchMode==='custom'&&customRun?.survival&&player.alive&&!customServiceOpen;sv29Panel.hidden=!active;if(!active){svMiniHudAt=0;return;}
+ const r=customRun,c=player,p=r.sv29Push,w=svWeather(),wind=r.sv29Wind,hot=c.sv29Temp||0;
+ const text=$('sv29Telemetry'),now=performance.now();if(now>=svMiniHudAt||view.w!==svMiniHudW||view.h!==svMiniHudH){svMiniHudAt=now+160;svMiniHudW=view.w;svMiniHudH=view.h;
+  const map=$('minimap').getBoundingClientRect();iaHudStyle(sv29Panel,'left',map.left+'px');iaHudStyle(sv29Panel,'top',map.bottom+3+'px');iaHudStyle(sv29Panel,'width',map.width+'px');iaHudStyle(sv29Panel,'opacity',String(settings.hudOpacity?.minimap==null?1:settings.hudOpacity.minimap/100));
+  iaHudText($('svTempValue'),c.sv29Breakdown>0?Math.ceil(c.sv29Breakdown)+'с':Math.round(hot)+'%');iaHudText($('svWindValue'),wind?['→','↘','↓','↙','←','↖','↑','↗'][Math.round((wind.a+TAU)%TAU/(TAU/8))%8]+' '+Math.round(wind.strength*20)+' км/ч':'—');iaHudText($('svBrutValue'),sv32Brut(c));
+  const weather=$('svWeatherIcon');iaHudText(weather,({clear:'☀',rain:'☔',storm:'⛈',snow:'❄',fog:'≋',heat:'🌡'})[w]||'☀');weather.title=({clear:'Ясно',rain:'Дождь',storm:'Гроза',snow:'Снег',fog:'Туман',heat:'Жара'})[w]||'Погода';iaHudText($('svMoneyValue'),r.money||0);$('svChargeIcon').hidden=!c.sv29Charged;text.classList.toggle('hot',hot>=70||c.sv29Breakdown>0);
+ }
  const btn=$('sv29PushButton'),prompt=$('sv29PushPrompt');btn.hidden=!(p||c.sv29Stuck||r.fuel<=.01)||c.sv29Breakdown>0;btn.textContent=p?'СЕСТЬ В МАШИНУ':'ТОЛКНУТЬ';prompt.hidden=!p;if(p)prompt.textContent=(p.cool>0?'ЖДИ…':p.next==='gas'?'НАЖМИ ГАЗ':'НАЖМИ ТОРМОЗ')+' · '+(p.reason==='mud'?Math.min(6,p.steps)+'/6':'РУЛИ К АЗС')+' · '+p.hits+'/3';
 }
 function sv29DrawWorld(g){if(!customRun.sv29Push)return;const c=player,gap=c.spec.length*.5+12;g.save();g.translate(c.x-Math.cos(c.a)*gap,c.y-Math.sin(c.a)*gap);g.rotate(c.a);g.strokeStyle='#313b42';g.lineWidth=3;g.lineCap='round';g.beginPath();g.moveTo(-5,-4);g.lineTo(2,-4+Math.sin(clock*10)*2);g.moveTo(-5,4);g.lineTo(2,4-Math.sin(clock*10)*2);g.stroke();g.fillStyle='#727f6b';g.fillRect(-3,-5,7,10);g.fillStyle='#d7b191';g.beginPath();g.arc(4,0,3,0,TAU);g.fill();g.restore();}
