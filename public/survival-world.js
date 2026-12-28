@@ -4,14 +4,16 @@ const SV_TIRES={normal:'Обычные шины',stud:'Шипованные',rai
 const SV_FACTIONS={highway:{name:'Шоссейная банда',color:'#f3a760'},law:{name:'ЛАВ',color:'#d4e6f1'},snp:{name:'СНП',color:'#45f3e1'},scav:{name:'Падальщики',color:'#a96345'},wander:{name:'Бродяга',color:'#b5bd91'}};
 const svPick=a=>a[Math.floor(iaGameRand()*a.length)],svRand=(a,b)=>a+iaGameRand()*(b-a),svInt=(a,b)=>Math.floor(svRand(a,b+1));
 const svTireName=k=>SV_TIRES[k]||SV_TIRES.normal;
-function svWeather(){const r=customRun;return settings.survWeather==='auto'?(r?.weather||'clear'):settings.survWeather||'clear';}
+function svWeather(){const r=customRun;return r?.root===SURV_RANGE&&r.svRangeWeather?r.svRangeWeather:settings.survWeather==='auto'?(r?.weather||'clear'):settings.survWeather||'clear';}
 function svNight(){return !!settings.survNight||!!customRun&&v33Darkness()>.5;}
 function svTireGrip(t,surface,w){
+ if(w==='blizzard'&&surface==='snow')return ({normal:.35,stud:.85,mud:.70,rain:.35})[t]??.35;
+ if(w==='blizzard')w='snow';
  const category=surface==='mud'||(surface==='dirt'||surface==='grass')&&['rain','storm'].includes(w)?'mud':surface==='snow'||w==='snow'?'snow':['rain','storm'].includes(w)||surface==='water'?'rain':'dry';
  const table={normal:{dry:1,rain:.70,snow:.48,mud:.48},stud:{dry:.40,rain:.40,snow:1,mud:.90},rain:{dry:.85,rain:1,snow:.60,mud:.60},mud:{dry:.70,rain:.40,snow:.85,mud:1}};
  const k=table[t]||table.normal;if(surface==='grass'&&(w==='rain'||w==='storm'))return k.dry*.75;return k[category]*(w==='storm'&&category==='rain'?.86:1);
 }
-function svSurfaceType(m,x,y){if(m.builtin)return 'asphalt';if(typeof sv29Surface==='function')return sv29Surface(m,x,y);const d=mapDims(m);return m.cells[clamp(Math.floor(y/MAP_CELL),0,d.rows-1)*d.cols+clamp(Math.floor(x/MAP_CELL),0,d.cols-1)]||'grass';}
+function svSurfaceType(m,x,y){if(sv79SnowAt(m,x,y))return 'snow';if(m.builtin)return 'asphalt';if(typeof sv29Surface==='function')return sv29Surface(m,x,y);const d=mapDims(m);return m.cells[clamp(Math.floor(y/MAP_CELL),0,d.rows-1)*d.cols+clamp(Math.floor(x/MAP_CELL),0,d.cols-1)]||'grass';}
 function svAwdMudTrap(c,s,w,t){return c.spec.drive==='AWD'&&s==='mud'&&(w==='rain'||w==='storm')&&t==='normal'&&c.equipment?.wheels?.id!=='bigfootWheels';}
 function svGrip(c,dt){
  const m=customRun.map,s=svSurfaceType(m,c.x,c.y),w=svWeather(),t=c===player?customRun.tireType||'normal':c.tireType||'normal',grip=v33WeatherGrip(t,s==='dirt'&&(customRun.wetness||0)>.65?'mud':s,w),base={asphalt:1,concrete:1,dirt:.90,grass:.88,sand:.75,gravel:.90,mud:1,snow:1,water:.75}[s]||.8;
@@ -144,8 +146,8 @@ function svFactionAI(c,dt){
 }
 function svExplored(x,y){const r=customRun;if(!r?.survival||r.map.builtin)return true;const d=mapDims(r.map);return !!r.discovered?.[r.id]?.has(Math.floor(y/MAP_CELL)*d.cols+Math.floor(x/MAP_CELL));}
 function svDrawDiscovery(g,s,ox,oy){const r=customRun;if(!r?.survival||r.map.builtin)return;const d=mapDims(r.map),set=r.discovered?.[r.id];if(!set)return;for(const i of set){const x=i%d.cols,y=Math.floor(i/d.cols);g.fillStyle=MAP_SURFACES[r.map.cells[i]]?.[1]||'#2d3f35';g.fillRect(ox+x*MAP_CELL*s,oy+y*MAP_CELL*s,MAP_CELL*s+.3,MAP_CELL*s+.3);}}
-function svWorldTick(dt){const r=customRun;if(!r?.survival)return;r.weatherTimer=(r.weatherTimer||0)-dt;if(r.weatherTimer<=0){sv25WeatherRoll(r);}r.revealTick=(r.revealTick||0)-dt;if(r.revealTick<=0){r.revealTick=.15;svReveal();}
- sv25WeatherTick(r);r.thunder=Math.max(0,(r.thunder||0)-dt);if(svWeather()==='storm'){r.nextThunder=(r.nextThunder??svRand(7,18))-dt;if(r.nextThunder<=0){r.thunder=.42;r.nextThunder=svRand(8,23);svThunder();}}else r.nextThunder=null;
+function svWorldTick(dt){const r=customRun;if(!r?.survival)return;r.weatherTimer=(r.weatherTimer||0)-dt;if(r.weatherTimer<=0&&!(r.root===SURV_RANGE&&r.svRangeWeather)){sv25WeatherRoll(r);}r.revealTick=(r.revealTick||0)-dt;if(r.revealTick<=0){r.revealTick=.15;svReveal();}
+ if(!(r.root===SURV_RANGE&&r.svRangeWeather))sv25WeatherTick(r);sv79SnowTick(r,dt);r.thunder=Math.max(0,(r.thunder||0)-dt);if(svWeather()==='storm'){r.nextThunder=(r.nextThunder??svRand(7,18))-dt;if(r.nextThunder<=0){r.thunder=.42;r.nextThunder=svRand(8,23);svThunder();}}else r.nextThunder=null;
 }
 function svThunder(){if(!settings.soundEnabled||!audioCtx||!audioMaster)return;try{const sec=1.9,n=Math.floor(audioCtx.sampleRate*sec),buf=audioCtx.createBuffer(1,n,audioCtx.sampleRate),a=buf.getChannelData(0);let v=0;for(let i=0;i<n;i++){v=v*.94+(iaAudioRand()*2-1)*.06;a[i]=v*Math.exp(-i/n*4)*Math.min(1,i/800);}const b=audioCtx.createBufferSource(),filter=audioCtx.createBiquadFilter(),gain=audioCtx.createGain();b.buffer=buf;filter.type='lowpass';filter.frequency.value=400;gain.gain.value=.75;b.connect(filter).connect(gain).connect(audioMaster);b.start(audioCtx.currentTime+.35);}catch{}}
 function svDrawCamps(g){const camps=new Map();for(const c of cars){if(!c.alive||!c.faction||c.faction==='wander'||!c.factionHome)continue;camps.set(c.faction,c.factionHome);}

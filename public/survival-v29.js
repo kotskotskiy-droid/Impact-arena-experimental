@@ -87,16 +87,16 @@ function sv29Enter(r){
 }
 function sv29WorldTick(r,dt){
  const w=svWeather(),wet=['rain','storm'].includes(w);r.wetness=clamp((r.wetness||0)+dt*(wet?.014:w==='heat'?-.008:-.0025),0,1);
- const wind=r.sv29Wind??(r.sv29Wind={a:iaGameRand()*TAU,strength:.6,target:0,timer:20});wind.timer-=dt;if(wind.timer<=0){wind.target=iaGameRand()*TAU;wind.timer=svRand(20,50);wind.nextStrength=svRand(.15,1);}
- wind.a+=angleDiff(wind.target,wind.a)*dt*.13;wind.strength=lerp(wind.strength,wind.nextStrength??.6,Math.min(1,dt*.14));
+ const wind=r.sv29Wind??(r.sv29Wind={a:iaGameRand()*TAU,strength:.6,target:0,timer:20});if(r.root===SURV_RANGE&&r.svRangeWind!=null){wind.a=wind.target=r.svRangeWind;wind.strength=wind.nextStrength=1;}else{wind.timer-=dt;if(wind.timer<=0){wind.target=iaGameRand()*TAU;wind.timer=svRand(20,50);wind.nextStrength=svRand(.15,1);}
+ wind.a+=angleDiff(wind.target,wind.a)*dt*.13;wind.strength=lerp(wind.strength,wind.nextStrength??.6,Math.min(1,dt*.14));}
  if(w==='storm'){r.sv29StormClock=(r.sv29StormClock||0)+dt;if(r.sv29StormClock>=60){r.sv29StormClock-=60;for(const c of cars){if(!c.alive||!Object.values(c.equipment||{}).some(i=>['rail','lightning'].includes(i?.id))||iaGameRand()>=.4)continue;for(const item of [c.equipment?.battery,...(c.cargo||[])]){const d=survDef(item);if(d?.charge)item.charge=item.id==='badBat'?clamp(item.sv29Capacity??d.charge,40,70):d.charge;}c.sv29Charged=true;r.thunder=.45;survFx.push({type:'bolt',x:c.x-22,y:c.y-95,tx:c.x,ty:c.y,life:.45,max:.45,owner:c});spark(c.x,c.y,12,'#b8dfff',80);if(c===player)notify('УДАР МОЛНИИ · АКБ ЗАРЯЖЕНЫ · +60% К СЛЕДУЮЩЕМУ УДАРУ');svThunder();}}}else r.sv29StormClock=0;
 }
 function sv29WindBullet(p,dt){const wind=customRun?.sv29Wind;if(!wind||p.travel<12)return;p.a+=Math.sin(wind.a-p.a)*wind.strength*(['rain','storm'].includes(svWeather())?.19:.09)*dt*clamp(p.travel/180,0,2);}
 function sv29Lightning(c,d,bd,bat){
  const radius=d.range*(['rain','storm'].includes(svWeather())?1.35:1),damageValue=d.damage*(1+(bd?.power||0))*(1+(c.sv29CriticalFire||0)),n=3+Math.floor(iaGameRand()*2)+(bat?.id==='zbsBat'?1:0),hit=new Set(),wetGroups=new Set(),m=customRun.map;
- const targets=cars.filter(v=>v!==c&&v.alive&&Math.hypot(v.x-c.x,v.y-c.y)<radius&&!survLineBlocked(c.x,c.y,v.x,v.y)).sort((a,b)=>Math.hypot(a.x-c.x,a.y-c.y)-Math.hypot(b.x-c.x,b.y-c.y));
+ const targets=cars.filter(v=>v!==c&&v.alive&&Math.hypot(v.x-c.x,v.y-c.y)<radius*sv79Detection()&&!survLineBlocked(c.x,c.y,v.x,v.y)).sort((a,b)=>Math.hypot(a.x-c.x,a.y-c.y)-Math.hypot(b.x-c.x,b.y-c.y));
  const arc=(x,y,tx,ty)=>survFx.push({type:'bolt',x,y,tx,ty,life:.26,max:.26,owner:c});
- for(let i=0;i<n;i++){const a=iaGameRand()*TAU,r=svRand(30,radius),v=targets.length&&i<2?targets[i%targets.length]:null,tx=v?.x??c.x+Math.cos(a)*r,ty=v?.y??c.y+Math.sin(a)*r;
+ for(let i=0;i<n;i++){const a=iaGameRand()*TAU,r=svRand(30,radius),v=targets.length&&i<2&&(svWeather()!=='blizzard'||iaGameRand()<.4)?targets[i%targets.length]:null,tx=v?.x??c.x+Math.cos(a)*r,ty=v?.y??c.y+Math.sin(a)*r;
   arc(c.x,c.y,tx,ty);if(v){if(v.tanker){const x=v.x+Math.cos(v.a)*70,y=v.y+Math.sin(v.a)*70;if(!survLineBlocked(c.x,c.y,x,y))sv25StopTanker(v);}else{survWeaponDamage(c,v,damageValue,{x:tx,y:ty});hit.add(v);}}
   if(!m.builtin){const p=sv29PatchAt(m,tx,ty,'water');if(p)wetGroups.add(p.group);}
  }
@@ -147,7 +147,7 @@ function sv29HUD(){
  const text=$('sv29Telemetry'),now=performance.now();if(now>=svMiniHudAt||view.w!==svMiniHudW||view.h!==svMiniHudH){svMiniHudAt=now+160;svMiniHudW=view.w;svMiniHudH=view.h;
   const map=$('minimap').getBoundingClientRect();iaHudStyle(sv29Panel,'left',map.left+'px');iaHudStyle(sv29Panel,'top',map.bottom+3+'px');iaHudStyle(sv29Panel,'width',map.width+'px');iaHudStyle(sv29Panel,'opacity',String(settings.hudOpacity?.minimap==null?1:settings.hudOpacity.minimap/100));
   iaHudText($('svTempValue'),c.sv29Breakdown>0?Math.ceil(c.sv29Breakdown)+'с':Math.round(hot)+'%');iaHudText($('svWindValue'),wind?['→','↘','↓','↙','←','↖','↑','↗'][Math.round((wind.a+TAU)%TAU/(TAU/8))%8]+' '+Math.round(wind.strength*20)+' км/ч':'—');iaHudText($('svBrutValue'),sv32Brut(c));
-  const weather=$('svWeatherIcon');iaHudText(weather,({clear:'☀',rain:'☔',storm:'⛈',snow:'❄',fog:'≋',heat:'🌡'})[w]||'☀');weather.title=({clear:'Ясно',rain:'Дождь',storm:'Гроза',snow:'Снег',fog:'Туман',heat:'Жара'})[w]||'Погода';iaHudText($('svMoneyValue'),r.money||0);$('svChargeIcon').hidden=!c.sv29Charged;text.classList.toggle('hot',hot>=70||c.sv29Breakdown>0);
+  const weather=$('svWeatherIcon');iaHudText(weather,({clear:'☀',rain:'☔',storm:'⛈',snow:'❄',blizzard:'❄≋',fog:'≋',heat:'🌡'})[w]||'☀');weather.title=({clear:'Ясно',rain:'Дождь',storm:'Гроза',snow:'Снег',blizzard:'Метель',fog:'Туман',heat:'Жара'})[w]||'Погода';iaHudText($('svMoneyValue'),r.money||0);$('svChargeIcon').hidden=!c.sv29Charged;text.classList.toggle('hot',hot>=70||c.sv29Breakdown>0);
  }
  const btn=$('sv29PushButton'),prompt=$('sv29PushPrompt');btn.hidden=!(p||c.sv29Stuck||r.fuel<=.01)||c.sv29Breakdown>0;btn.textContent=p?'СЕСТЬ В МАШИНУ':'ТОЛКНУТЬ';prompt.hidden=!p;if(p)prompt.textContent=(p.cool>0?'ЖДИ…':p.next==='gas'?'НАЖМИ ГАЗ':'НАЖМИ ТОРМОЗ')+' · '+(p.reason==='mud'?Math.min(6,p.steps)+'/6':'РУЛИ К АЗС')+' · '+p.hits+'/3';
 }
@@ -164,4 +164,74 @@ function sv29Ambience(){
 const sv29Graphics=document.createElement('div');sv29Graphics.className='setting-section';sv29Graphics.textContent='ЭФФЕКТЫ';$('settings-camera').append(sv29Graphics);
 for(const [key,label] of [['gfxShadows','Тени'],['gfxReflections','Отражения'],['gfxShaders','Шейдеры / эффекты']]){
  const row=document.createElement('label');row.className='toggle';const cb=document.createElement('input');cb.type='checkbox';cb.id=key;cb.checked=settings[key]!==false;row.append(cb,' '+label);$('settings-camera').append(row);cb.onchange=()=>{settings[key]=cb.checked;persistSettings();};
+}
+
+// Perf7.9: bounded, deterministic snow deposits. World geometry and the
+// coverage query use the same ellipses; no gameplay RNG or per-frame texture generation.
+const SV79_SNOW_CELL=240,SV79_SNOW_LIMIT=64,SV79_SNOW_MAX_STAGE=8;
+function sv79Detection(){return customRun?.survival&&svWeather()==='blizzard'?.4:1;}
+function sv79AccuracySpread(){return 1/sv79Detection();}
+function sv79SnowRebuild(r,s){
+ const m=r.map,a=Math.round((r.sv29Wind?.a||0)/(Math.PI/8))*Math.PI/8,co=Math.cos(a),si=Math.sin(a),d=mapDims(m);
+ s.angle=a;s.offset=m.v34Offset||0;s.patches=[];s.grid=new Map();
+ const objects=m.objects;let candidates=[];
+ for(let i=0;i<objects.length;i++){
+  const o=objects[i];if(o.destroyed||['tunnel','repair','boost','armor','ball','goal','spawn'].includes(o.type))continue;
+  const hash=sv29Hash(o.x,o.y,79);if(hash>.72&&m.id!==SURV_RANGE)continue;
+  candidates.push({o,hash,order:sv29Hash(o.x,o.y,80)});
+ }
+ // Keep coverage bounded even in dense forests; deterministic ordering.
+ candidates.sort((a,b)=>a.order-b.order);
+ let first=true;for(const {o,hash} of candidates.slice(0,SV79_SNOW_LIMIT)){
+  const delay=first||hash<.30?0:1+Math.floor(hash*3);first=false;const age=s.stage-delay;if(age<0)continue;
+  const base=clamp(MAP_OBJECTS[o.type]?.[1]||25,12,70),rx=base*.65+24+age*12,ry=base*.42+12+age*6,off=base*.7+rx*.50;
+  const x=clamp(o.x+co*off,M+8,d.w-M-8),y=clamp(o.y+si*off,M+8,d.h-M-8);
+  const p={x,y,rx,ry,a,co,si};s.patches.push(p);
+  const ex=Math.hypot(rx*co,ry*si),ey=Math.hypot(rx*si,ry*co);
+  for(let cy=Math.floor((y-ey)/SV79_SNOW_CELL);cy<=Math.floor((y+ey)/SV79_SNOW_CELL);cy++)for(let cx=Math.floor((x-ex)/SV79_SNOW_CELL);cx<=Math.floor((x+ex)/SV79_SNOW_CELL);cx++){
+   const k=cx+cy*65536;let b=s.grid.get(k);if(!b)s.grid.set(k,b=[]);b.push(p);
+  }
+ }
+}
+function sv79SnowTick(r,dt){
+ if(!r?.map)return;const m=r.map,w=svWeather();
+ if(w!=='blizzard'&&w!=='snow'){r.sv79Snow=null;return;}
+ let s=r.sv79Snow;
+ if(!s||s.map!==m){r.sv79Snow=null;if(w!=='blizzard'||m.builtin)return;s=r.sv79Snow={map:m,stage:0,elapsed:0,hour:r.hour};sv79SnowRebuild(r,s);}
+ const dh=((r.hour-s.hour)%24+24)%24;s.hour=r.hour;
+ if(w==='blizzard'&&s.stage<SV79_SNOW_MAX_STAGE){s.elapsed+=Math.max(dt,dh*120);const n=Math.min(SV79_SNOW_MAX_STAGE-s.stage,Math.floor((s.elapsed+1e-7)/30));if(n){s.elapsed=Math.max(0,s.elapsed-n*30);s.stage+=n;sv79SnowRebuild(r,s);}}
+ if(s.offset!==(m.v34Offset||0))sv79SnowRebuild(r,s);
+}
+function sv79SnowAt(m,x,y){
+ const s=customRun?.sv79Snow;if(!s||s.map!==m)return false;
+ const b=s.grid.get(Math.floor(x/SV79_SNOW_CELL)+Math.floor(y/SV79_SNOW_CELL)*65536);if(!b)return false;
+ for(const p of b){const dx=x-p.x,dy=y-p.y,u=(dx*p.co+dy*p.si)/p.rx,v=(-dx*p.si+dy*p.co)/p.ry;if(u*u+v*v<=1)return true;}return false;
+}
+let sv79SnowSprite=null;
+function sv79SnowTexture(){
+ if(sv79SnowSprite)return sv79SnowSprite;
+ const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d'),grad=g.createRadialGradient(64,64,5,64,64,64);
+ grad.addColorStop(0,'#f0f6fb');grad.addColorStop(.62,'#d3e1e9');grad.addColorStop(.86,'#bfcfdbe0');grad.addColorStop(1,'#cedde500');g.fillStyle=grad;g.fillRect(0,0,128,128);
+ return sv79SnowSprite=c;
+}
+function sv79DrawSnow(g){
+ const s=customRun?.sv79Snow;if(!s?.patches.length)return;const sprite=sv79SnowTexture(),span=Math.hypot(view.w,view.h)/(2*view.s)+200;
+ g.save();g.beginPath();g.rect(M,M,W-2*M,H-2*M);g.clip();
+ for(const p of s.patches){const dx=p.x-view.cx,dy=p.y-view.cy;if(dx*dx+dy*dy>span*span)continue;g.save();g.translate(p.x,p.y);g.rotate(p.a);g.drawImage(sprite,-p.rx,-p.ry,p.rx*2,p.ry*2);g.restore();}g.restore();
+}
+let sv79FogSprite=null;
+function sv79FogTexture(){if(sv79FogSprite)return sv79FogSprite;const c=document.createElement('canvas');c.width=c.height=128;const q=c.getContext('2d'),h=q.createRadialGradient(64,64,15,64,64,64);h.addColorStop(0,'rgba(191,211,222,0)');h.addColorStop(.40,'rgba(191,211,222,0)');h.addColorStop(.66,'rgba(191,211,222,.65)');h.addColorStop(1,'rgba(191,211,222,.95)');q.fillStyle=h;q.fillRect(0,0,128,128);return sv79FogSprite=c;}
+function sv79BlizzardAir(g,now,dark){
+ const w=view.w,h=view.h,t=now/1000,wind=customRun.sv29Wind,a=wind?.a||0,strength=wind?.strength??.6,vx=Math.cos(a)*(.08+strength*.16),vy=Math.sin(a)*(.08+strength*.16)+.075;
+ g.save();g.fillStyle='rgba(191,211,222,'+(.38-.16*dark)+')';g.fillRect(0,0,w,h);g.globalAlpha=1-dark*.48;g.drawImage(sv79FogTexture(),0,0,w,h);g.fillStyle='#f0f6fa';
+ const count=Math.min(svRainDrops.length,Math.ceil(w*h/1000),850);
+ for(let bucket=0;bucket<3;bucket++){g.globalAlpha=(.24+bucket*.16)*(1-dark*.4);g.beginPath();for(let i=bucket;i<count;i+=3){const p=svRainDrops[i],x=((p.x+t*p.v*vx)%1+1)%1*w,y=((p.y+t*p.v*vy)%1+1)%1*h,rad=1+p.phase*1.7;g.moveTo(x+rad,y);g.arc(x,y,rad,0,TAU);}g.fill();}g.restore();
+}
+const SV79_WEATHER_NAMES={clear:'Ясно',rain:'Дождь',storm:'Гроза',snow:'Снег',fog:'Туман',heat:'Жара',blizzard:'Метель'};
+const SV79_WIND_NAMES=['Восток →','Юго-восток ↘','Юг ↓','Юго-запад ↙','Запад ←','Северо-запад ↖','Север ↑','Северо-восток ↗'];
+function sv79WeatherMenu(r){
+ csText('Погода: '+SV79_WEATHER_NAMES[svWeather()]);for(const [w,label] of Object.entries(SV79_WEATHER_NAMES))csButton((r.svRangeWeather===w?'✓ ':'')+label,()=>{r.svRangeWeather=w;r.v33WeatherWeights={[w]:1};sv79SnowTick(r,0);showCustomService();});
+ csButton('Автоматическая погода',()=>{r.svRangeWeather=null;r.v33WeatherWeights={[svWeather()]:1};sv79SnowTick(r,0);showCustomService();});
+ csText('Направление, куда дует ветер');for(let i=0;i<8;i++){const a=i*Math.PI/4;csButton((r.svRangeWind===a?'✓ ':'')+SV79_WIND_NAMES[i],()=>{r.svRangeWind=a;const wind=r.sv29Wind??(r.sv29Wind={timer:20});wind.a=wind.target=a;wind.strength=wind.nextStrength=1;if(r.sv79Snow)sv79SnowRebuild(r,r.sv79Snow);showCustomService();});}
+ csButton('Автоматический ветер',()=>{r.svRangeWind=null;showCustomService();});
 }

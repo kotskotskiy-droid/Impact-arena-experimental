@@ -40,7 +40,7 @@ function survTarget(c,d,slot='roof'){
   if(v===c||!v.alive||!svHostile(c,v)||!defer&&c!==player&&!v33BotCanFireAt(c,v))continue;
   const origin=slot==='window'?svMuzzle(c,slot,d,Math.atan2(v.y-c.y,v.x-c.x)):m,dx=v.x-origin.x,dy=v.y-origin.y,dist=Math.hypot(dx,dy),bearing=Math.atan2(dy,dx),base=d.id==='tankTurret'?(c.turretA??c.a):slot==='trunkWeapon'?c.a+Math.PI:slot==='window'?c.a+Math.round(angleDiff(bearing,c.a)/(Math.PI/2))*Math.PI/2:c.a,err=angleDiff(bearing,base);
   const cone=d.id==='tankTurret'?Math.PI:slot==='window'?Math.PI/4+.10:slot==='trunkWeapon'?.70:d.id==='rocket'?1.15:d.area?Math.PI:d.id==='rail'?.055:Math.max(.13,d.spread||0)+.10+aim*1.3;
-  if(dist>range||Math.abs(err)>cone||defer&&c!==player&&!v33BotCanFireAt(c,v)||survLineBlocked(origin.x,origin.y,v.x,v.y))continue;
+  if(dist>range*sv79Detection()||Math.abs(err)>cone||defer&&c!==player&&!v33BotCanFireAt(c,v)||survLineBlocked(origin.x,origin.y,v.x,v.y))continue;
   const score=dist+Math.abs(err)*200;if(!best||score<best.score)best={v,err,dist,score,base,bearing};
  }return best;
 }
@@ -88,13 +88,13 @@ function survFire(c,slot,dt,held){
  const target=c.v33Accidental?null:d.id==='flareGun'&&!cars.some(v=>v!==c&&v.alive&&v.alert&&svHostile(v,c)&&Math.hypot(v.x-c.x,v.y-c.y)<340)?null:survTarget(c,d,slot),sight=survGet(c,'sight'),powered=bat?.charge>0,assisted=c===player&&settings.survAutoFire,angle=(target?.base??(slot==='trunkWeapon'?c.a+Math.PI:slot==='window'?c.a-Math.PI/2:c.a))+(target&&d.id!=='rail'?(slot==='window'?target.err*.75:d.id==='rocket'||slot==='trunkWeapon'||assisted||c!==player?target.err:clamp(target.err,-(powered?sight?.aim||0:0)*2-.04,(powered?sight?.aim||0:0)*2+.04)):0);
  if(target){target.v.targetedUntil=clock+.35;target.v.targetedBy=c;}
  let spread=d.spread*(slot==='window'?1/.60:slot==='trunkWeapon'?1/(Math.abs(c.lastSteer||0)>.1||Math.abs(c.slip||0)>.18?.25:.41):1)*(1-(powered?(sight?.accuracy||0)*(1+(bd?.signal||0)):0));if(target&&survGet(target.v,'locator')?.jam&&Math.abs(angleDiff(Math.atan2(c.y-target.v.y,c.x-target.v.x),target.v.a))>Math.PI*.66)spread*=1.25;
- if(c.v33Accidental)spread=Math.PI;const {x,y}=svMuzzle(c,slot,d,target?.bearing);
+ spread*=sv79AccuracySpread();if(svWeather()==='blizzard'&&d.id==='rail')spread=Math.max(spread,.025);if(c.v33Accidental)spread=Math.PI;const {x,y}=svMuzzle(c,slot,d,target?.bearing);
  if(d.id==='flareGun'&&!target&&cars.some(v=>v!==c&&v.alive&&v.alert&&svHostile(v,c)&&Math.hypot(v.x-c.x,v.y-c.y)<340))return;
  if(d.mag!=null)item.ammo=Math.max(0,item.ammo-(d.flame?d.delay:1));if(d.energy)bat.charge=Math.max(0,bat.charge-d.energy);
  st.cool=d.delay*(d.id==='rail'&&bat?.id==='zbsBat'?.78:d.spin?1/Math.max(.09,st.spin*st.spin):1);st.charge=0;
  c.sv29CriticalFire=['rail','lightning'].includes(d.id)&&c.sv29Charged?.6:0;if(c.sv29CriticalFire)c.sv29Charged=false;
- if(d.id==='flareGun'){sv32FireFlare(c,target,angle,x,y);}else if(d.id==='tankTurret'){sv25Shell(c,c.turretA??c.a,target?.v);}else if(d.id==='rocket'){survFx.push({type:'flash',x,y,r:105,life:.10,max:.10,owner:c});survShots.push({type:'rocket',c,x,y,a:angle,v:280,life:2.3,d,target:target?.v});}
- else if(d.flame){survFx.push({type:'flame',x,y,a:angle,range:d.range,life:.24,max:.24,owner:c});for(const v of cars){if(v===c||!v.alive)continue;let dx=v.x-x,dy=v.y-y;if(Math.hypot(dx,dy)<d.range&&Math.abs(angleDiff(Math.atan2(dy,dx),angle))<d.spread+.16&&!survLineBlocked(x,y,v.x,v.y)){v.burn=10;v.burnSource=c;v.flameUntil=clock+.27;}}}
+ if(d.id==='flareGun'){sv32FireFlare(c,target,angle+(target&&svWeather()==='blizzard'?svRand(-.12,.12)*sv79AccuracySpread():0),x,y);}else if(d.id==='tankTurret'){sv25Shell(c,c.turretA??c.a,target?.v);}else if(d.id==='rocket'){survFx.push({type:'flash',x,y,r:105,life:.10,max:.10,owner:c});survShots.push({type:'rocket',c,x,y,a:angle+(svWeather()==='blizzard'?svRand(-.12,.12)*sv79AccuracySpread():0),v:280,life:2.3,d,target:target?.v});}
+ else if(d.flame){const flameAngle=angle+(svWeather()==='blizzard'?svRand(-.12,.12)*sv79AccuracySpread():0);survFx.push({type:'flame',x,y,a:flameAngle,range:d.range,life:.24,max:.24,owner:c});for(const v of cars){if(v===c||!v.alive)continue;let dx=v.x-x,dy=v.y-y;if(Math.hypot(dx,dy)<d.range&&Math.abs(angleDiff(Math.atan2(dy,dx),flameAngle))<d.spread+.16&&!survLineBlocked(x,y,v.x,v.y)){v.burn=10;v.burnSource=c;v.flameUntil=clock+.27;}}}
  else if(d.area){sv29Lightning(c,d,bd,bat);}
  else {survFx.push({type:'muzzle',x,y,a:angle,life:.115,max:.115,big:!!d.pellets||d.id==='sniper',owner:c});for(let i=0;i<(d.pellets||1);i++)survTrace(c,x,y,angle+(iaGameRand()-.5)*2*spread,d,slot);}
  c.sv29CriticalFire=0;c.sv32ShotUntil=clock+.8;survSound(d.id,x,y);
@@ -111,7 +111,7 @@ function survCombatTick(dt,control={}){
    p.x=q.x;p.y=q.y;p.travel+=q.distance;p.remaining-=step;p.life-=dt;
    if(q.exposedDriver){sv29PushHit();p.life=0;}else if(q.person){sv25HitPerson(q.person,p.damage);p.life=0;}else if(q.hit){if(q.hit.tanker)sv25TankerHit(q.hit,p,q);else survWeaponDamage(p.c,q.hit,p.damage,q);spark(q.x,q.y,p.pellet?1:3,'#e9b174',36);p.life=0;}else if(q.wall){sv25PropHit(q.wallObject,p.damage);spark(q.x,q.y,2,'#d8bc8f',32);p.life=0;}else if(p.remaining<=0)p.life=0;continue;
   }
-  if(p.target?.alive)p.a+=clamp(angleDiff(Math.atan2(p.target.y-p.y,p.target.x-p.x),p.a),-dt*4,dt*4);
+  if(p.target?.alive)p.a+=clamp(angleDiff(Math.atan2(p.target.y-p.y,p.target.x-p.x),p.a),-dt*4*sv79Detection(),dt*4*sv79Detection());
   const q=survSegment(p.c,p.x,p.y,p.a,p.v*dt);p.x=q.x;p.y=q.y;p.life-=dt;
   if(q.hit||q.wall||p.life<=0){if(q.wall)sv25PropHit(q.wallObject,p.d.damage);for(const v of cars)if(v!==p.c&&v.alive&&Math.hypot(v.x-p.x,v.y-p.y)<65)survWeaponDamage(p.c,v,p.d.damage*(1-Math.hypot(v.x-p.x,v.y-p.y)/100),p);spark(p.x,p.y,24,'#ff9c42',170);survFx.push({type:'flash',x:p.x,y:p.y,r:150,life:.22,max:.22});p.life=0;}else if(iaVfxRand()<.25)smoke(p.x-Math.cos(p.a)*4,p.y-Math.sin(p.a)*4);
  }

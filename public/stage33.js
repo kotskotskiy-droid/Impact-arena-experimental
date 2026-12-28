@@ -34,10 +34,10 @@ function v33SettingsUI(){
  v33ApplySettings();
 }
 // Weather is a continuous mixture, even while weather events keep discrete identities.
-const V33_WEATHERS=['clear','rain','storm','snow','fog','heat'];
+const V33_WEATHERS=['clear','rain','storm','snow','fog','heat','blizzard'];
 function v33WeatherWeights(){const w=svWeather();return customRun?.v33WeatherWeights||{[w]:1};}
-function v33WeatherVision(){const rates={clear:1,rain:.90,storm:.83,snow:.95,fog:.85,heat:1};let f=0;for(const [key,value] of Object.entries(v33WeatherWeights()))f+=(rates[key]??1)*value;return f||1;}
-function v33WeatherGrip(t,s,w){let f=0;for(const [key,value] of Object.entries(v33WeatherWeights()))f+=svTireGrip(t,s,key)*value;return f||svTireGrip(t,s,w);}
+function v33WeatherVision(){if(svWeather()==='blizzard')return .4;const rates={clear:1,rain:.90,storm:.83,snow:.95,fog:.85,heat:1,blizzard:.4};let f=0;for(const [key,value] of Object.entries(v33WeatherWeights()))f+=(rates[key]??1)*value;return f||1;}
+function v33WeatherGrip(t,s,w){if(w==='blizzard'&&s==='snow')return svTireGrip(t,s,w);let f=0;for(const [key,value] of Object.entries(v33WeatherWeights()))f+=svTireGrip(t,s,key)*value;return f||svTireGrip(t,s,w);}
 function v33Smooth(x){x=clamp(x,0,1);return x*x*(3-2*x);}
 const SV_DUSK=18.3;
 function svNightNumberInitial(hour){return hour>=SV_DUSK||hour<7?1:0;}
@@ -52,7 +52,7 @@ function v33Atmosphere(g,now){
  sv32NightMask(q,g,scale,dark>.01,flash);if(dark>.01&&v33MoonNight(r)){g.fillStyle='rgba(76,116,190,'+(.04*dark)+')';g.fillRect(0,0,view.w,view.h);}
  const twilight=v33Twilight();if(twilight>.01){const glow=g.createLinearGradient(0,0,view.w,view.h);glow.addColorStop(0,'rgba(255,159,83,'+(.19*twilight)+')');glow.addColorStop(1,'rgba(79,101,182,'+(.15*twilight)+')');g.fillStyle=glow;g.fillRect(0,0,view.w,view.h);}
  if(weights.fog>.001){g.fillStyle='rgba(160,176,183,'+weights.fog*(.34-.12*dark)+')';g.fillRect(0,0,view.w,view.h);}
- const rain=(weights.rain||0)+(weights.storm||0),snow=weights.snow||0,storm=weights.storm||0,t=now/1000;
+ const rain=(weights.rain||0)+(weights.storm||0),snow=svWeather()==='blizzard'?0:weights.snow||0,storm=weights.storm||0,t=now/1000;
  if(iaOptWeather){
  if(rain>.005){g.save();g.fillStyle='rgba(93,119,138,'+rain*(.10-.04*dark)+')';g.fillRect(0,0,view.w,view.h);const count=Math.min(svRainDrops.length,Math.ceil(view.w*view.h/1900*(1+storm*.7))),wind=r.sv29Wind,vx=-.115+(wind?.strength||0)*.05*Math.cos(wind?.a||0),vw=view.w,vh=view.h,shade=1-dark*.35;g.strokeStyle='#d2e5f2';for(let i=0;i<count;i++){const p=svRainDrops[i],x=((p.x+t*p.v*vx)%1+1)%1*vw,y=(p.y+t*p.v*.63)%1*vh;g.globalAlpha=rain*p.a*shade;g.lineWidth=.45+p.phase*.45;g.beginPath();g.moveTo(x,y);g.lineTo(x-3-p.len*.35,y+7+p.len*.75+storm*6);g.stroke();}g.restore();}
  if(snow>.005){g.save();const count=Math.min(500,Math.ceil(view.w*view.h/2300)),vw=view.w,vh=view.h,shade=1-dark*.45;g.fillStyle='#eef4f8';for(let i=0;i<count;i++){const p=svRainDrops[i],x=((p.x+t*p.v*.013)%1+1)%1*vw+Math.sin(t+p.phase*TAU)*7,y=(p.y+t*p.v*.035)%1*vh;g.globalAlpha=snow*p.a*shade;g.beginPath();g.arc(x,y,.8+p.phase*1.9,0,TAU);g.fill();}g.restore();}
@@ -60,6 +60,7 @@ function v33Atmosphere(g,now){
  if(rain>.005){g.save();g.fillStyle='rgba(93,119,138,'+rain*(.10-.04*dark)+')';g.fillRect(0,0,view.w,view.h);const count=Math.min(svRainDrops.length,Math.ceil(view.w*view.h/1900*(1+storm*.7))),wind=r.sv29Wind;for(let i=0;i<count;i++){const p=svRainDrops[i],x=((p.x+t*p.v*(-.115+(wind?.strength||0)*.05*Math.cos(wind?.a||0)))%1+1)%1*view.w,y=(p.y+t*p.v*.63)%1*view.h;g.globalAlpha=rain*p.a*(1-dark*.35);g.strokeStyle='#d2e5f2';g.lineWidth=.45+p.phase*.45;g.beginPath();g.moveTo(x,y);g.lineTo(x-3-p.len*.35,y+7+p.len*.75+storm*6);g.stroke();}g.restore();}
  if(snow>.005){g.save();const count=Math.min(500,Math.ceil(view.w*view.h/2300));for(let i=0;i<count;i++){const p=svRainDrops[i],x=((p.x+t*p.v*.013)%1+1)%1*view.w+Math.sin(t+p.phase*TAU)*7,y=(p.y+t*p.v*.035)%1*view.h;g.globalAlpha=snow*p.a*(1-dark*.45);g.fillStyle='#eef4f8';g.beginPath();g.arc(x,y,.8+p.phase*1.9,0,TAU);g.fill();}g.restore();}
  }
+ if(svWeather()==='blizzard')sv79BlizzardAir(g,now,dark);
  if(flash>0){g.fillStyle='rgba(215,232,255,'+flash*.16+')';g.fillRect(0,0,view.w,view.h);}
 }
 function v33WeaponFactor(c,attacker){return .9*.96*(c!==player&&attacker&&attacker!==player&&c.faction&&c.faction===attacker.faction? .5:1);}
@@ -273,7 +274,7 @@ function v33SafeControl(c,cc,dt){
  if(c.v33BlindUntil>clock){cc.gas=0;cc.brake=u>5?.65:0;}
 }
 function v33EntryProtected(v,c){return v===player&&customRun?.survival&&customRun.root!==SURV_RANGE&&((customRun.v33GraceUntil||0)>clock||c?.v33Ambush&&Math.hypot(c.x-player.spawn.x,c.y-player.spawn.y)<50*SV32_M);}
-function v33BotCanFireAt(c,v){if(c.v33BlindUntil>clock||v33EntryProtected(v,c)||c.v33AmbushWaiting)return false;if(customRun?.root===SURV_RANGE&&!c.faction)return true;return svCanSee(c,v);}
+function v33BotCanFireAt(c,v){if(c.v33BlindUntil>clock||v33EntryProtected(v,c)||c.v33AmbushWaiting)return false;if(customRun?.root===SURV_RANGE&&!c.faction&&svWeather()!=='blizzard')return true;return svCanSee(c,v);}
 function v33FireClear(c,v){if(!c.faction)return true;const dx=v.x-c.x,dy=v.y-c.y,d=Math.hypot(dx,dy);if(d<1)return false;return !cars.some(a=>a!==c&&a!==v&&a.alive&&a.faction===c.faction&&((a.x-c.x)*dx+(a.y-c.y)*dy)/d>d*.07&&((a.x-c.x)*dx+(a.y-c.y)*dy)/d<d&&Math.abs((a.x-c.x)*dy-(a.y-c.y)*dx)/d<a.spec.width*.64+7);}
 // Conservative spawn clearance, independent of the collision broad phase.
 function v33SpawnClear(x,y,radius,ignore=null){
@@ -324,7 +325,7 @@ function v33Tactics(c,dt){
 function v33LitByLight(c){
  // Lazy call at the original point of use; earlier bots may fire and mutate the world.
  const lights=sv32Lights();for(let i=0;i<lights.length;i++){const l=lights[i],dx=c.x-l.x,dy=c.y-l.y,d=Math.hypot(dx,dy);
-  if(!(d>20&&d<l.r)||l.owner===c)continue;
+  if(!(d>20&&d<l.r*sv79Detection())||l.owner===c)continue;
   const col=l.color;if(col!=='#eaf5ff'&&col!=='#eefaff'&&col!=='#ffe28a'&&col!=='#e9f7ff'&&col!=='#ffd25a'&&col!=='#ff2724')continue;
   if(Math.abs(angleDiff(Math.atan2(dy,dx),l.a))<l.arc*.8&&v34Clear(l.x,l.y,c.x,c.y,l.owner,c))return true;
  }return false;
@@ -333,10 +334,10 @@ function v33WorldTick(r,dt){
  const w=svWeather();r.v33WeatherWeights??={[w]:1};let sum=0;for(const k of V33_WEATHERS){const x=lerp(r.v33WeatherWeights[k]||0,k===w?1:0,1-Math.exp(-dt/3));r.v33WeatherWeights[k]=x;sum+=x;}if(sum>0)for(const k of V33_WEATHERS)r.v33WeatherWeights[k]/=sum;
  player.spawnShield=Math.max(0,(r.v33GraceUntil||0)-clock);
  if((r.v33PerceptionAt||0)>clock)return;r.v33PerceptionAt=clock+.13;const dark=v33Darkness(),p=player;
- for(const c of cars){if(c===p||!c.alive||!c.faction||c.bossTank)continue;const last=c.v33Lit||false,dist=Math.hypot(c.x-p.x,c.y-p.y),lit=dark>.55&&(iaOptNav?v33LitByLight(c):sv32Lights().some(l=>{const dx=c.x-l.x,dy=c.y-l.y;return Math.hypot(dx,dy)>20&&Math.hypot(dx,dy)<l.r&&l.owner!==c&&['#eaf5ff','#eefaff','#ffe28a','#e9f7ff','#ffd25a','#ff2724'].includes(l.color)&&Math.abs(angleDiff(Math.atan2(dy,dx),l.a))<l.arc*.8&&v34Clear(l.x,l.y,c.x,c.y,l.owner,c);}));
+ for(const c of cars){if(c===p||!c.alive||!c.faction||c.bossTank)continue;const last=c.v33Lit||false,dist=Math.hypot(c.x-p.x,c.y-p.y),lit=dark>.55&&(iaOptNav?v33LitByLight(c):sv32Lights().some(l=>{const dx=c.x-l.x,dy=c.y-l.y;return Math.hypot(dx,dy)>20&&Math.hypot(dx,dy)<l.r*sv79Detection()&&l.owner!==c&&['#eaf5ff','#eefaff','#ffe28a','#e9f7ff','#ffd25a','#ff2724'].includes(l.color)&&Math.abs(angleDiff(Math.atan2(dy,dx),l.a))<l.arc*.8&&v34Clear(l.x,l.y,c.x,c.y,l.owner,c);}));
  if(dark>.55&&!lit&&c.lightsOff)c.v33Adapted=(c.v33Adapted||0)+.13;else if(!lit)c.v33Adapted=Math.max(0,(c.v33Adapted||0)-.13);
  if(lit&&!last&&c.v33Adapted>2){c.v33BlindUntil=clock+.5;c.v33Adapted=0;}
- c.v33Lit=lit;const surprise=(lit&&!last&&dist<300&&p.sv32RevUntil>clock)||(p.sv32ShotUntil>clock&&dist<260&&!c.alert)||(p.sv32RevUntil>clock&&dist<200&&!c.alert&&sv32SoundFactor(c.x,c.y,p.x,p.y)>.5);
+ c.v33Lit=lit;const surprise=(lit&&!last&&dist<300*sv79Detection()&&p.sv32RevUntil>clock)||(p.sv32ShotUntil>clock&&dist<260*sv79Detection()&&!c.alert)||(p.sv32RevUntil>clock&&dist<200*sv79Detection()&&!c.alert&&sv32SoundFactor(c.x,c.y,p.x,p.y)>.5);
  if(surprise&&!c.alert&&dark>.40&&clock>(c.v33PanicCooldown||0)&&iaGameRand()<.55){c.v33PanicCooldown=clock+9;c.v33PanicUntil=clock+.7+iaGameRand()*.6;c.v33PanicAction=svPick(['freeze','reverse','mistake','shot']);if(c.v33PanicAction==='shot'&&!(c.v33BlindUntil>clock)){const slot=['left','right','window'].find(s=>survGet(c,s)?.range);if(slot){c.v33Accidental=true;survFire(c,slot,.15,true);c.v33Accidental=false;}}}
  }
 }

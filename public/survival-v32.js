@@ -93,7 +93,7 @@ function sv32Sight(c,x,y,lightRequired=true){
 }
 function sv32GroundLights(g){v34GroundLights(g);}
 function sv32NightMask(q,g,scale,night,flash){v34NightMask(q,g,scale,night,flash);}
-function sv32SeesLight(c,v){if(v33Darkness()<.2||(v.lightsOff&&!svBarOn(v)&&!svSearchOn(v))||!v.alive||Math.hypot(v.x-c.x,v.y-c.y)>v33LightNotice(v))return false;for(const l of sv32Emitters(v)){for(const t of [.40,.72,.92]){const x=l.x+Math.cos(l.a)*l.r*t,y=l.y+Math.sin(l.a)*l.r*t;if(Math.hypot(c.x-x,c.y-y)<260&&v34Clear(l.x,l.y,x,y,v)&&v34Clear(c.x,c.y,x,y,c))return true;}}return false;}
+function sv32SeesLight(c,v){if(v33Darkness()<.2||(v.lightsOff&&!svBarOn(v)&&!svSearchOn(v))||!v.alive||Math.hypot(v.x-c.x,v.y-c.y)>v33LightNotice(v))return false;for(const l of sv32Emitters(v)){for(const t of [.40,.72,.92]){const x=l.x+Math.cos(l.a)*l.r*t,y=l.y+Math.sin(l.a)*l.r*t;if(Math.hypot(c.x-x,c.y-y)<260*sv79Detection()&&v34Clear(l.x,l.y,x,y,v)&&v34Clear(c.x,c.y,x,y,c))return true;}}return false;}
 function sv32SoundFactor(x,y,tx,ty){const dx=tx-x,dy=ty-y,d=Math.hypot(dx,dy);if(d<1)return 1;
  if(!iaOptCombat)return obstacles.some(o=>o.object?.type==='tree'&&svRayHit(o,x,y,dx/d,dy/d,d,true)<d)? .34:1;
  const ux=dx/d,uy=dy/d,minX=Math.min(x,tx),maxX=Math.max(x,tx),minY=Math.min(y,ty),maxY=Math.max(y,ty);
@@ -172,7 +172,7 @@ function svFearTunnelTick(){
 }
 function sv32Fear(c,dt){
  const p=player;if(c.sv32Chupa||c.bossTank||c.sv32Bigfoot||c.tanker||c.storyParked||c.faction==='wander'||customRun.root===SURV_RANGE)return null;
- if(c.svFearRage){const v=c.svFearRage;if(v.alive&&!v.sv32Gone&&cars.includes(v)&&!v33EntryProtected(v,c))return svFearFight(c,v,dt);c.svFearRage=null;c.sv32FearRolled=false;}
+ if(c.svFearRage){const v=c.svFearRage;if(v.alive&&!v.sv32Gone&&!v33EntryProtected(v,c))return svFearFight(c,v,dt);c.svFearRage=null;c.sv32FearRolled=false;}
  if(!c.sv32Scared){
   if(!c.alert)return null;let n=0;for(const v of cars)if(v!==p&&v.alive&&v.alert&&svHostile(v,p)&&Math.hypot(v.x-p.x,v.y-p.y)<430)n++;
   const b=sv32Brut(p),dist=Math.hypot(c.x-p.x,c.y-p.y);if(n>=3||dist>460){c.sv32FearRolled=false;return null;}if(b<120||n===2&&b<130)return null;

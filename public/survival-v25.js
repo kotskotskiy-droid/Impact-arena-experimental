@@ -4,9 +4,9 @@
 // climate for this run. Opposite extremes require at least one intervening
 // territory, even if the weather has already returned to clear.
 const SV25_WEATHER_POOL=['clear','clear','rain','storm','snow','heat'];
-function sv25Extreme(w){return w==='snow'||w==='heat';}
+function sv25Extreme(w){return w==='snow'||w==='blizzard'||w==='heat';}
 function sv25WeatherAllowed(r,w){
- if(!SV25_WEATHER_POOL.includes(w))return false;if(!sv25Extreme(w)||!r?.id)return true;
+ if(w==='blizzard')w='snow';if(!SV25_WEATHER_POOL.includes(w))return false;if(!sv25Extreme(w)||!r?.id)return true;
  const history=r.sv25ClimateMaps,opposite=w==='snow'?'heat':'snow';
  if(history?.[r.id]===opposite||history?.[r.sv25ClimatePrevious]===opposite)return false;
  if(r.sv25ClimateLast===opposite&&(r.sv25ClimateVisit||0)-(r.sv25ClimateLastVisit||0)<2)return false;
@@ -15,12 +15,12 @@ function sv25WeatherAllowed(r,w){
 }
 function sv25NextWeather(r=customRun){return svPick(SV25_WEATHER_POOL.filter(w=>sv25WeatherAllowed(r,w)));}
 function sv25RecordExtreme(r,w){
- if(!r.id||!sv25Extreme(w))return;
+ if(!r.id||!sv25Extreme(w))return;if(w==='blizzard')w='snow';if(w==='snow')r.sv25SnowThisVisit=true;
  (r.sv25ClimateMaps??=Object.create(null))[r.id]=w;r.sv25ClimateLast=w;r.sv25ClimateLastVisit=r.sv25ClimateVisit||1;
 }
 function sv25ClimateEnter(r){
  if(r.sv25ClimateMap===r.id)return;
- const previous=r.sv25ClimateMap;r.sv25ClimatePrevious=previous;r.sv25ClimateMap=r.id;r.sv25ClimateVisit=(r.sv25ClimateVisit||0)+1;
+ const previous=r.sv25ClimateMap;r.sv25SnowPreviousVisit=!!(previous&&r.sv25SnowThisVisit);r.sv25SnowThisVisit=false;r.sv25ClimatePrevious=previous;r.sv25ClimateMap=r.id;r.sv25ClimateVisit=(r.sv25ClimateVisit||0)+1;
  // Leave extreme precipitation/heat behind when travelling. A compatible
  // weather event can still start later in the new territory.
  if((previous&&sv25Extreme(r.weather))||(r.weather!=='fog'&&!sv25WeatherAllowed(r,r.weather)))r.weather='clear';
@@ -30,7 +30,7 @@ function sv25ClimateEnter(r){
 }
 function sv25WeatherRoll(r){
  const w=sv25WeatherAllowed(r,r.nextWeather)?r.nextWeather:sv25NextWeather(r);
- r.weather=w;sv25RecordExtreme(r,w);r.nextWeather=sv25NextWeather(r);r.weatherTimer=svRand(100,190);
+ r.weather=w==='snow'&&r.sv25SnowPreviousVisit?'blizzard':w;sv25RecordExtreme(r,r.weather);r.nextWeather=sv25NextWeather(r);r.weatherTimer=svRand(100,190);
 }
 function sv25WeatherTick(r){
  if(r.hour<(r.lastHour??r.hour)){r.wetYesterday=!!r.wetDay;r.wetDay=false;r.morningRolled=false;}
@@ -41,7 +41,7 @@ function sv25WeatherTick(r){
   if(!morning){r.weather='clear';r.nextWeather=sv25NextWeather(r);r.weatherTimer=svRand(100,190);}
   else r.weatherTimer=Math.min(r.weatherTimer,(9-r.hour)*120);
  }
- if(morning&&!r.morningRolled){
+ if(morning&&!r.morningRolled&&r.weather!=='blizzard'){
   r.morningRolled=true;
   if(iaGameRand()<((r.wetYesterday||r.wetDay)?.65:.25)){r.weather='fog';r.weatherTimer=(9-r.hour)*120;r.nextWeather='clear';}
  }
@@ -110,7 +110,7 @@ function sv25Enter(m,saved){if(saved)return;
 }
 function sv25BossHide(c,dt){const boss=cars.find(v=>v.bossTank&&v.alive);if(!boss||c===boss||!c.faction)return false;const a=Math.atan2(c.y-boss.y,c.x-boss.x),d=Math.hypot(c.x-boss.x,c.y-boss.y);c.alert=false;c.lightsOff=true;c.hideControl=d>500&&svRayBlocked(boss.x,boss.y,c.x,c.y)?{gas:0,brake:.4,steer:0}:botSteer(c,clamp(c.x+Math.cos(a)*300,M+45,W-M-45),clamp(c.y+Math.sin(a)*300,M+45,H-M-45),dt,{speed:165,avoidCars:true});return true;}
 function sv25TankDrive(c,dt){const target=player,angle=Math.atan2(target.y-c.y,target.x-c.x),d=Math.hypot(target.x-c.x,target.y-c.y);c.a+=clamp(angleDiff(angle,c.a),-dt*.75,dt*.75);const speed=d<120?0:45/SPEED_KMH;const targetV=Math.abs(angleDiff(angle,c.a))<.6?speed:0;const n=lerp(Math.hypot(c.vx,c.vy),targetV,1-Math.exp(-dt*1.5));c.vx=Math.cos(c.a)*n;c.vy=Math.sin(c.a)*n;c.x+=c.vx*dt;c.y+=c.vy*dt;}
-function sv25Shell(c,a,target){const aim=target?Math.atan2(target.y-c.y,target.x-c.x):a,heading=a+clamp(angleDiff(aim,a)*.5,-.4,.4)+svRand(-.10,.10),x=c.x+Math.cos(heading)*32,y=c.y+Math.sin(heading)*32;survFx.push({type:'flash',x,y,r:135,life:.12,max:.12,owner:c});survShots.push({type:'tankShell',c,x,y,a:heading,v:552.5,life:1.33/.85});survSound('rocket',x,y);}
+function sv25Shell(c,a,target){const aim=target?Math.atan2(target.y-c.y,target.x-c.x):a,heading=a+clamp(angleDiff(aim,a)*.5,-.4,.4)+svRand(-.10,.10)*sv79AccuracySpread(),x=c.x+Math.cos(heading)*32,y=c.y+Math.sin(heading)*32;survFx.push({type:'flash',x,y,r:135,life:.12,max:.12,owner:c});survShots.push({type:'tankShell',c,x,y,a:heading,v:552.5,life:1.33/.85});survSound('rocket',x,y);}
 function sv25ShellTick(p,dt){const q=survSegment(p.c,p.x,p.y,p.a,p.v*dt);p.x=q.x;p.y=q.y;p.life-=dt;if(q.hit||q.wall||q.person||p.life<=0){p.life=0;sv25Blast(p.x,p.y,p.c);if(q.wall)sv25PropHit(q.wallObject,60);}}
 function sv25Blast(x,y,owner){survFx.push({type:'flash',x,y,r:200,life:.26,max:.26});spark(x,y,55,'#ff9345',260);for(let i=0;i<10;i++)smoke(x+(-25+iaVfxRand()*50),y+(-25+iaVfxRand()*50));for(const c of cars){if(c===owner||!c.alive)continue;const d=Math.hypot(c.x-x,c.y-y)/12;if(d<=10)damage(c,60*(d<=5?1:1-(d-5)/5),owner,{x,y,weapon:true,tankBlast:true});if(d>=10&&d<=20)c.stunnedUntil=clock+1;}if(Math.hypot(player.x-x,player.y-y)<240)shake=9;}
 function sv25PropHit(o,n){if(!o||o.role!=='fuel'||o.destroyed)return;o.integrity=(o.integrity??100)-n;if(o.integrity<=0&&!o.explodeAt)o.explodeAt=clock+1.6;}
