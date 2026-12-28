@@ -77,7 +77,21 @@ function svCanSee(c,v){if(v33EntryProtected(v,c))return false;
  const angle=Math.atan2(dy,dx);if(!svNight()&&d>105&&Math.abs(angleDiff(angle,c.a))>1.9)return false;
  return svVisibility(c,v)||sv32SeesLight(c,v);
 }
-function svVisibleCars(){if(!customRun?.survival)return cars;const seen=customRun.seenCars??=new Map(),visible=[];for(const c of cars){if(c===player||svVisibility(player,c)){visible.push(c);if(c!==player)seen.set(c.id,{x:c.x,y:c.y,a:c.a,spec:c.spec,time:clock});}}return visible;}
+function svVisibleCars(nightTags=null){
+ if(!customRun?.survival)return cars;
+ const seen=customRun.seenCars??=new Map(),visible=[];
+ for(const c of cars){
+  let canSee;
+  if(nightTags){
+   // Same line and light checks as svVisibility; reuse the LOS result for HP.
+   const close=c===player||Math.hypot(c.x-player.x,c.y-player.y)<1,los=close||sv32Sight(player,c.x,c.y,false);
+   if(los)nightTags.push(c);
+   canSee=close||los&&sv32LightAt(c.x,c.y,player);
+  }else canSee=c===player||svVisibility(player,c);
+  if(canSee){visible.push(c);if(c!==player)seen.set(c.id,{x:c.x,y:c.y,a:c.a,spec:c.spec,time:clock});}
+ }
+ return visible;
+}
 function svGhosts(g,visible){const seen=customRun?.seenCars;if(!seen)return;for(const [id,p] of seen){if(visible.some(c=>c.id===id)||clock-p.time>1){if(clock-p.time>1)seen.delete(id);continue;}g.save();g.translate(p.x,p.y);g.rotate(p.a);g.globalAlpha=.5*(1-(clock-p.time));g.strokeStyle='#aac1c8';g.lineWidth=2;g.setLineDash([4,4]);g.strokeRect(-p.spec.length/2,-p.spec.width/2,p.spec.length,p.spec.width);g.restore();}}
 function svReveal(){
  const r=customRun,m=r.map;if(m.builtin||!view.w||!view.h)return;
