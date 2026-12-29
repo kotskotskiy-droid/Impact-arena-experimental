@@ -598,8 +598,12 @@ function render(now){
   if(now>toastUntil&&$('toast').style.opacity!=='0')$('toast').style.opacity=0;
   }finally{if(sightPass)v34EndPass();}
 }
+let iaRafId=null;
+function iaEnsureLoop(){if(iaRafId===null)iaRafId=requestAnimationFrame(loop);}
 function loop(now){
- readPad();if(typeof sv711LoadFrame==='function'&&sv711LoadFrame(now)){prev=performance.now();accum=0;requestAnimationFrame(loop);return;}const measure=iaPerfBeginFrame(now);let dt=Math.min(.05,Math.max(0,(now-prev)/1000));prev=now;
+ iaRafId=null;
+ if(typeof coopActive==="function"&&coopActive()){iaEnsureLoop();coopFrame(now);return;}
+ readPad();if(typeof sv711LoadFrame==='function'&&sv711LoadFrame(now)){prev=performance.now();accum=0;iaEnsureLoop();return;}const measure=iaPerfBeginFrame(now);let dt=Math.min(.05,Math.max(0,(now-prev)/1000));prev=now;
  accum+=dt*((typeof coopActive==="function"&&coopActive())||onlineSession||matchMode==='highway'&&highway?.intro?.time<highway?.intro?.duration?1:Math.max(1,Math.min(4,Number(settings.gameSpeed)||1.2)));
  let ticks=0,t=measure?performance.now():0,maxTick=0;
  while(accum>=1/60){const tickStart=measure?performance.now():0;update(1/60);if(measure)maxTick=Math.max(maxTick,performance.now()-tickStart);accum-=1/60;ticks++;}
@@ -608,6 +612,6 @@ function loop(now){
  const t2=measure?performance.now():0;
  gameAudioUpdate();if(typeof sv29Ambience==='function')sv29Ambience();updateMenuMusic();updateRaceMusic();
  if(measure)iaPerfEndFrame(now,t1-t,t2-t1,performance.now()-t2,ticks,maxTick);
- requestAnimationFrame(loop);
+ iaEnsureLoop();
 }
-newRound();openMenu('menu');window.addEventListener('DOMContentLoaded',()=>{prev=performance.now();requestAnimationFrame(loop);},{once:true});
+newRound();openMenu('menu');window.addEventListener('DOMContentLoaded',()=>{prev=performance.now();iaEnsureLoop();},{once:true});
