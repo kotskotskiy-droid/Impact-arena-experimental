@@ -4,6 +4,8 @@
 const CSV_GUEST=1000,CSV_CHUNK=10000,CSV_MAX_MAP=1000000,CSV_STATE_RATE=10,CSV_MOTION_RATE=30;
 const csvLoad=sv711Loading;
 function coopSurvActive(){return coopActive()&&coop.kind==='survival';}
+function csvIsPartner(c){return coopSurvActive()&&c!==player&&c?.coopHuman&&c.alive;}
+function csvPartnerVisible(c){return csvIsPartner(c)&&sv32Sight(player,c.x,c.y,false);}
 function csvHumans(){return [cars.find(c=>c.coopSlot===0),cars.find(c=>c.coopSlot===1)];}
 function csvJson(v){return JSON.parse(JSON.stringify(v,(k,x)=>k==='texture'||k==='factionTarget'||k==='targetedBy'||k==='burnSource'||k==='v33Nav'||k==='owner'&&x&&typeof x==='object'?undefined:x instanceof Set?Array.from(x):x instanceof Map?undefined:x));}
 function csvHash(str){let h=2166136261;for(let i=0;i<str.length;i++)h=Math.imul(h^str.charCodeAt(i),16777619);return (h>>>0).toString(16);}
@@ -112,10 +114,12 @@ function coopSurvFireHeld(c,slot,target){const f=c.coopSlot===0?csvLocalInput():
 function csvControl(s,c){return c.coopSlot===0?csvLocalInput().ctrl:coopNow()-s.svInputAt<400?{...s.svLastInput.ctrl}:coopIdle();}
 function csvFindHostileFocus(c){return csvHumans().filter(p=>p?.alive).sort((a,b)=>Math.hypot(c.x-a.x,c.y-a.y)-Math.hypot(c.x-b.x,c.y-b.y))[0]||player;}
 function csvWithPlayer(c,fn){const old=player;player=c;try{return fn();}finally{player=old;}}
+// AI visibility must not use the host's screen coordinates for a distant guest.
+function csvWithPerception(c,fn){if(c===player)return fn();const saved={cx:view.cx,cy:view.cy,x:view.x,y:view.y,rotation:view.rotation};view.cx=c.x;view.cy=c.y;view.x=view.w/2-c.x*view.s;view.y=view.h/2-c.y*view.s;view.rotation=settings.cameraMode==='follow'?-c.a-Math.PI/2:0;try{return csvWithPlayer(c,fn);}finally{Object.assign(view,saved);}}
 function csvDriveHuman(s,c,dt){const a=s.accounts[c.coopSlot],ctrl=csvControl(s,c);ctrl.boost=false;const r=customRun;csvWithPlayer(c,()=>{const saved={fuel:r.fuel,tires:r.tires,sv29Push:r.sv29Push,sv29Raw:r.sv29Raw};r.fuel=a.fuel;r.tires=a.tires;r.sv29Push=a.push||null;r.sv29Raw=ctrl;sv29PrepareControl(r,ctrl,dt);survConsume(c,dt,ctrl);c.customGrip=svGrip(c,dt);if(!sv32Vehicle(c,ctrl,dt)&&!sv29VehicleTick(c,ctrl,dt))drive(c,ctrl,dt);a.fuel=r.fuel;a.tires=c.sv32TireWear??r.tires;a.push=r.sv29Push;Object.assign(r,saved);});}
 function csvTickHost(s,dt){
- const r=customRun;clock+=dt;r.cool=Math.max(0,r.cool-dt);svAdvanceHour(r,dt/120);svWorldTick(dt);sv29WorldTick(r,dt);v33WorldTick(r,dt);shake*=Math.pow(.002,dt);syncObstacleGrid();
- for(const c of cars){if(c.sv714Stock)continue;tickVehicleExtras(c,dt);engineSmoke(c,dt);if(c.alive){if(c.coopHuman)csvDriveHuman(s,c,dt);else{c.customGrip=svGrip(c,dt);const cc=csvWithPlayer(csvFindHostileFocus(c),()=>customEnemyControl(c,dt));cc.boost=false;if(!sv32Vehicle(c,cc,dt)&&!sv29VehicleTick(c,cc,dt))drive(c,cc,dt);}contactWall(c);resolveObstacleCollisions(c);}else{c.vx*=Math.exp(-5*dt);c.vy*=Math.exp(-5*dt);c.x+=c.vx*dt;c.y+=c.vy*dt;}}
+ const r=customRun;clock+=dt;r.cool=Math.max(0,r.cool-dt);svAdvanceHour(r,dt/120);svWorldTick(dt);sv29WorldTick(r,dt);v33WorldTick(r,dt);for(const c of csvHumans())if(c&&c!==player)c.spawnShield=Math.max(0,(c.spawnShield||0)-dt);shake*=Math.pow(.002,dt);syncObstacleGrid();
+ for(const c of cars){if(c.sv714Stock)continue;tickVehicleExtras(c,dt);engineSmoke(c,dt);if(c.alive){if(c.coopHuman)csvDriveHuman(s,c,dt);else{c.customGrip=svGrip(c,dt);const cc=csvWithPerception(csvFindHostileFocus(c),()=>customEnemyControl(c,dt));cc.boost=false;if(!sv32Vehicle(c,cc,dt)&&!sv29VehicleTick(c,cc,dt))drive(c,cc,dt);}contactWall(c);resolveObstacleCollisions(c);}else{c.vx*=Math.exp(-5*dt);c.vy*=Math.exp(-5*dt);c.x+=c.vx*dt;c.y+=c.vy*dt;}}
  resolveCarCollisions();survCombatTick(dt,csvLocalInput().ctrl);updateDebris(dt);csvRewards(s);csvTunnelTick(s);csvApplyLocal(s);csvStatus(s);updateHUD();
 }
 function csvRewards(s){for(const c of cars){if(c.coopHuman&&!c.alive){const a=s.accounts[c.coopSlot];if(!a.deadEpoch){a.deadEpoch=s.epoch;coopRecord(s,'survival.death',{slot:c.coopSlot,epoch:s.epoch});}}if(c.coopHuman||c.sv714Stock||c.alive||c.csvPaid)continue;c.csvPaid=true;const killer=cars.find(v=>v.id===c.lastHit&&v.coopHuman);if(killer){s.accounts[killer.coopSlot].money+=(c.cash||0);}for(const p of survLoot)if(p.car===c)p.cash=0;}}
@@ -173,6 +177,9 @@ function coopSurvTick(s,dt){if(s.loading)return;if(s.slot===0){const start=coopN
  csvRenderMotion(s);if(clock-(s.lastRevealAt??-Infinity)>.12){s.lastRevealAt=clock;svReveal();}updateDebris(dt);if(clock-(s.lastHudAt??-Infinity)>.10){s.lastHudAt=clock;updateHUD();}}
 function coopSurvCleanup(s){csvLoad.hidden=true;$('csvStatus').hidden=$('csvRevive').hidden=$('csvExit').hidden=$('csvFuel').hidden=true;customServiceOpen=false;customService.hidden=true;customRun=null;survLoot=[];survShots=[];survFx=[];matchMode='annihilation';document.body.classList.remove('survival-mode');}
 const csvOldOpen=svOpen;svOpen=function(source,loot=null){if(coopSurvActive())return csvOpen(source,loot);return csvOldOpen(source,loot);};
+const csvOldEntryProtected=v33EntryProtected;v33EntryProtected=function(v,c){if(coopSurvActive()&&v.coopHuman)return v.spawnShield>0||customRun.root!==SURV_RANGE&&!!c?.v33Ambush&&Math.hypot(c.x-v.spawn.x,c.y-v.spawn.y)<50*SV32_M;return csvOldEntryProtected(v,c);};
+const csvOldCanSee=svCanSee;svCanSee=function(c,v){if(coopSurvActive()&&v.coopHuman&&v!==player&&!c.coopHuman)return csvWithPerception(v,()=>csvOldCanSee(c,v));return csvOldCanSee(c,v);};
+const csvOldBotFire=v33BotCanFireAt;v33BotCanFireAt=function(c,v){if(coopSurvActive()&&v.coopHuman&&v!==player&&!c.coopHuman)return csvWithPerception(v,()=>csvOldBotFire(c,v));return csvOldBotFire(c,v);};
 const csvOldWeather=svWeather;svWeather=function(){return coopSurvActive()&&coop.slot===1&&coop.netWeather?coop.netWeather:csvOldWeather();};
 const csvOldCamera=updateCamera;updateCamera=function(dt,snap=false){if(coopSurvActive()&&player?.coopHuman&&!player.alive){const mate=csvHumans()[1-coop.slot];if(mate?.alive)return csvWithPlayer(mate,()=>csvOldCamera(dt,snap));}return csvOldCamera(dt,snap);};
 const csvOldShopExit=sv717ShopExit;sv717ShopExit=function(o){if(!coopSurvActive())return csvOldShopExit(o);};
