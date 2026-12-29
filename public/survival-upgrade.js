@@ -54,9 +54,9 @@ function svLampOrigins(c){const d=sprungGeometry(c),arr=[-d.B*.66,d.B*.66].map(y
 }
 function svWorldTransform(q){if(settings.cameraMode==='follow'||matchMode==='highway'){q.translate(view.w/2,view.h/2);q.rotate(view.rotation);q.scale(view.s,view.s);q.translate(-view.cx,-view.cy);}else{q.translate(view.x,view.y);q.scale(view.s,view.s);}}
 function svVisibility(c,v){const dx=v.x-c.x,dy=v.y-c.y;return Math.hypot(dx,dy)<1||sv32Sight(c,v.x,v.y);}
-function svCanSee(c,v){if(v33EntryProtected(v,c)||sv711DustBlocked(c.x,c.y,v.x,v.y))return false;
+function svCanSee(c,v){if(svHeroTruce(c,v)||v33EntryProtected(v,c)||sv711DustBlocked(c.x,c.y,v.x,v.y))return false;
  const weatherDetect=sv79Detection();if(v===player&&c!==player&&svWeather()==='blizzard'&&!sv714PlayerSeesBot(c))return false;
- if(sv25Hidden(v)&&Math.hypot(v.x-c.x,v.y-c.y)>70*weatherDetect)return false;if(c.zone?.fort&&!svNight()&&svWeather()!=='fog'&&customRun.map.objects.some(o=>o.type==='watchtower'&&Math.hypot(o.x-v.x,o.y-v.y)<620*weatherDetect&&!svRayBlocked(o.x,o.y,v.x,v.y)))return true;const dx=v.x-c.x,dy=v.y-c.y,d=Math.hypot(dx,dy),speed=Math.hypot(v.vx,v.vy),unoccluded=(40+Math.min(145,speed*.28+(v.throttle||0)*65)+(v.sv32ShotUntil>clock?160:0))*sv32Noise(v)*weatherDetect,sound=iaOptCombat&&unoccluded>=0&&d>unoccluded?unoccluded:unoccluded*sv32SoundFactor(c.x,c.y,v.x,v.y);
+ if(sv25Hidden(v)&&Math.hypot(v.x-c.x,v.y-c.y)>70*weatherDetect*(svHeroIs(v,'stephen')?.7:1))return false;if(c.zone?.fort&&!svNight()&&svWeather()!=='fog'&&customRun.map.objects.some(o=>o.type==='watchtower'&&Math.hypot(o.x-v.x,o.y-v.y)<620*weatherDetect&&!svRayBlocked(o.x,o.y,v.x,v.y)))return true;const dx=v.x-c.x,dy=v.y-c.y,d=Math.hypot(dx,dy),speed=Math.hypot(v.vx,v.vy),unoccluded=(40+Math.min(145,speed*.28+(v.throttle||0)*65)+(v.sv32ShotUntil>clock?160:0))*sv32Noise(v)*weatherDetect,sound=iaOptCombat&&unoccluded>=0&&d>unoccluded?unoccluded:unoccluded*sv32SoundFactor(c.x,c.y,v.x,v.y);
  if(d<=sound&&!svRayBlocked(c.x,c.y,v.x,v.y,false))return true;
  if(d<=sound*.50)return true;
  if(d<=SV_LASER_NOTICE_RANGE*weatherDetect&&svLaserNotice(c,v))return true;
@@ -74,7 +74,7 @@ function svVisibleCars(nightTags=null){
    if(los)nightTags.push(c);
    canSee=close||los&&sv32LightAt(c.x,c.y,player);
   }else canSee=c===player||svVisibility(player,c);
-  if(!canSee&&c!==player&&c.alive&&!c.sv32Gone&&sv710OccludedCar(c))sv710Silhouettes.push(c);
+  if(!canSee&&c!==player&&c.alive&&!c.sv32Gone&&(sv710OccludedCar(c)||svHeroOutline(c)))sv710Silhouettes.push(c);
   if(canSee){visible.push(c);if(c!==player)seen.set(c.id,{x:c.x,y:c.y,a:c.a,spec:c.spec,time:clock});}
  }
  return visible;

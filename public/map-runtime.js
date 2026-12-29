@@ -13,13 +13,13 @@ function startCustomTest(id,survival=false,editor=true){
  iaPerfStop('restart');
  mapEditorActive=false;mapEditor.hidden=true;settingsOpen=false;$('settingsOverlay').hidden=true;$('overlay').hidden=true;clearInput();resetDeath();document.body.classList.remove('in-front-menu');
  customRun={root:id,survival,editor,id:null,map:null,fuel:0,canister:null,tires:100,hour:8,tireType:'normal',money:0,discovered:{},generated:{},inventory:Array(8).fill(null),warehouse:Array(12).fill(null),arsenal:Array(8).fill(null),parts:Array(4).fill(null),maps:{},cool:1.7,serviceLock:null,initial:true,loading:0,transition:null};
- if(survival){customRun.hour=svRand(0,24);customRun.svNightNumber=svNightNumberInitial(customRun.hour);customRun.weather=sv25NextWeather(customRun);customRun.nextWeather=sv25NextWeather(customRun);customRun.weatherTimer=svRand(100,190);customRun.inventory=[];customRun.warehouse=Array(24).fill(null);customRun.arsenal=Array(20).fill(null);survShots=[];survFx=[];survLoot=[];survClearFire();}else{customRun.arsenal[0]='Армор';customRun.warehouse[0]='Комплект шин';customRun.warehouse[1]='Канистра';customRun.warehouse[2]='Ремкомплект';customRun.inventory[0]='Ремкомплект';}
- matchMode='custom';testMode=false;state='playing';clock=0;gameAudioReset();gameAudioStart();customLoadMap(id,null,true);customRun.fuel=customCapacity();customRun.initial=false;prev=performance.now();accum=0;notify((survival?'ВЫЖИВАНИЕ · ':'ТЕСТ КАРТЫ · ')+m.name);updateHUD();
+ if(survival){customRun.hero=id===SURV_CITY?svHeroPending:null;svHeroPending=null;document.body.classList.remove('hero-intro');customRun.hour=svRand(0,24);customRun.svNightNumber=svNightNumberInitial(customRun.hour);customRun.weather=sv25NextWeather(customRun);customRun.nextWeather=sv25NextWeather(customRun);customRun.weatherTimer=svRand(100,190);customRun.inventory=[];customRun.warehouse=Array(24).fill(null);customRun.arsenal=Array(20).fill(null);survShots=[];survFx=[];survLoot=[];survClearFire();}else{customRun.arsenal[0]='Армор';customRun.warehouse[0]='Комплект шин';customRun.warehouse[1]='Канистра';customRun.warehouse[2]='Ремкомплект';customRun.inventory[0]='Ремкомплект';}
+ matchMode='custom';testMode=false;state='playing';clock=0;gameAudioReset();gameAudioStart();customLoadMap(id,null,true);customRun.fuel=customCapacity();if(customRun.hero)svHeroBeginIntro(customRun);customRun.initial=false;prev=performance.now();accum=0;notify((survival?'ВЫЖИВАНИЕ · ':'ТЕСТ КАРТЫ · ')+m.name);updateHUD();
 }
-function restartCustomTest(){const id=customRun?.root;if(id)startCustomTest(id,customRun.survival,customRun.editor);}
+function restartCustomTest(){const id=customRun?.root;if(id){svHeroPending=customRun.hero;}if(id)startCustomTest(id,customRun.survival,customRun.editor);}
 function exitCustomTest(){
  sv711Loading.hidden=true;
- const editor=customRun?.editor;if(customServiceOpen){customServiceOpen=false;customService.hidden=true;}customRun=null;highway=null;matchMode='annihilation';state='menu';resetDeath();clearInput();gameAudioQuiet();openMenu('menu');settingsOpen=false;if(editor){meReturn='menu';openMapEditor('menu');}
+ document.body.classList.remove('hero-intro');$('csBack').hidden=false;const editor=customRun?.editor;if(customServiceOpen){customServiceOpen=false;customService.hidden=true;}customRun=null;highway=null;matchMode='annihilation';state='menu';resetDeath();clearInput();gameAudioQuiet();openMenu('menu');settingsOpen=false;if(editor){meReturn='menu';openMapEditor('menu');}
 }
 function customMapRecord(id){if(id.startsWith('sv-hunt-'))return customRun?.generated?.[id]||null;if(customRun?.survival&&/^sv-(gen|highway)-/.test(id))return svWorldRecord(id);if(id.startsWith('builtin:')){const key=id.slice(8);return ARENAS[key]&&key!=='highway'?{id,name:ARENAS[key].name,builtin:key,objects:[],zones:[],physics:key==='eight'?'drift':'normal',mode:'free'}:null;}return userMaps.find(m=>m.id===id);}
 function customSaveRuntime(){
@@ -28,7 +28,7 @@ function customSaveRuntime(){
 function customLoadMap(id,source,first=false){
  iaMiniBase=null;
  const r=customRun;let m=customMapRecord(id);if(!m)return false;if(!first&&r.survival&&!r.zoneCache?.[id])svLogClear(r);if(r.survival){r.zoneCache??={};m=r.zoneCache[id]??(r.zoneCache[id]=sv713FinalizeMap(svPrepareMap(m)));sv714TradePrepare(r,m);}
- if(!first){if(r.survival)sv32Leave(r,id);customSaveRuntime();}r.seenCars=new Map();r.sv711Dust=[];r.id=id;r.map=m;if(r.survival)sv25ClimateEnter(r);r.cool=2;r.serviceLock=null;const saved=r.maps[id];r.collected=saved?.collected||new Set();if(r.survival){survLoot=saved?.loot||[];survShots=[];survFx=[];}
+ if(!first){if(r.survival)sv32Leave(r,id);customSaveRuntime();}r.seenCars=new Map();r.sv711Dust=[];r.heroTrail=[];r.id=id;r.map=m;if(r.survival)sv25ClimateEnter(r);r.cool=2;r.serviceLock=null;const saved=r.maps[id];r.collected=saved?.collected||new Set();if(r.survival){survLoot=saved?.loot||[];survShots=[];survFx=[];}
  rallyActive=false;sportBall=null;bombState=null;highway=null;particles=[];skids=[];looseParts=[];shake=0;trackNodes=[];hitBadges=[];pickups=[];obstacles=[];arenaKey='custom';
  if(m.builtin){activateArena(m.builtin,false);trackNodes=[];}else{
   const d=mapDims(m);W=d.w;H=d.h;const bgScale=Math.min(1,3072/Math.max(W,H));background.width=Math.round(W*bgScale);background.height=Math.round(H*bgScale);const g=background.getContext('2d');g.setTransform(bgScale,0,0,bgScale,0,0);if(r.survival&&m.v34Vector)v34DrawRoads(g,m);else for(let y=0;y<d.rows;y++)for(let x=0;x<d.cols;x++)paintMapCell(g,r.survival&&['water','mud'].includes(m.cells[y*d.cols+x])?sv29Ground(m,x,y):m.cells[y*d.cols+x],x*MAP_CELL,y*MAP_CELL);
@@ -37,8 +37,8 @@ function customLoadMap(id,source,first=false){
  }
  if(typeof invalidateObstacleGrid==='function')invalidateObstacleGrid();
  let entry=m.objects.find(o=>o.type==='tunnel'&&o.target===source),a=entry?(entry.rot||0)*Math.PI/180:0;
- const pos=entry?{x:entry.x+Math.cos(a)*80,y:entry.y+Math.sin(a)*80}:m.spawn||{x:W*.18,y:H*.5};const x=clamp(pos.x,M+40,W-M-40),y=clamp(pos.y,M+40,H-M-40);
- if(first){player=makeCar(0,x,y,a,settings.vehicle);player.color=settings.color;if(r.survival){survEquip(player);if(id===SURV_RANGE){player.equipment.left=survItem('shotgun');player.cargo[0]=survItem('shell');}else player.cargo[0]=survItem('repairkit');}}else{player.x=x;player.y=y;player.a=a;player.vx=player.vy=player.yawRate=0;player.driftCarry=0;player.powerSlide=0;player.cool=0;}
+ const heroPos=first&&r.survival?svHeroSpawn(r,m):null;if(heroPos)a=heroPos.a;const pos=heroPos|| (entry?{x:entry.x+Math.cos(a)*80,y:entry.y+Math.sin(a)*80}:m.spawn||{x:W*.18,y:H*.5});const x=clamp(pos.x,M+40,W-M-40),y=clamp(pos.y,M+40,H-M-40);
+ if(first){player=makeCar(0,x,y,a,settings.vehicle);player.color=settings.color;if(r.survival){survEquip(player);if(id===SURV_RANGE){player.equipment.left=survItem('shotgun');player.cargo[0]=survItem('shell');}else if(r.hero)svHeroInit(r,player);else player.cargo[0]=survItem('repairkit');}}else{player.x=x;player.y=y;player.a=a;player.vx=player.vy=player.yawRate=0;player.driftCarry=0;player.powerSlide=0;player.cool=0;}
  player.driftMode=m.physics==='drift';player.raceMode=false;player.customGrip=1;player.spawn={x,y,a};if(r.survival){m.sv714NailPortals=m.objects.filter(o=>o.type==='tunnel');if(!saved)m.sv32Nails=(m.sv32Nails||[]).filter(n=>sv714NailSafe(m,n.x,n.y));}
  cars=[player];if(saved){cars.push(...saved.cars);pickups=saved.pickups;}else{
   for(const o of m.objects)if(['repair','boost','armor'].includes(o.type))pickups.push({x:o.x,y:o.y,kind:o.type,life:Infinity,mapId:o.id});
@@ -61,7 +61,7 @@ function customVision(c,p){
  return !svRayBlocked(c.x,c.y,p.x,p.y,true);
 }
 function customEnemyControl(c,dt){
- const special=customRun?.survival&&sv32SpecialAI(c,dt);if(special)return special;const fear=customRun?.survival&&sv32Fear(c,dt);if(fear)return fear;if(c.bossTank||c.storyParked||c.tankerStopped)return {gas:0,brake:0,steer:0};if(sv25BossHide(c,dt))return c.hideControl;if(c.tanker)return sv25TankerControl(c,dt);if(c.faction==='highway')return svHighwayAI(c,dt);if(c.faction)return svFactionAI(c,dt);
+ if(customRun?.survival&&c.heroTruceMap===customRun.id&&c.heroTruceUntil>clock){const a=Math.atan2(c.y-player.y,c.x-player.x);return botSteer(c,clamp(c.x+Math.cos(a)*400,M+50,W-M-50),clamp(c.y+Math.sin(a)*400,M+50,H-M-50),dt,{speed:160,avoidCars:true});}const special=customRun?.survival&&sv32SpecialAI(c,dt);if(special)return special;const fear=customRun?.survival&&sv32Fear(c,dt);if(fear)return fear;if(c.bossTank||c.storyParked||c.tankerStopped)return {gas:0,brake:0,steer:0};if(sv25BossHide(c,dt))return c.hideControl;if(c.tanker)return sv25TankerControl(c,dt);if(c.faction==='highway')return svHighwayAI(c,dt);if(c.faction)return svFactionAI(c,dt);
  const p=player,z=c.zone;if(!p.alive)return {gas:0,brake:0,steer:0};
  if(c.alert&&customRun?.survival&&!sv714PlayerSeesBot(c))c.alert=false;if(!c.alert&&sv714PlayerSeesBot(c)&&customVision(c,p)){c.alert=true;notify('ПРОТИВНИК ОБНАРУЖИЛ ТЕБЯ');}
  if(!c.alert){
@@ -85,7 +85,7 @@ function tickCustomMap(dt){
  const r=customRun,p=player;if(!r)return;
  iaPerfUpdateTick();let iaUp=iaPerfPhaseStart();
  if(r.transition){if(r.transition.staged)return;r.transition.time-=dt;if(r.transition.time<=0){const to=r.transition.to,from=r.id;r.transition=null;if(customLoadMap(to,from)){if(r.survival&&from&&from!==to)svAdvanceHour(r,1);if(!r.map.bossSpawn&&!r.map.tankerEvent)notify('КАРТА: '+r.map.name);}else notify('КАРТА НЕ НАЙДЕНА');}updateHUD();iaPerfUpdateEnd(12,iaUp);return;}
- if(r.survival&&sv27SceneTick(dt)){updateHUD();iaPerfUpdateEnd(12,iaUp);return;}iaPerfUpdateEnd(9,iaUp);iaUp=iaPerfPhaseStart();
+ if(r.survival&&(svHeroIntroTick(r,dt)||sv27SceneTick(dt))){updateHUD();iaPerfUpdateEnd(12,iaUp);return;}iaPerfUpdateEnd(9,iaUp);iaUp=iaPerfPhaseStart();
  r.cool=Math.max(0,r.cool-dt);svAdvanceHour(r,dt/120);if(r.survival){let sub=iaPerfPhaseStart();svWorldTick(dt);iaPerfUpdateEnd(13,sub);sub=iaPerfPhaseStart();sv29WorldTick(r,dt);iaPerfUpdateEnd(14,sub);sub=iaPerfPhaseStart();sv32WorldTick(r,dt);iaPerfUpdateEnd(15,sub);sub=iaPerfPhaseStart();v33WorldTick(r,dt);iaPerfUpdateEnd(16,sub);}iaPerfUpdateEnd(0,iaUp);iaUp=iaPerfPhaseStart();shake*=Math.pow(.002,dt);
  const control=mergedInput(),speed=Math.hypot(p.vx,p.vy);if(r.survival){control.boost=false;if(!iaOptAllocs||pickups.some(q=>q.kind==='boost'))pickups=pickups.filter(q=>q.kind!=='boost');}
  if(r.survival)sv29PrepareControl(r,control,dt);else if(r.fuel<=0){control.gas=0;control.boost=false;}
@@ -102,14 +102,14 @@ function tickCustomMap(dt){
   let sub=iaPerfPhaseStart();svFearTunnelTick();sv25Tick(dt);iaPerfUpdateEnd(17,sub);
   sub=iaPerfPhaseStart();v34DriverTick(dt);iaPerfUpdateEnd(18,sub);
   sub=iaPerfPhaseStart();if(iaOptCombat){v34BeginPass();try{survCombatTick(dt,control);}finally{v34EndPass();}}else survCombatTick(dt,control);iaPerfUpdateEnd(19,sub);
-  sub=iaPerfPhaseStart();sv27Tick(dt);sv714LawTick(r);sv714TradeTick(r);v34Cash();v34HighwayTick(r,dt);iaPerfUpdateEnd(20,sub);
+  sub=iaPerfPhaseStart();sv27Tick(dt);sv714LawTick(r);sv714TradeTick(r);svHeroTick(r,dt);v34Cash();v34HighwayTick(r,dt);iaPerfUpdateEnd(20,sub);
  }iaPerfUpdateEnd(6,iaUp);iaUp=iaPerfPhaseStart();
  for(const q of pickups)if(Math.hypot(p.x-q.x,p.y-q.y)<42&&customPickup(q))q.life=0;if(!iaOptAllocs||pickups.some(q=>!(q.life>0)))pickups=pickups.filter(q=>q.life>0);iaPerfUpdateEnd(11,iaUp);iaUp=iaPerfPhaseStart();updateDebris(dt);iaPerfUpdateEnd(7,iaUp);iaUp=iaPerfPhaseStart();
  if(r.parts.includes('Армор'))p.armorUntil=clock+.2;
  if(!p.alive){openMenu('results');$('heading').textContent=r.survival?'ПОТРАЧЕНО':'ТЕСТ ЗАВЕРШЁН';$('descr').textContent='Машина разбита. Можно начать заново.';$('play').textContent='РЕСТАРТ';$('mainMenu').textContent=r.editor?'В РЕДАКТОР':'В ГЛАВНОЕ МЕНЮ';iaPerfUpdateEnd(11,iaUp);return;}
  if(r.cool<=0){for(const o of r.map.objects){
   if(o.type==='tunnel'&&!o.v34Locked&&o.target&&Math.hypot(p.x-o.x,p.y-o.y)<38){if(r.survival){sv711StartLoad(o.target);break;}if(customMapRecord(o.target)){clearInput();r.transition={to:r.survival&&!r.map.v34Highway?sv25Transition(o.target):o.target,time:1.0};notify('ЗАГРУЗКА КАРТЫ…');break;}else if(r.cool<=0){notify('КАРТА ТОННЕЛЯ НЕ НАЙДЕНА');r.cool=2;}}
-  if(!o.destroyed&&mapBuilding(o.type)&&o.role!=='none'&&r.serviceLock!==o.id){const marker=mapMarker(o);if(Math.hypot(p.x-marker.x,p.y-marker.y)<33&&speed<115){r.serviceLock=o.id;openCustomService(o);break;}}
+  if(!o.destroyed&&mapBuilding(o.type)&&o.role!=='none'&&r.serviceLock!==o.id&&r.heroLeaving!==o.id&&!r.heroOffer){const marker=mapMarker(o);if(Math.hypot(p.x-marker.x,p.y-marker.y)<33&&speed<115){r.serviceLock=o.id;openCustomService(o);break;}}
  }}
  iaPerfUpdateEnd(11,iaUp);iaUp=iaPerfPhaseStart();updateHUD();iaPerfUpdateEnd(8,iaUp);
 }
@@ -121,7 +121,7 @@ function drawCustomMap(g){const r=customRun;if(!r)return;for(const o of r.map.ob
 }
 function drawCustomMinimap(g,s,ox,oy,cachedBase=false){
  const r=customRun;if(!r)return;if(r.survival&&!cachedBase)svDrawDiscovery(g,s,ox,oy);for(const o of r.map.objects){if(r.survival&&o.role!=='meteo'&&!svExplored(o.x,o.y)&&!(o.type==='tunnel'&&player.equipment?.radar3&&player.equipment.battery?.charge>0&&Math.hypot(player.x-o.x,player.y-o.y)<700))continue;if(r.survival&&r.root!==SURV_RANGE){const slot=o.type==='tunnel'||o.role==='garage'?'radar3':o.role==='fuel'?'radar1':o.role==='shop'?'radar2':null;if(slot&&!svExplored(o.x,o.y)&&(!player.equipment?.[slot]||!(player.equipment.battery?.charge>0)||Math.hypot(player.x-o.x,player.y-o.y)>700*(1+(survGet(player,'battery')?.signal||0))))continue;}if(o.type==='tunnel'||mapBuilding(o.type)&&o.role!=='none'){const m=o.type==='tunnel'?o:mapMarker(o);g.fillStyle=o.type==='tunnel'?'#69aaff':'#f5d768';g.fillRect(ox+m.x*s-2.5,oy+m.y*s-2.5,5,5);}}
- if(r.survival)sv27Minimap(g,s,ox,oy);
+ if(r.survival){sv27Minimap(g,s,ox,oy);svHeroMap(g,s,ox,oy);}
  if(!r.survival||r.root===SURV_RANGE||player.equipment?.radar1)for(const z of r.map.zones){if(r.survival&&!svExplored(z.x+z.w/2,z.y+z.h/2))continue;g.strokeStyle='#ff885b88';g.lineWidth=1;g.strokeRect(ox+z.x*s,oy+z.y*s,z.w*s,z.h*s);}
 }
 function csButton(label,action,parent=$('csBody')){const b=document.createElement('button');b.textContent=label;b.onclick=action;parent.appendChild(b);return b;}

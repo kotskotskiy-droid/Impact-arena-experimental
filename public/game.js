@@ -23,7 +23,7 @@ function resize(){
 }
 addEventListener('resize',resize);resize();
 function updateCamera(dt,snap=false){
-  const desiredScale=view.baseScale*clamp((Number(settings.cameraZoom)||100)/100,.60,1.50);view.s=snap?desiredScale:lerp(view.s,desiredScale,1-Math.exp(-dt*10));
+  const desiredScale=view.baseScale*clamp((Number(settings.cameraZoom)||100)/100,.60,1.50)*(typeof customRun!=='undefined'&&customRun?.heroIntro?1.25:1);view.s=snap?desiredScale:lerp(view.s,desiredScale,1-Math.exp(-dt*10));
   let p=(matchMode==="bomb"&&!player?.alive?cars.find(c=>c.alive):null)||(matchMode==="football"&&player?.cards>=2?cars.find(c=>c.alive&&c.team===player.team)||cars.find(c=>c.alive):null)||(state==="wreck"&&matchMode==="annihilation"&&deathElapsed>=8?cars.find(c=>c.alive):player)||player||{x:W/2,y:H/2,vx:0,vy:0};
   // The highway camera is independent of collision impulses and instantaneous
   // body yaw. In the rotating mode it follows the gentle road tangent.
@@ -126,7 +126,7 @@ function goMainMenu(){if(typeof customRun!=='undefined'&&customRun){exitCustomTe
  if(state!=='menu'||menuScreen!=='play')return;
  if(typeof svBegin!=='function'||typeof survivalOptions!=='function'){$('matchHint').textContent='Не удалось загрузить выживание. Обнови страницу.';return;}
  const entries=survivalOptions();if(!entries.some(([key])=>key===id))id=SURV_CITY;
- settings.matchMode='survival';settings.survivalMap=id;persistSettings();$('matchMode').value='survival';updateMatchHint();svBegin(id,false);
+ settings.matchMode='survival';settings.survivalMap=id;persistSettings();$('matchMode').value='survival';updateMatchHint();if(id===SURV_RANGE)svBegin(id,false);else svHeroChoose(id);
 }
 $('launchSurvival').onclick=()=>launchSurvivalMap('survival-town-01');
 $('launchSurvivalRange').onclick=()=>launchSurvivalMap('survival-range-01');
@@ -178,8 +178,8 @@ function tireSmoke(c,front,amount,dt){
  }
 }
 function damage(c,n,attacker,impact){
-  if(c.sv714Stock)return;
-  if(impact?.weapon&&!impact?.sv32Fang)n*=v33WeaponFactor(c,attacker);if(matchMode==='bomb'||(onlineSession&&c.remote)||!c.alive||c.spawnShield>0||n<.15)return;n=n*(impact?.tankBlast?1:zoneDamageFactor(c,impact)/c.spec.armor)*(Number(settings.damageScale)||1)*(c.bossTank?.8:1);if(matchMode==='custom'&&attacker?.encounterDamage)n*=attacker.encounterDamage;if(matchMode==='highway'&&attacker?.police)n*=c.truckPlayer?.32:.56;if(matchMode==='custom'&&typeof customRun!=='undefined'&&customRun?.parts.includes('Усиленный бампер')&&c===player&&impactZone(c,impact)==='front')n*=.80;if(c.armorUntil>clock&&impactZone(c,impact)==='front')n*=.5;if(attacker?.armorUntil>clock)n*=1.2;if(matchMode==='custom'&&typeof survArmorDamage==='function'&&c.equipment)n=survArmorDamage(c,n,attacker,impact,!!impact?.weapon);if(matchMode==='custom'&&customRun?.survival)n=sv32Damage(c,n,attacker,impact);if(n<=0)return;const lost=Math.min(c.hp,n);if(c===player&&testMode)lastTestHit=lost;c.hp=Math.max(0,c.hp-n);if(matchMode==='custom'&&customRun?.survival)sv32DamageAfter(c,lost,attacker,impact);awardImpact(c,attacker,lost,impact);impactMarks(c,n,impact,attacker);panelImpact(c,n,impact);c.flash=.10;if(attacker&&attacker!==c){c.lastHit=attacker.id;c.lastHitAt=clock;}
+  if(c.sv714Stock)return;if(matchMode==='custom'&&customRun?.survival&&attacker===player&&c.heroTruceMap===customRun.id&&impact?.weapon)c.heroTruceUntil=0;
+  if(impact?.weapon&&!impact?.sv32Fang)n*=v33WeaponFactor(c,attacker);if(matchMode==='bomb'||(onlineSession&&c.remote)||!c.alive||c.spawnShield>0||n<.15)return;n=n*(impact?.tankBlast?1:zoneDamageFactor(c,impact)/c.spec.armor)*(Number(settings.damageScale)||1)*(c.bossTank?.8:1);if(matchMode==='custom'&&attacker?.encounterDamage)n*=attacker.encounterDamage;if(matchMode==='highway'&&attacker?.police)n*=c.truckPlayer?.32:.56;if(matchMode==='custom'&&typeof customRun!=='undefined'&&customRun?.parts.includes('Усиленный бампер')&&c===player&&impactZone(c,impact)==='front')n*=.80;if(c.armorUntil>clock&&impactZone(c,impact)==='front')n*=.5;if(attacker?.armorUntil>clock)n*=1.2;if(matchMode==='custom'&&typeof survArmorDamage==='function'&&c.equipment)n=survArmorDamage(c,n,attacker,impact,!!impact?.weapon);if(matchMode==='custom'&&customRun?.survival)n=sv32Damage(c,n,attacker,impact);if(n<=0)return;if(matchMode==='custom'&&customRun?.survival)svHeroKillInfo(c,attacker,impact);const lost=Math.min(c.hp,n);if(c===player&&testMode)lastTestHit=lost;c.hp=Math.max(0,c.hp-n);if(matchMode==='custom'&&customRun?.survival)sv32DamageAfter(c,lost,attacker,impact);awardImpact(c,attacker,lost,impact);impactMarks(c,n,impact,attacker);panelImpact(c,n,impact);c.flash=.10;if(attacker&&attacker!==c){c.lastHit=attacker.id;c.lastHitAt=clock;}
   if(c===player)shake=Math.min(9,shake+n*.23);
   if(c.hp<=0){if(matchMode==='custom'&&customRun?.survival&&!impact?.weapon&&iaGameRand()<.35){c.sv713FireUntil=clock+svRand(12,24);c.sv713FireAt=clock;}c.alive=false;c.boosting=false;spark(c.x,c.y,42,'#ff8650',260);for(let i=0;i<13;i++)smoke(c.x+(iaVfxRand()-.5)*35,c.y+(iaVfxRand()-.5)*20);noteElimination(c);sportElimination(c);}
 }
@@ -584,7 +584,7 @@ function render(now){
   iaPlayerLayer.transform=null;iaShadowFrameBegin();iaPoolFrameBegin();
   ctx.setTransform(view.dpr,0,0,view.dpr,0,0);ctx.fillStyle='#0b1017';ctx.fillRect(0,0,view.w,view.h);
   let jx=state==='playing'&&matchMode!=='highway'?(iaVfxRand()-.5)*shake:0,jy=state==='playing'&&matchMode!=='highway'?(iaVfxRand()-.5)*shake:0;if(settings.cameraSafeEdges!==false){jx=clamp(jx,-view.w*.02,view.w*.02);jy=clamp(jy,-view.h*.02,view.h*.02);}
-  let iaDetail=iaPerfPhaseStart();iaPrepareEdgeView(jx,jy);ctx.save();iaWorldViewTransform(ctx,jx,jy);if(matchMode==='highway')drawHighway(ctx);else{iaDrawEdgeApron(ctx);ctx.drawImage(background,0,0,W,H);}if(matchMode==='custom'&&customRun?.survival){sv79DrawSnow(ctx);sv710DrawTracks(ctx);}iaPerfPhaseEnd(14,iaDetail);iaDetail=iaPerfPhaseStart();if(matchMode==='custom'&&customRun?.survival&&typeof sv29Reflections==='function')sv29Reflections(ctx,now);iaPerfPhaseEnd(10,iaDetail);let iaPhase=iaPerfPhaseStart();v33WorldEffects(ctx,now);iaPerfPhaseEnd(0,iaPhase);
+  let iaDetail=iaPerfPhaseStart();iaPrepareEdgeView(jx,jy);ctx.save();iaWorldViewTransform(ctx,jx,jy);if(matchMode==='highway')drawHighway(ctx);else{iaDrawEdgeApron(ctx);ctx.drawImage(background,0,0,W,H);}if(matchMode==='custom'&&customRun?.survival){sv79DrawSnow(ctx);sv710DrawTracks(ctx);svHeroDrawTrail(ctx);}iaPerfPhaseEnd(14,iaDetail);iaDetail=iaPerfPhaseStart();if(matchMode==='custom'&&customRun?.survival&&typeof sv29Reflections==='function')sv29Reflections(ctx,now);iaPerfPhaseEnd(10,iaDetail);let iaPhase=iaPerfPhaseStart();v33WorldEffects(ctx,now);iaPerfPhaseEnd(0,iaPhase);
   const skidViewR=Math.hypot(view.w,view.h)/(2*view.s)+Math.hypot(jx,jy)/view.s+2;
   for(let s of skids){const r=skidViewR+(s.track||17)+12,dx=s.x-view.cx,dy=s.y-view.cy;if(dx*dx+dy*dy>r*r)continue;ctx.save();ctx.translate(s.x,s.y);ctx.rotate(s.a);ctx.globalAlpha=Math.min(.36,s.life*.10);let tr=s.track||17;const ink=s.ground==='mud'?'#463621':'#05090d';rect(-5,-tr-2,13,4,1,ink);rect(-5,tr-2,13,4,1,ink);ctx.restore();}
   if(testMode){ctx.save();ctx.strokeStyle='#93c9d27c';ctx.lineWidth=2;ctx.setLineDash([16,10]);ctx.beginPath();ctx.moveTo(W*.12,H*.67);ctx.lineTo(W*.86,H*.67);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle='#a0c3cc80';ctx.font='800 26px system-ui';ctx.textAlign='center';ctx.fillText('СЛАЛОМ',W*.43,H*.23);ctx.fillText('РАЗГОН / ТАРАН',W*.50,H*.60);ctx.restore();}

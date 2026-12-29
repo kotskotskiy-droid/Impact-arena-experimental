@@ -81,7 +81,7 @@ function svFactionEquip(c,f,z,i=0){
  if(iaGameRand()<.45){c.equipment.window=survItem(svPick(['pistol','sawn']));const i=c.cargo.indexOf(null);if(i>=0)c.cargo[i]=survItem(survDef(c.equipment.window).ammo);}survApplySpec(c);
 }
 function svHostile(c,v){
- if(c===v||c.sv714Stock||v.sv714Stock||!v.alive||v.tankerStopped||v.tankerEscaped||v.sv32Gone)return false;if(c.bossTank||v.bossTank||c.tanker||v.tanker)return true;if(!c.faction&&!v.faction)return c===player||v===player;
+ if(svHeroTruce(c,v)||c===v||c.sv714Stock||v.sv714Stock||!v.alive||v.tankerStopped||v.tankerEscaped||v.sv32Gone)return false;if(c.bossTank||v.bossTank||c.tanker||v.tanker)return true;if(!c.faction&&!v.faction)return c===player||v===player;
  if(c===player)return v.faction!=='wander'||v.provoked;
  if(v===player)return c.faction!=='wander'||c.provoked;
  if(c.faction===v.faction)return false;
@@ -135,7 +135,7 @@ function svFactionAI(c,dt){
   if(visible.length){const members=cars.filter(v=>v!==c&&v.faction===f&&v.factionTarget===player).length;
    visible.sort((a,b)=>{const score=v=>Math.hypot(v.x-c.x,v.y-c.y)+(v===player?(members<1?-120:75):0)-(v===c.factionTarget?65:0);return score(a)-score(b);});c.factionTarget=visible[0];if(directlyVisible.has(c.factionTarget)){c.seenAt=clock;c.directSeenAt=clock;c.lastKnown={x:c.factionTarget.x,y:c.factionTarget.y};}else if(ally){c.seenAt=ally.directSeenAt;c.lastKnown={...ally.lastKnown};}if(!c.alert&&c.factionTarget===player)notify(SV_FACTIONS[f].name+' · ОБНАРУЖИЛИ ТЕБЯ');}
  }
- if(c.factionTarget&&(!c.factionTarget.alive||clock-c.seenAt>5.5||(c.factionTarget===player&&!sv714PlayerSeesBot(c)))){c.factionTarget=null;c.alert=false;}
+ if(c.factionTarget&&(!c.factionTarget.alive||clock-c.seenAt>(c.factionTarget===player&&svHeroIs(player,'lucy')?3.25:5.5)||(c.factionTarget===player&&!sv714PlayerSeesBot(c)))){c.factionTarget=null;c.alert=false;}
  const target=c.factionTarget;c.alert=!!target;c.lightsOff=false;if(target&&v33EntryProtected(target,c)){c.factionTarget=null;c.alert=false;return {gas:0,brake:1,steer:0};}
  if(!target){if(c.sv714Law){const q=c.sv714SearchGoal;if(!q||clock>q.until||Math.hypot(c.x-q.x,c.y-q.y)<100){const a=svRand(0,TAU);c.sv714SearchGoal={x:clamp(player.x+Math.cos(a)*260,M+60,W-M-60),y:clamp(player.y+Math.sin(a)*260,M+60,H-M-60),until:clock+8};}return botSteer(c,c.sv714SearchGoal.x,c.sv714SearchGoal.y,dt,{speed:145,avoidCars:true});}if(f==='wander')return svWanderAI(c,dt);if(night&&f!=='wander'){const dx=home.x-c.x,dy=home.y-c.y,dist=Math.hypot(dx,dy);if(dist<100&&Math.hypot(c.vx,c.vy)<15){c.campPerson=f==='law'?0:Math.min(1,(c.campPerson||0)+dt*1.6);c.lightsOff=f!=='law';return {gas:0,brake:0,steer:0};}c.campPerson=0;return botSteer(c,home.x+Math.cos(c.unit)*50,home.y+Math.sin(c.unit)*50,dt,{speed:110,stop:true,avoidCars:true});}
   c.campPerson=0;const patrol=c.patrol||0,r=170+35*(c.id%3),tx=clamp(home.x+Math.cos(patrol)*r,M+50,W-M-50),ty=clamp(home.y+Math.sin(patrol)*r,M+50,H-M-50);if(Math.hypot(c.x-tx,c.y-ty)<65)c.patrol=patrol+1.6;return botSteer(c,tx,ty,dt,{speed:125,avoidCars:true});
@@ -230,6 +230,6 @@ function sv713FleeRoad(c,threat,x,y){
 
 function sv713FireTick(){
  for(const c of cars){if(!(c.sv713FireUntil>clock)||c.sv713FireAt>clock)continue;c.sv713FireAt=clock+.25;survFx.push({type:'flash',x:c.x,y:c.y,r:105,life:.30,max:.30});spark(c.x,c.y,3,'#ff9d39',25);smoke(c.x,c.y);
-  for(const v of cars){if(v.alive&&v!==c&&Math.hypot(v.x-c.x,v.y-c.y)<65)damage(v,.8,null,{x:c.x,y:c.y,weapon:true});}
+  for(const v of cars){if(v.alive&&v!==c&&Math.hypot(v.x-c.x,v.y-c.y)<65)damage(v,.8,null,{x:c.x,y:c.y,weapon:true,fire:true});}
  }
 }

@@ -130,7 +130,7 @@ function sv29VehicleTick(c,ctrl,dt){
  if(w==='heat'){
   const shade=sv29InShade(c),speed=Math.hypot(c.vx,c.vy),temp=c.sv29Temp||0;
   if(!isPlayer&&temp>67){const shelters=r.map.objects.filter(o=>!o.destroyed&&['fuel','garage'].includes(sv25Shape(o)?.kind)).sort((a,b)=>Math.hypot(c.x-a.x,c.y-a.y)-Math.hypot(c.x-b.x,c.y-b.y));if(shade||temp>82||!shelters.length||Math.hypot(shelters[0].x-c.x,shelters[0].y-c.y)>350){ctrl.gas=0;ctrl.brake=speed>5?.75:0;}else Object.assign(ctrl,botSteer(c,shelters[0].x,shelters[0].y,dt,{speed:70,boost:false,avoidCars:true}));}
-  c.sv29Temp=clamp(temp+dt*(shade?-11:(ctrl.gas||0)>.84?4.8:(ctrl.gas||0)>.55?1.25:speed<9?-8:-3.2),0,100);
+  c.sv29Temp=clamp(temp+dt*(shade?-11:(ctrl.gas||0)>.84?4.8*(svHeroIs(c,'gordon')?.8:1):(ctrl.gas||0)>.55?1.25*(svHeroIs(c,'gordon')?.8:1):speed<9?-8:-3.2),0,100);
   if(c.sv29Temp>=70){if(temp<70&&isPlayer)notify('ПЕРЕГРЕВ · СБРОСЬ ГАЗ ИЛИ ПОД НАВЕС');if(iaVfxRand()<dt*13){const x=c.x+Math.cos(c.a)*c.spec.length*.39,y=c.y+Math.sin(c.a)*c.spec.length*.39;particles.push({x,y,vx:(iaVfxRand()-.5)*18,vy:(iaVfxRand()-.5)*18,life:1.3,max:1.3,size:5+iaVfxRand()*4,tire:true,engine:true,smoke:true,dark:false});}}
   if(c.sv29Temp>=100){c.sv29Breakdown=12;c.hp=Math.max(0,c.hp-10);if(c.hp<=0){c.alive=false;noteElimination(c);}if(isPlayer){r.sv29Push=null;notify('МОТОР ЗАКИПЕЛ · 12 СЕК · −10% HP');}sv29Stop(c,dt);return true;}
  }else c.sv29Temp=Math.max(0,(c.sv29Temp||0)-dt*12);
@@ -285,7 +285,7 @@ function sv710OccludedCar(c){
 }
 function sv710DrawSilhouettes(g,visible){
  if(!sv710Silhouettes.length)return;g.save();g.strokeStyle='#9bb5bcaa';g.fillStyle='#798e9430';g.lineWidth=1.4;g.setLineDash([5,4]);
- for(const c of sv710Silhouettes){if(visible.includes(c))continue;g.save();g.translate(c.x,c.y);g.rotate(c.a);g.beginPath();g.roundRect(-c.spec.length*.5,-c.spec.width*.5,c.spec.length,c.spec.width,5);g.fill();g.stroke();g.restore();}g.restore();
+ for(const c of sv710Silhouettes){if(visible.includes(c))continue;const p=svHeroSilhouettePos(c);g.save();g.translate(p.x,p.y);g.rotate(p.a);g.beginPath();g.roundRect(-c.spec.length*.5,-c.spec.width*.5,c.spec.length,c.spec.width,5);g.fill();g.stroke();g.restore();}g.restore();
 }
 function sv710GroundEffects(c,dt,s,w,speed){
  const r=customRun;if(!r)return;

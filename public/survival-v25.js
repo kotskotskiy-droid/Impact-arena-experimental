@@ -83,7 +83,7 @@ function sv25PaintBuilding(g,o,label=false){
 }
 function sv25Roof(g,o,fade){
  const b=sv25Shape(o);if(!b||b.kind==='shop'||o.destroyed)return;g.save();g.translate(o.x,o.y);g.rotate((o.rot||0)*Math.PI/180);const {w,h,kind}=b,ext=kind==='garage'?37:8;
- g.globalAlpha=fade?(kind==='fuel'?.08:.22):1;const grad=g.createLinearGradient(0,-h,0,h+ext);grad.addColorStop(0,kind==='fuel'?'#f2eee0':'#b9bdba');grad.addColorStop(.50,kind==='fuel'?'#d8e2dc':'#969b98');grad.addColorStop(1,kind==='fuel'?'#a7b2ac':'#6d7b79');
+ g.globalAlpha=svHeroRoof(o,fade);const grad=g.createLinearGradient(0,-h,0,h+ext);grad.addColorStop(0,kind==='fuel'?'#f2eee0':'#b9bdba');grad.addColorStop(.50,kind==='fuel'?'#d8e2dc':'#969b98');grad.addColorStop(1,kind==='fuel'?'#a7b2ac':'#6d7b79');
  if(settings.gfxShadows!==false){g.fillStyle='#26323365';g.fillRect(-w-1,-h+5,w*2+12,h*2+ext+7);}g.fillStyle=grad;g.fillRect(-w-6,-h-5,w*2+12,h*2+ext+5);g.strokeStyle=kind==='fuel'?'#c23b29':'#3f595b';g.lineWidth=6;g.strokeRect(-w-6,-h-5,w*2+12,h*2+ext+5);
  g.strokeStyle='#46565075';g.lineWidth=1.6;for(let x=-w+9;x<w;x+=16){g.beginPath();g.moveTo(x,-h);g.lineTo(x,h+ext);g.stroke();}
  if(kind==='garage'){g.fillStyle='#466b70';g.fillRect(-w+1,h-3,2*w-2,ext+1);g.strokeStyle='#b4ccca';g.lineWidth=2;for(let x=-w+8;x<w;x+=12){g.beginPath();g.moveTo(x,h+1);g.lineTo(x,h+ext-3);g.stroke();}if(b.big){g.strokeStyle='#e5be69';g.lineWidth=4;for(const x of [-w*2/3,0]){g.beginPath();g.moveTo(x-25,h+ext);g.lineTo(x+25,h+ext);g.stroke();}g.strokeStyle='#c04b3b';g.beginPath();g.moveTo(w/3,h+ext);g.lineTo(w-3,h+ext);g.stroke();}}
@@ -91,7 +91,7 @@ function sv25Roof(g,o,fade){
  g.fillStyle=kind==='fuel'?'#892a27':'#273e42';g.font='900 '+(b.big?16:13)+'px system-ui';g.textAlign='center';g.fillText(kind==='fuel'?'АЗС':o.role==='dealer'?'АВТООБМЕН':b.big?'ГАРАЖ · 3 БОКСА':'ГАРАЖ',0,4);
  if(!fade&&kind==='garage'){g.font='bold 8px system-ui';g.fillStyle='#e9e9cb';g.fillText(b.big?'ВЪЕЗД   ВЪЕЗД   ЗАКРЫТО':'ВЪЕЗД',0,h+24);}g.restore();
 }
-function sv25Overlay(g){const m=customRun.map;for(const o of m.objects){if(Math.hypot(o.x-view.cx,o.y-view.cy)>Math.hypot(view.w,view.h)/view.s+110)continue;if(sv25Shape(o))sv25Roof(g,o,sv25Inside(o,player));if(o.explodeAt){g.fillStyle='#ff934d';g.beginPath();g.arc(o.x,o.y,6+Math.sin(clock*10)*3,0,TAU);g.fill();}}
+function sv25Overlay(g){const m=customRun.map;svHeroDrawIntro(g);for(const o of m.objects){if(Math.hypot(o.x-view.cx,o.y-view.cy)>Math.hypot(view.w,view.h)/view.s+110)continue;if(sv25Shape(o))sv25Roof(g,o,sv25Inside(o,player));if(o.explodeAt){g.fillStyle='#ff934d';g.beginPath();g.arc(o.x,o.y,6+Math.sin(clock*10)*3,0,TAU);g.fill();}}
 
 }
 function sv25Prepare(m){if(!m.procedural){if(m.id===SURV_CITY&&iaGameRand()<.10)sv27HostagePrepare(m);return m;}const d=mapDims(m),safe=(x,y)=>!m.objects.some(o=>Math.hypot(o.x-x,o.y-y)<(MAP_OBJECTS[o.type]?.[1]||20)+70)&&Math.hypot(x-m.spawn.x,y-m.spawn.y)>500;let anchor=null;for(let k=0;k<250;k++){const x=svRand(.15,.85)*d.w,y=svRand(.30,.85)*d.h;if(safe(x,y)&&['asphalt','dirt'].includes(svSurfaceType(m,x,y))){anchor={x,y};break;}}if(!anchor)return m;
