@@ -28,7 +28,7 @@ function svHeroInit(r,c){
  h.cargo.forEach((id,i)=>{c.cargo[i]=survItem(id);if(id==='gordonCylinder')c.cargo[i].fuel=100;});r.money=h.money||0;svWeapon=r.hero==='stephen'?'right':'left';survApplySpec(c);
 }
 function svHeroSpawn(r,m){
- if(!r.hero||m.id!==SURV_CITY)return null;const o=m.objects.find(v=>v.role==='garage'&&sv25Shape(v)?.kind==='garage');if(!o)return null;
+ if(!r.hero||m.id===SURV_RANGE)return null;const o=m.objects.find(v=>v.role==='garage'&&sv25Shape(v)?.kind==='garage');if(!o)return null;
  const a=(o.rot||0)*Math.PI/180;const p={x:o.x,y:o.y,a:a+Math.PI/2};r.heroGarage=o;return p;
 }
 function svHeroBeginIntro(r){
@@ -58,7 +58,7 @@ function svHeroRefuel(c){const b=svHeroCylinder(c);if(b){b.fuel=100;if(!svHeroHa
 function svHeroTransfer(old,c){if(customRun.hero!=='gordon')return;const i=old.cargo.findIndex(v=>v?.id==='gordonCylinder');if(i<0)return;const b=old.cargo[i];old.cargo[i]=null;const j=c.cargo.indexOf(null);if(j>=0)c.cargo[j]=b;else c.cargo.push(b);}
 function svHeroFlameFactor(c){return svHeroIs(c,'gordon')?.3:1;}
 function svHeroBurnFactor(c){return svHeroIs(c,'gordon')?.7:1;}
-function svHeroKillInfo(c,attacker,impact){if(!c||!attacker||attacker===c)return;c.heroLastDamage={who:attacker===player?SV_HEROES[customRun?.hero]?.name||'Игрок':({law:'Лав',snp:'СНП',scav:'Падальщик',wander:'Бродяга',highway:'Банда'}[attacker.faction]||attacker.spec?.model||'Неизвестный'),weapon:impact?.sourceWeapon|| (impact?.fire?'Огонь':impact?.weapon?'Неустановленное оружие':'Таран')};}
+function svHeroKillInfo(c,attacker,impact){if(!c)return;if(!attacker||attacker===c){c.heroLastDamage={who:'Окружающая среда',weapon:impact?.fire?'Огонь':'Столкновение'};return;}c.heroLastDamage={who:attacker===player?SV_HEROES[customRun?.hero]?.name||'Игрок':({law:'Лав',snp:'СНП',scav:'Падальщик',wander:'Бродяга',highway:'Банда'}[attacker.faction]||attacker.spec?.model||'Неизвестный'),weapon:impact?.sourceWeapon|| (impact?.fire?'Огонь':impact?.weapon?'Неустановленное оружие':'Таран')};}
 function svHeroForensics(p){const f=p?.car?.heroLastDamage;return f?'Уничтожил: '+f.who+' · '+f.weapon:'Причина уничтожения не установлена';}
 function svHeroOutline(c){
  if(!svHeroIs(player,'stephen')||c===player||!c.alive||!svHostile(player,c))return false;
@@ -95,3 +95,5 @@ function svHeroRepairParts(){csClear('Ремонт оснащения · Май�
 const svHeroInspect=document.createElement('button');svHeroInspect.id='svHeroInspect';svHeroInspect.hidden=true;svHeroInspect.textContent='Осмотреть машину';document.body.appendChild(svHeroInspect);
 svHeroInspect.onclick=()=>{const c=svHeroInspect.wreck;if(c&&!c.alive&&Math.hypot(c.x-player.x,c.y-player.y)<157.5)notify(svHeroForensics({car:c}),4000);};
 function svHeroInspectHUD(){const active=state==='playing'&&svHeroIs(player,'stephen')&&!customRun.heroIntro;if(!active){svHeroInspect.hidden=true;return;}if(performance.now()<(customRun.heroInspectAt||0))return;customRun.heroInspectAt=performance.now()+150;const c=cars.filter(c=>!c.alive&&Math.hypot(c.x-player.x,c.y-player.y)<157.5&&!svRayBlocked(player.x,player.y,c.x,c.y,false)).sort((a,b)=>Math.hypot(a.x-player.x,a.y-player.y)-Math.hypot(b.x-player.x,b.y-player.y))[0];svHeroInspect.wreck=c;svHeroInspect.hidden=!c;}
+
+function svHostileForLoot(c){return c.faction!=='wander'||c.provoked||c.lastHit===player.id;}
