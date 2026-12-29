@@ -18,10 +18,20 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: coop-perf8
+          path: experimental
+      - name: Assemble stable root and experimental directory
+        run: |
+          mkdir -p site/coop
+          cp -a public/. site/
+          cp -a experimental/public/. site/coop/
+          touch site/.nojekyll
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: public
+          path: site
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4
