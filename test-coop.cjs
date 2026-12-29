@@ -1,7 +1,7 @@
 const {make}=require('./test-runtime.cjs'),assert=require('node:assert/strict');
 const A=make('all',__dirname+'/public'),B=make('all',__dirname+'/public'),a=A.run,b=B.run;
 for(const run of [a,b])run("settings.soundEnabled=false;settings.botLearning=false;");
-const profiles=[{model:'caprice',color:'#00ff00',score:100,nick:'A',suspension:.5},{model:'e30',color:'#ff0000',score:180,nick:'B',suspension:.5}];
+const profiles=[{model:'caprice',color:'#00ff00',score:100,nick:'A',suspension:.5},{model:'coupe',color:'#ff0000',score:180,nick:'B',suspension:.5}];
 assert.equal(a("coopRole('auto',{score:100},{score:180}).authority"),1);
 assert.equal(a("coopRole('auto',{score:100},{score:180}).ai"),1);
 assert.equal(a("coopRole('auto',{score:100},{score:120}).ai"),0);
