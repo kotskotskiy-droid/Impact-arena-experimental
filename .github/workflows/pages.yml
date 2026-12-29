@@ -1,7 +1,7 @@
-name: Deploy Impact Arena to Pages
+name: Deploy stable and experimental Impact Arena
 on:
   push:
-    branches: [gemini-collision-test]
+    branches: [coop-perf8]
   workflow_dispatch:
 permissions:
   contents: read
@@ -18,10 +18,22 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          path: experimental
+      - uses: actions/checkout@v4
+        with:
+          ref: backup-perf7.19
+          path: stable
+      - name: Assemble stable root and isolated experimental directory
+        run: |
+          mkdir -p site/coop
+          cp -a stable/public/. site/
+          cp -a experimental/public/. site/coop/
+          touch site/.nojekyll
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: public
+          path: site
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4

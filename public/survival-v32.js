@@ -228,8 +228,8 @@ function sv32DrawWorld(g){const r=customRun;for(const n of r.map.sv32Nails||[]){
 }
 // Encounter progression persists across restarts, and resets when a special encounter resolves.
 const SV32_EVENT_KEY='impact-survival-events-v32';
-function sv32Progress(){try{return JSON.parse(localStorage.getItem(SV32_EVENT_KEY))||{kills:0,released:false};}catch{return {kills:0,released:false};}}
-function sv32ProgressSave(p){try{localStorage.setItem(SV32_EVENT_KEY,JSON.stringify(p));}catch{}}
+function sv32Progress(){try{return JSON.parse(coopStorage.getItem(SV32_EVENT_KEY))||{kills:0,released:false};}catch{return {kills:0,released:false};}}
+function sv32ProgressSave(p){try{coopStorage.setItem(SV32_EVENT_KEY,JSON.stringify(p));}catch{}}
 function sv32FinishEvent(){if(customRun?.root===SURV_RANGE)return;const p=sv32Progress();p.kills=0;sv32ProgressSave(p);}
 function sv32Kill(c){if(c===player||c.sv32Bigfoot||c.sv32Chupa||customRun.root===SURV_RANGE)return;if(c.lastHit!==player.id&&c.burnSource!==player)return;const p=sv32Progress();p.kills=(p.kills||0)+1;sv32ProgressSave(p);}
 function sv32Obj(m,type,x,y,rot=0,extra={}){const o={id:uid(),type,x,y,rot,role:'none',name:'',target:'',...extra};m.objects.push(o);return o;}

@@ -7,7 +7,7 @@ let padInput={steer:0,gas:0,brake:0,boost:false,handbrake:0},connectedPad=null,l
 const labelForButton=i=>({0:'A / ×',1:'B / ○',2:'X / □',3:'Y / △',4:'LB / L1',5:'RB / R1',6:'LT / L2',7:'RT / R2',8:'BACK',9:'START',10:'L3',11:'R3',12:'↑',13:'↓',14:'←',15:'→',16:'HOME'}[i]||'Кнопка '+(i+1));
 function loadSettings(){
  let s={...defaults,suspension:{},lastModel:{},binds:{...defaults.binds}};
- try{let saved=JSON.parse(localStorage.getItem('impact-arena-settings-v2')||'{}');s={...s,...saved,binds:{...s.binds,...saved.binds}};}catch{}
+ try{let saved=JSON.parse(coopStorage.getItem('impact-arena-settings-v2')||'{}');s={...s,...saved,binds:{...s.binds,...saved.binds}};}catch{}
  for(let [k,min,max] of [['renderScale',40,150],['serviceScale',60,110],['cameraZoom',60,150],['size',70,150],['opacity',30,100],['sensitivity',50,150],['deadzone',5,35],['botIQ',0,100],['botAggression',0,100]])s[k]=Math.max(min,Math.min(max,Number.isFinite(Number(s[k]))?Number(s[k]):defaults[k]));
  if(!colorOptions.some(c=>c[0]===s.color))s.color=defaults.color;
  if(!VEHICLES[s.vehicle])s.vehicle='coupe';s.matchMode=['deathmatch','football','race','drift','bomb','highway','survival'].includes(s.matchMode)?s.matchMode:'annihilation';s.matchSeconds=Math.max(15,Math.min(1800,Math.round(Number(s.matchSeconds)||120)));
@@ -19,7 +19,7 @@ function loadSettings(){
  s.stick=Number(s.stick)===2?2:0;s.soundVolume=Number.isFinite(Number(s.soundVolume))?Math.max(0,Math.min(100,Number(s.soundVolume))):75;s.soundEnabled=s.soundEnabled!==false;
  if(!s.weatherV25){s.survWeather='auto';s.weatherV25=true;}s.bombVariant=s.bombVariant==='timer'?'timer':'last';s.bombSeconds=Math.max(10,Math.min(600,Math.round(Number(s.bombSeconds)||60)));s.gameSpeed=Math.round(Math.max(1,Math.min(4,Number(s.gameSpeed)||1.2))*5)/5;s.cameraMode=s.cameraMode==='follow'?'follow':'world';s.cameraSafeEdges=s.cameraSafeEdges!==false;for(const [key,min,max] of [["steerAnglePct",50,150],["steerResponsePct",50,200],["steerEquipmentPct",0,100],["steerReturnPct",25,200]])s[key]=Math.max(min,Math.min(max,Number(s[key])|| (key==="steerEquipmentPct"?0:100)));for(const n of ["Shadows","Reflections","Shaders"]){const key="quality"+n;s[key]=s["gfx"+n]===false?0:Math.max(0,Math.min(3,Number(s[key])||0));}s.botLearning=s.botLearning!==false;s.botSpecial=s.botSpecial===true;return s;
 }
-function persistSettings(){try{localStorage.setItem('impact-arena-settings-v2',JSON.stringify(settings));}catch{}}
+function persistSettings(){try{coopStorage.setItem('impact-arena-settings-v2',JSON.stringify(settings));}catch{}}
 function applySettings(){
  for(const key of ['gfxShadows','gfxReflections','gfxShaders'])if($(key))$(key).checked=settings[key]!==false;
  $('renderScale').value=settings.renderScale;$('renderScaleValue').textContent=settings.renderScale+'%';$('serviceScale').value=settings.serviceScale;$('serviceScaleValue').textContent=settings.serviceScale+'%';

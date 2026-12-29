@@ -89,12 +89,13 @@ function vehicleStep(c,controls,dt,isPlayer=true){
  const hardCorner=physClamp((speed-47)/112,0,1)*physClamp((Math.abs(steer)-.30)/.65,0,1);
  const snapCorner=hardCorner*(.62+.38*c.turnSnap);
  const speedRatio=physClamp(speed/315,0,1);
- const steerScale=c.id===0?(settings.steerAnglePct??100)/100:1;
- const equipment=1+((s.steerFactor||1)-1)*(c.id===0?(settings.steerEquipmentPct??100)/100:1);
+ const human=c.id===0||(typeof coopActive==="function"&&coopActive()&&c.id===1);
+ const steerScale=human?(settings.steerAnglePct??100)/100:1;
+ const equipment=1+((s.steerFactor||1)-1)*(human?(settings.steerEquipmentPct??100)/100:1);
  // Keep the low-speed steering lock independent of throttle lift; at speed progressively reduce it.
  c.steerSpeedMem=gas>.15||speed<32?speed:Math.max(speed,(c.steerSpeedMem||speed)*Math.exp(-dt*1.1));
  const lockSpeed=Math.max(speed,c.steerSpeedMem),t=physClamp((lockSpeed-26)/265,0,1),curve=t*t*(3-2*t);
- const slow=c.id===0?1.02:.88,low=physClamp(slow*steerScale*equipment*physClamp(s.turn/2.85,.90,1.12),.45,1.36);
+ const slow=human?1.02:.88,low=physClamp(slow*steerScale*equipment*physClamp(s.turn/2.85,.90,1.12),.45,1.36);
  const high=physClamp(.155*steerScale,.09,.28),maxSteer=physMix(low,high,curve);
  let targetSteer=physClamp(steer,-1,1)*maxSteer*(1-.06*(1-gas)*(1-curve));
  // Soft countersteer assistance with binary touch buttons: align the front
@@ -104,7 +105,7 @@ function vehicleStep(c,controls,dt,isPlayer=true){
   const assist=physClamp((Math.abs(currentBeta)-.10)/.30,0,.72)*(c.powerSlide||0);
   targetSteer=physMix(targetSteer,physClamp(currentBeta*.85,-.72,.72),assist);
  }
- c.steerAngle=physMix(c.steerAngle,targetSteer,1-Math.exp(-dt*(speed>150?12:17)*(c.id===0?(Math.abs(steer)<.01?(settings.steerReturnPct??100):(settings.steerResponsePct??100))/100:1)));
+ c.steerAngle=physMix(c.steerAngle,targetSteer,1-Math.exp(-dt*(speed>150?12:17)*(human?(Math.abs(steer)<.01?(settings.steerReturnPct??100):(settings.steerResponsePct??100))/100:1)));
  const sd=Math.sin(c.steerAngle),cd=Math.cos(c.steerAngle);
  const wb=s.length*(s.wheelbase||.61),lf=wb*(1-ch.frontBias),lr=wb*ch.frontBias;
  // Normal forces shift to the rear when accelerating and to the front under braking.

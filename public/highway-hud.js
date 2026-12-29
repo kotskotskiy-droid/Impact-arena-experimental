@@ -1,12 +1,12 @@
 'use strict';
 let miniMapZoom=1,extraHudAt=0;
-try{miniMapZoom=Math.max(.55,Math.min(3,Number(localStorage.getItem('impact-minimap-zoom'))||1));}catch{}
-function changeMiniMapZoom(d){miniMapZoom=Math.max(.55,Math.min(raceTracks.length-1,Math.round(miniMapZoom*d*100)/100));try{localStorage.setItem('impact-minimap-zoom',String(miniMapZoom));}catch{}$('miniPlus').disabled=miniMapZoom>=3;$('miniMinus').disabled=miniMapZoom<=.55;}
+try{miniMapZoom=Math.max(.55,Math.min(3,Number(coopStorage.getItem('impact-minimap-zoom'))||1));}catch{}
+function changeMiniMapZoom(d){miniMapZoom=Math.max(.55,Math.min(raceTracks.length-1,Math.round(miniMapZoom*d*100)/100));try{coopStorage.setItem('impact-minimap-zoom',String(miniMapZoom));}catch{}$('miniPlus').disabled=miniMapZoom>=3;$('miniMinus').disabled=miniMapZoom<=.55;}
 $('miniPlus').onclick=()=>changeMiniMapZoom(1.3);$('miniMinus').onclick=()=>changeMiniMapZoom(1/1.3);
 const raceTracks=[{name:'ROCK',file:'race-rock.mp3'},{name:'D&B',file:'race-dnb.mp3'},{name:'ELECTRO',file:'race-electro.mp3'},{name:'POP',file:'race-pop.mp3'},{name:'DESERT',file:'race-desert.mp3'},{name:'SYNTH',file:'race-synth.mp3'}];
 let raceTrackIndex=0,raceAudio=null,raceMusicPaused=false,racePlayPending=false,raceMusicUnlocked=false,raceTryAt=0;
-try{raceTrackIndex=Math.max(0,Math.min(3,Math.round(Number(localStorage.getItem('impact-race-track')))||0));raceMusicPaused=localStorage.getItem('impact-race-paused')==='1';}catch{}
-function raceSave(){try{localStorage.setItem('impact-race-track',String(raceTrackIndex));localStorage.setItem('impact-race-paused',raceMusicPaused?'1':'0');}catch{}}
+try{raceTrackIndex=Math.max(0,Math.min(3,Math.round(Number(coopStorage.getItem('impact-race-track')))||0));raceMusicPaused=coopStorage.getItem('impact-race-paused')==='1';}catch{}
+function raceSave(){try{coopStorage.setItem('impact-race-track',String(raceTrackIndex));coopStorage.setItem('impact-race-paused',raceMusicPaused?'1':'0');}catch{}}
 function ensureRaceAudio(){if(raceAudio)return raceAudio;if(typeof Audio==='undefined')return null;try{raceAudio=new Audio((raceTracks[raceTrackIndex].url||'./audio/'+raceTracks[raceTrackIndex].file));raceAudio.preload='none';raceAudio.addEventListener('ended',()=>selectRaceTrack(1));raceAudio.addEventListener('error',()=>{if(raceTracks[raceTrackIndex]?.radio){selectRaceTrack(-raceTrackIndex);if(typeof radioStatus!=='undefined')radioStatus.textContent='Поток недоступен. Возврат к музыке игры.';}});return raceAudio;}catch{return null;}}
 function selectRaceTrack(dir){raceTrackIndex=(raceTrackIndex+dir+raceTracks.length)%raceTracks.length;const a=ensureRaceAudio();if(a){a.pause();a.src=(raceTracks[raceTrackIndex].url||'./audio/'+raceTracks[raceTrackIndex].file);a.load?.();}racePlayPending=false;raceTryAt=0;raceSave();updateRaceMusic();}
 function updateRaceMusic(){

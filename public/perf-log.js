@@ -2,7 +2,7 @@
 // Performance diagnostics: numeric accumulators only in the frame loop.
 // Context snapshots and DOM updates at most once per 2 seconds. Storage writes
 // happen on pause, exit, export or when the page is backgrounded, not in driving.
-const iaPerfBuild='33.1.1-perf7.19';
+const iaPerfBuild='33.1.1-perf8.0';
 // Non-persistent A/B switch: compare identical builds with individual optimisations disabled.
 const iaPerfQuery=new URLSearchParams(location.search),iaOpt=iaPerfQuery.get('opt')||'all';
 const iaOptShadows=iaOpt==='all'||iaOpt==='shadows',iaOptLights=iaOpt==='all'||iaOpt==='lights',iaOptAllocs=iaOpt==='all'||iaOpt==='allocs';
@@ -10,7 +10,7 @@ const iaPerf5Opt=iaPerfQuery.get('perf5')||'all',iaOptV34=iaPerf5Opt==='all'||ia
 const iaPerf6Opt=iaPerfQuery.get('perf6')||'all',iaOptCombat=iaPerf6Opt==='all'||iaPerf6Opt==='combat',iaOptHud=iaPerf6Opt==='all'||iaPerf6Opt==='hud';
 const iaPerf7Opt=iaPerfQuery.get('perf7')||'all',iaOptRayBins=iaPerf7Opt==='all'||iaPerf7Opt==='rays',iaOptLightCull=iaPerf7Opt==='all'||iaPerf7Opt==='cull',iaOptDiscovery=iaPerf7Opt==='all'||iaPerf7Opt==='discovery',iaOptMinimap=iaPerf7Opt==='all'||iaPerf7Opt==='map';
 const iaPerfKey='impact-arena-perf-v2';
-const iaPerfHistory=(()=>{try{const a=JSON.parse(localStorage.getItem(iaPerfKey)||'[]');return Array.isArray(a)?a.slice(0,3):[];}catch{return [];}})();
+const iaPerfHistory=(()=>{try{const a=JSON.parse(coopStorage.getItem(iaPerfKey)||'[]');return Array.isArray(a)?a.slice(0,3):[];}catch{return [];}})();
 const iaPerfStat=document.getElementById('iaFpsStat'),iaPerfHud=document.getElementById('iaFps'),iaPerfDownload=document.getElementById('iaPerfDownload'),iaPerfStatus=document.getElementById('iaPerfStatus');
 const iaPerfEnabled=iaPerfQuery.get('diag')!=='off';
 const iaPerfRound=n=>Math.round(n*100)/100;
@@ -78,7 +78,7 @@ function iaPerfRefreshButton(){
  iaPerfDownload.textContent='Скачать журнал FPS · '+iaPerfHistory.length+'/3';
 }
 function iaPerfSave(){
- try{localStorage.setItem(iaPerfKey,JSON.stringify(iaPerfHistory));return true;}catch{return false;}
+ try{coopStorage.setItem(iaPerfKey,JSON.stringify(iaPerfHistory));return true;}catch{return false;}
 }
 function iaPerfFlush(){
  const w=iaPerfWindow,r=iaPerfRun;iaPerfWindow=null;
@@ -137,7 +137,7 @@ function iaPerfEndFrame(now,u,d,a,k,maxTick=0){
 function iaPerfExport(){
  if(iaPerfRun){iaPerfFlush();iaPerfRun.summary=iaPerfSummary(iaPerfRun.totals);}
  const saved=iaPerfSave(),runs=iaPerfHistory.map(r=>({...r,summary:iaPerfHists.has(r.totals)?iaPerfSummary(r.totals):r.summary||iaPerfSummary(r.totals)}));
- let previous=[];try{const old=JSON.parse(localStorage.getItem('impact-arena-perf-v1')||'[]');if(Array.isArray(old))previous=old.slice(0,3);}catch{}
+ let previous=[];try{const old=JSON.parse(coopStorage.getItem('impact-arena-perf-v1')||'[]');if(Array.isArray(old))previous=old.slice(0,3);}catch{}
  const data={schema:5,build:iaPerfBuild,exportedAt:new Date().toISOString(),runs,previousPerf1Runs:previous,storageSaved:saved,units:{interval:'ms',cpu:'wall time in JavaScript; GPU rendering time is not measured directly',gpuDiagnostic:'opt-in resolution sweep; RAF interval paired with preceding measured JS, residual is NOT GPU time',percentiles:'0.25 ms histogram through 1000 ms; overflow averaged in final bin',low1Fps:'1000 / mean frame time of slowest ceil(1%) frames; approximated only at histogram bin boundary',renderPhaseMs:'sampled wall time, every 30 measured frames; minimap, tachometer and hudDom are included in hud; sightGeometry and beamGeometry are nested in lighting/render phases, do not sum twice',updatePhaseMs:'sampled custom-map update phase wall time per sampled frame with >=1 custom tick; worldBase, worldWeather, worldEvents and worldPerception are included in worldTicks; postEvents, postDrivers, postCombat and postOther are included in survivalPost; do not sum twice',updatePhaseMsPerTick:'same samples divided by number of sampled custom-map ticks'}};
  if(!runs.length&&!previous.length){iaPerfStatus.textContent='Сначала начни заезд и вернись в паузу.';return;}
  try{

@@ -2,13 +2,13 @@
 // Contextual action selection: learn a reward for each tactic in each situation.
 // Only small aggregate numbers are persisted on the current device, never raw input.
 const BOT_ACTIONS=['ram','flank','intercept','evade','repair'];
-let botLearning={};try{botLearning=JSON.parse(localStorage.getItem('impact-bot-learning-v2')||'{}')||{};}catch{}
+let botLearning={};try{botLearning=JSON.parse(coopStorage.getItem('impact-bot-learning-v2')||'{}')||{};}catch{}
 let botSaveAt=0;
 function botIQ(){return Math.max(0,Math.min(1,(settings.botIQ??65)/100||0));}
 function botAgg(){return Math.max(0,Math.min(1,(settings.botAggression??65)/100||0));}
 function brain(c){return c.ai.brain||=( {action:null,until:0,started:0,damage:0,hp:100,dist:0,context:'',reverse:0,stuck:0,lastX:c.x,lastY:c.y,side:c.id%2?1:-1,lead:.5,attempts:0} );}
 function botBucket(context,action){const k=context+':'+action;return botLearning[k]||=( {n:0,value:0} );}
-function learnBot(c,b,dist){if(!b.action)return;const damage=(c.stats?.damage||0)-b.damage,hpLost=b.hp-c.hp,approach=clamp((b.dist-dist)/300,-1,1);const reward=clamp(damage*.105-hpLost*.075+approach*.10+(c.hp>b.hp?.7:0)-(damage<.2&&['ram','flank','intercept'].includes(b.action)?.36:0),-3,3);if(!settings.botLearning)return;const rec=botBucket(b.context,b.action);rec.n=Math.min(rec.n+1,10000);rec.value+= (reward-rec.value)*Math.max(.045,1/rec.n);if(clock>botSaveAt+8){botSaveAt=clock;try{localStorage.setItem('impact-bot-learning-v2',JSON.stringify(botLearning));}catch{}}}
+function learnBot(c,b,dist){if(!b.action)return;const damage=(c.stats?.damage||0)-b.damage,hpLost=b.hp-c.hp,approach=clamp((b.dist-dist)/300,-1,1);const reward=clamp(damage*.105-hpLost*.075+approach*.10+(c.hp>b.hp?.7:0)-(damage<.2&&['ram','flank','intercept'].includes(b.action)?.36:0),-3,3);if(!settings.botLearning)return;const rec=botBucket(b.context,b.action);rec.n=Math.min(rec.n+1,10000);rec.value+= (reward-rec.value)*Math.max(.045,1/rec.n);if(clock>botSaveAt+8){botSaveAt=clock;try{coopStorage.setItem('impact-bot-learning-v2',JSON.stringify(botLearning));}catch{}}}
 function pickBattlePlan(c){
  const b=brain(c),iq=botIQ(),agg=botAgg(),speed=Math.hypot(c.vx,c.vy);
  let t=null,bestScore=Infinity;
@@ -155,7 +155,7 @@ function driftBattleAI(c,dt,policy){
 function adaptiveSportPolicy(c){
  const b=brain(c),mode=matchMode,iq=botIQ(),agg=botAgg(),metrics={hp:c.hp,damage:c.stats?.damage||0,progress:c.progress||0,points:c.driftPoints||0,team:teamScore[c.team]||0,dist:sportBall?Math.hypot(c.x-sportBall.x,c.y-sportBall.y):0,ballX:sportBall?.x||0},context=mode+':'+(mode==='football'?(Math.abs(sportBall.x-W/2)>W*.22?'outside':'center'):(Math.abs(c.slip||0)>.27?'slide':'stable'));
  let s=b.sport;if(!s||clock>=s.until){
-  if(s&&settings.botLearning){let reward=mode==='football'?(metrics.team-s.metrics.team)*2+clamp((s.metrics.dist-metrics.dist)/240,-.6,.6)+(c.team?-1:1)*clamp((metrics.ballX-s.metrics.ballX)/500,-.6,.6):mode==='drift'?(metrics.points-s.metrics.points)/65+(metrics.damage-s.metrics.damage)*.045+clamp((metrics.progress-s.metrics.progress)/18,-1,1)*.4:clamp((metrics.progress-s.metrics.progress)/12,-1,2);reward-=Math.max(0,s.metrics.hp-metrics.hp)*.04;let rec=botBucket(s.context,s.action);rec.n=Math.min(10000,rec.n+1);rec.value+=(clamp(reward,-3,3)-rec.value)*Math.max(.045,1/rec.n);if(clock>botSaveAt+8){botSaveAt=clock;try{localStorage.setItem('impact-bot-learning-v2',JSON.stringify(botLearning));}catch{}}}
+  if(s&&settings.botLearning){let reward=mode==='football'?(metrics.team-s.metrics.team)*2+clamp((s.metrics.dist-metrics.dist)/240,-.6,.6)+(c.team?-1:1)*clamp((metrics.ballX-s.metrics.ballX)/500,-.6,.6):mode==='drift'?(metrics.points-s.metrics.points)/65+(metrics.damage-s.metrics.damage)*.045+clamp((metrics.progress-s.metrics.progress)/18,-1,1)*.4:clamp((metrics.progress-s.metrics.progress)/12,-1,2);reward-=Math.max(0,s.metrics.hp-metrics.hp)*.04;let rec=botBucket(s.context,s.action);rec.n=Math.min(10000,rec.n+1);rec.value+=(clamp(reward,-3,3)-rec.value)*Math.max(.045,1/rec.n);if(clock>botSaveAt+8){botSaveAt=clock;try{coopStorage.setItem('impact-bot-learning-v2',JSON.stringify(botLearning));}catch{}}}
   const priorities={balanced:.55,safe:.35+(1-agg)*.35,attack:.35+agg*.42},action=['balanced','safe','attack'].map(a=>({a,score:priorities[a]+(settings.botLearning?botBucket(context,a).value*.65*iq:0)+iaGameRand()*(.6-iq*.27)})).sort((a,z)=>z.score-a.score)[0].a;
   b.sport=s={action,context,metrics,until:clock+3+iaGameRand()*1.5};
  }

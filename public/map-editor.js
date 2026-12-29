@@ -24,7 +24,7 @@ function validMap(raw){
  m.zones=(Array.isArray(raw.zones)?raw.zones:[]).filter(Boolean).slice(0,80).map(z=>({id:String(z.id||uid()).slice(0,80),...point(z),w:meClamp(Number(z.w)||64,32,d.w),h:meClamp(Number(z.h)||64,32,d.h),count:meClamp(Math.round(Number(z.count)||3),1,12),strength:meClamp(Number(z.strength)||1,.5,3),vision:meClamp(Number(z.vision)||220,80,600)})).map(z=>({...z,w:Math.min(z.w,d.w-z.x),h:Math.min(z.h,d.h-z.y)})).filter(z=>z.w>0&&z.h>0);
  m.spawn=raw.spawn?point(raw.spawn):null;return m;
 }
-function loadUserMaps(){try{const arr=JSON.parse(localStorage.getItem(MAP_DB)||'[]');return Array.isArray(arr)?arr.slice(0,40).map(validMap):[];}catch{return [];}}
+function loadUserMaps(){try{const arr=JSON.parse(coopStorage.getItem(MAP_DB)||'[]');return Array.isArray(arr)?arr.slice(0,40).map(validMap):[];}catch{return [];}}
 let userMaps=loadUserMaps(),mapDraft=null,mapEditorActive=false,meTool='brush',meSurface='asphalt',meType='column',meSelected=null,meUndo=[],mePointer=null,meCamera={x:0,y:0,s:1},meDirty=false,meReturn='settings';
 const mapEditor=document.createElement('section');mapEditor.id='mapEditor';mapEditor.hidden=true;
 mapEditor.innerHTML=`
@@ -48,7 +48,7 @@ const meCanvas=$('meCanvas'),meG=meCanvas.getContext('2d');
 function meMessage(text){$('meStatus').textContent=text;}
 function meTargets(value){meOptions('meTarget',[['','Не назначен'],...userMaps.map(m=>[m.id,m.name]),...[['impact','Impact Arena'],['junkyard','Junkyard'],['forest','Лес'],['city','Городская площадь'],['stadium','Стадион'],['oval','Овал'],['eight','Восьмёрка']].map(([k,n])=>['builtin:'+k,n])],value);}
 function meList(){const entries=userMaps.map(m=>[m.id,m.name]);if(mapDraft&&!userMaps.some(m=>m.id===mapDraft.id))entries.unshift([mapDraft.id,mapDraft.name+' (черновик)']);meOptions('meMaps',entries.length?entries:[['','Нет сохранённых карт']],mapDraft?.id);meTargets($('meTarget').value);}
-function meStore(){try{localStorage.setItem(MAP_DB,JSON.stringify(userMaps));return true;}catch{meMessage('Не удалось сохранить: хранилище заполнено. Экспортируй JSON.');return false;}}
+function meStore(){try{coopStorage.setItem(MAP_DB,JSON.stringify(userMaps));return true;}catch{meMessage('Не удалось сохранить: хранилище заполнено. Экспортируй JSON.');return false;}}
 function saveUserMap(){
  if(!mapDraft)return false;mapDraft.name=$('meName').value.trim().slice(0,60)||'Новая карта';const i=userMaps.findIndex(m=>m.id===mapDraft.id),prev=userMaps.slice();
  if(i<0&&userMaps.length>=40){meMessage('Лимит 40 карт. Экспортируй и удали одну.');return false;}

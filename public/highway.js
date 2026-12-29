@@ -16,7 +16,7 @@ function roadSlope(x){return (roadCenter(x+2)-roadCenter(x-2))/4;}
 function roadY(x,lane){return roadCenter(x)+(lane-2)*ROAD_LANE;}
 function highwayInit(){
  highway=null;if(matchMode!=='highway')return;
- let best=0;try{best=Number(localStorage.getItem('impact-highway-best')||0)||0;}catch{}
+ let best=0;try{best=Number(coopStorage.getItem('impact-highway-best')||0)||0;}catch{}
  highway={seed:iaGameRand()*300,traffic:[],cones:[],heals:[],nextHeal:1,stations:[],detours:[],nextStation:1,nextDetour:0,wrecks:[],chunk:-1,serial:20,start:ROAD_START,maxX:ROAD_START,distance:0,best,oldBest:best,seconds:0,ended:false,hitCones:0};
  rallyActive=false;pickups=[];obstacles=[];sportBall=null;trackNodes=[];
  player=makeCar(0,ROAD_START,roadY(ROAD_START,2),Math.atan(roadSlope(ROAD_START)),settings.vehicle);player.color=settings.color;cars=[player];
@@ -49,7 +49,7 @@ function highwayTick(dt){
  if(highwayRescueTick(h,dt))return;
  h.seconds+=dt;player.spawnShield=Math.max(0,(player.spawnShield||0)-dt);if(player.trailer)player.trailer.spawnShield=player.spawnShield;drive(player,mergedInput(),dt);if(player.truckPlayer){const speed=Math.hypot(player.vx,player.vy),max=111/SPEED_KMH;if(speed>max){player.vx*=max/speed;player.vy*=max/speed;}updateHighwayTrailer(player,dt);}engineSmoke(player,dt);tickVehicleExtras(player,dt);
  const p=player;h.maxX=Math.max(h.maxX,p.x);h.distance=(h.maxX-h.start)*SPEED_KMH/3.6;
- if(h.distance>h.best){h.best=h.distance;if(Math.floor(h.best/10)>Math.floor(h.oldBest/10)){h.oldBest=h.best;try{localStorage.setItem('impact-highway-best',String(Math.floor(h.best)));}catch{}}}
+ if(h.distance>h.best){h.best=h.distance;if(Math.floor(h.best/10)>Math.floor(h.oldBest/10)){h.oldBest=h.best;try{coopStorage.setItem('impact-highway-best',String(Math.floor(h.best)));}catch{}}}
  highwayGenerate(h.maxX+2200);
  // Traffic uses the complete articulated footprint and reserves both lanes
  // throughout signalling and the crossing. No teleporting under a trailer.
@@ -73,7 +73,7 @@ function highwayTick(dt){
  if(p.truckPlayer){const speed=Math.hypot(p.vx,p.vy),max=111/SPEED_KMH;if(speed>max){p.vx*=max/speed;p.vy*=max/speed;}}
  if(p.x<ROAD_START-100){p.x=ROAD_START-100;p.vx=Math.max(0,p.vx);}
  h.traffic=h.traffic.filter(t=>t.x>h.maxX-1250&&t.x<h.maxX+3400);h.cones=h.cones.filter(o=>o.x>h.maxX-1250);h.heals=h.heals.filter(o=>!o.hit&&o.x>h.maxX-1800);h.stations=h.stations.filter(b=>b.x1>h.maxX-1600);h.detours=h.detours.filter(b=>b.x1>h.maxX-1600);h.wrecks=h.wrecks.filter(c=>c.x>h.maxX-1600);
- if(!p.alive){if(beginHighwayRescue(h))return;h.ended=true;try{localStorage.setItem('impact-highway-best',String(Math.floor(h.best)));}catch{}openMenu('results');$('heading').textContent='ПОТРАЧЕНО';$('eyebrow').textContent='ШОССЕ НА ВЫЖИВАНИЕ';$('descr').textContent='Дистанция: '+formatRoadDistance(h.distance)+' · Рекорд: '+formatRoadDistance(h.best)+' · Время: '+formatMatchTime(h.seconds);$('note').textContent='Сбитые конусы: '+h.hitCones;$('play').textContent='РЕСТАРТ';}
+ if(!p.alive){if(beginHighwayRescue(h))return;h.ended=true;try{coopStorage.setItem('impact-highway-best',String(Math.floor(h.best)));}catch{}openMenu('results');$('heading').textContent='ПОТРАЧЕНО';$('eyebrow').textContent='ШОССЕ НА ВЫЖИВАНИЕ';$('descr').textContent='Дистанция: '+formatRoadDistance(h.distance)+' · Рекорд: '+formatRoadDistance(h.best)+' · Время: '+formatMatchTime(h.seconds);$('note').textContent='Сбитые конусы: '+h.hitCones;$('play').textContent='РЕСТАРТ';}
 }
 function formatRoadDistance(m){return m>=1000?(m/1000).toFixed(2)+' км':Math.floor(m)+' м';}
 function highwayHUD(){
