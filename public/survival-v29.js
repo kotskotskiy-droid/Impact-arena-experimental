@@ -236,6 +236,8 @@ function sv79BlizzardAir(g,now,dark){
 const SV79_WEATHER_NAMES={clear:'Ясно',rain:'Дождь',storm:'Гроза',snow:'Снег',fog:'Туман',heat:'Жара',blizzard:'Метель'};
 const SV79_WIND_NAMES=['Восток →','Юго-восток ↘','Юг ↓','Юго-запад ↙','Запад ←','Северо-запад ↖','Север ↑','Северо-восток ↗'];
 function sv79WeatherMenu(r){
+ csText('Время на полигоне');for(const [label,h] of [['−1 час',r.hour-1],['+1 час',r.hour+1],['Рассвет 06:00',6],['Полдень 12:00',12],['Закат 18:00',18],['Ночь 00:00',0]])csButton(label,()=>{sv820SetTime(r,h);showCustomService();});
+
  csText('Погода: '+SV79_WEATHER_NAMES[svWeather()]);for(const [w,label] of Object.entries(SV79_WEATHER_NAMES))csButton((r.svRangeWeather===w?'✓ ':'')+label,()=>{r.svRangeWeather=w;r.v33WeatherWeights={[w]:1};sv79SnowTick(r,0);showCustomService();});
  csButton('Автоматическая погода',()=>{r.svRangeWeather=null;r.v33WeatherWeights={[svWeather()]:1};sv79SnowTick(r,0);showCustomService();});
  csText('Направление, куда дует ветер');for(let i=0;i<8;i++){const a=i*Math.PI/4;csButton((r.svRangeWind===a?'✓ ':'')+SV79_WIND_NAMES[i],()=>{r.svRangeWind=a;const wind=r.sv29Wind??(r.sv29Wind={timer:20});wind.a=wind.target=a;wind.strength=wind.nextStrength=1;if(r.sv79Snow)sv79SnowRebuild(r,r.sv79Snow);showCustomService();});}

@@ -3,10 +3,10 @@
 // articulated and collide at their actual footprints.
 function makeHighwayTruck(id,x,lane,cabType,trailerType,color){
  const t=makeCar(id,x,roadY(x,lane),Math.atan(roadSlope(x)),'f250');
- t.spec={...t.spec,length:cabType==='hood'?78:61,width:43,mass:2.6,armor:1.40};
+ t.spec={...t.spec,length:cabType==='hood'?132:106,width:50,mass:2.6,armor:1.40};
  t.truck=true;t.cabType=cabType;t.trailerType=trailerType;t.traffic=true;t.color=color;t.lane=lane;t.cruise=146+(id%5)*9;t.vx=t.cruise;t.vy=t.cruise*roadSlope(x);
- const len=trailerType==='tank'?151:158,L=t.spec.length/2+3+len*.5;
- const trailer=makeCar(-id,x-Math.cos(t.a)*L,t.y-Math.sin(t.a)*L,t.a,'f250');trailer.spec={...trailer.spec,length:len,width:44,mass:4.3,armor:1.6};trailer.traffic=true;trailer.truckTrailer=true;trailer.color=trailerType==='tank'?'#b5bec4':'#d7d4c9';trailer.vx=t.vx;trailer.vy=t.vy;t.trailer=trailer;return t;
+ const len=trailerType==='tank'?245:265,L=t.spec.length/2+3+len*.5;
+ const trailer=makeCar(-id,x-Math.cos(t.a)*L,t.y-Math.sin(t.a)*L,t.a,'f250');trailer.spec={...trailer.spec,length:len,width:51,mass:4.3,armor:1.6};trailer.traffic=true;trailer.truckTrailer=true;trailer.color=trailerType==='tank'?'#b5bec4':'#d7d4c9';trailer.vx=t.vx;trailer.vy=t.vy;t.trailer=trailer;return t;
 }
 function updateHighwayTrailer(t,dt){
  const v=t.trailer;if(!v)return;const hitch=t.spec.length*.5+3,x=t.x-Math.cos(t.a)*hitch,y=t.y-Math.sin(t.a)*hitch;

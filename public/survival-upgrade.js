@@ -4,7 +4,7 @@ function svObstacle(o){
  const r=MAP_OBJECTS[o.type][1],k=o.type,a=(o.rot||0)*Math.PI/180;
  let hx=0,hy=0,rad=r;
  if(mapBuilding(k)){const b=typeof sv25Shape==='function'?sv25Shape(o):null;hx=b?.w||r*.79*sv713BuildingScale(o);hy=b?.h||r*.62*sv713BuildingScale(o);}
- else if(/truck|cabover/i.test(k)){hx=r;hy=19;}
+ else if(/truck|cabover/i.test(k)){hx=r;hy=26;}
  else if(k==='wreck'){hx=r;hy=r*.4;}
  else if(k==='barrier'||k==='box'){hx=r;hy=r*.6;}else if(k==='dumpster'||k==='bench'){hx=r;hy=r*.48;}else if(k==='sign'){hx=r;hy=r*.45;}
  else if(k==='dozer'||k==='tow'){hx=r;hy=r*.7;}
@@ -68,7 +68,7 @@ function svVisibleCars(nightTags=null){
  const seen=customRun.seenCars??=new Map(),visible=[];sv710Silhouettes.length=0;
  for(const c of cars){
   let canSee;
-  if(typeof csvPartnerVisible==='function'&&csvPartnerVisible(c)){canSee=true;if(nightTags)nightTags.push(c);}
+  if(c.sv717Wagon||typeof csvPartnerVisible==='function'&&csvPartnerVisible(c)){canSee=true;if(nightTags)nightTags.push(c);}
   else if(nightTags){
    // Same line and light checks as svVisibility; reuse the LOS result for HP.
    const close=c===player||Math.hypot(c.x-player.x,c.y-player.y)<1,los=close||sv32Sight(player,c.x,c.y,false);

@@ -9,8 +9,10 @@ const CLASSES={
 };
 const CLASS_KEYS=Object.keys(CLASSES);
 const VEHICLES={};
+// Representative real vehicle variants, metres (length, width, wheelbase).
+const IA_DIMENSIONS={coupe:[4.33,1.65,2.57],'180sx':[4.52,1.69,2.48],neon:[4.36,1.71,2.64],sedan:[4.48,1.84,2.64],laurel:[4.76,1.73,2.72],caprice:[5.39,1.91,2.95],wagon:[4.71,1.76,2.66],stagea:[4.80,1.76,2.72],squire:[5.57,2.00,2.95],suv:[5.05,1.95,2.98],prado:[4.69,1.82,2.68],discovery:[4.57,1.80,2.54],pickup:[4.73,1.69,2.85],f250:[5.63,2.02,3.38],granada:[4.80,1.80,2.77],van:[4.85,2.01,3.15],vanette:[4.10,1.60,2.08],sprinter:[5.91,1.93,3.55],'206':[3.84,1.65,2.44],yaris:[3.64,1.66,2.37],pacer:[4.36,1.96,2.54],vaz:[4.13,1.62,2.42],gaz:[4.74,1.80,2.80],moskvich:[4.12,1.55,2.40],firetruck:[8.2,2.50,4.8],ambulance:[5.9,2.05,3.55],schoolbus:[10.5,2.50,6.0]};
 function model(key,bodyClass,name,shape,engine,length,width,mass,armor,speed,accel,turn,height,frontBias,wheelbase){
- const cl=CLASSES[bodyClass];VEHICLES[key]={key,bodyClass,label:cl.label,model:name,shape,engine,length,width,mass,armor,speed,accel,turn,height,frontBias,wheelbase,drive:cl.drive,driveLabel:cl.driveLabel,boost:speed+108};
+ const dims=IA_DIMENSIONS[key];if(dims){length=Math.round(dims[0]*20);width=Math.round(dims[1]*20);wheelbase=dims[2]/dims[0];}const cl=CLASSES[bodyClass];VEHICLES[key]={key,bodyClass,label:cl.label,model:name,shape,engine,length,width,mass,armor,speed,accel,turn,height,frontBias,wheelbase,drive:cl.drive,driveLabel:cl.driveLabel,boost:speed+108};
 }
 model('coupe','coupe','BMW E30','e30','e30',78,30,.87,.87,326,440,3.15,.77,.51,.594);
 model('180sx','coupe','Nissan 180SX','180sx','focus',82,36,.86,.82,341,451,3.28,.73,.52,.59);
