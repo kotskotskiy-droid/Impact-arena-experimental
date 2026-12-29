@@ -337,7 +337,7 @@ function v34DriverTick(dt){
 function iaPersonShadowPaint(g,q){g.fillStyle='#08101866';g.shadowColor='#07101777';g.shadowBlur=q>1?4:0;g.beginPath();g.ellipse(0,0,7,4,0,0,TAU);g.fill();g.shadowBlur=0;}
 function v34DrawPeople(g){
  const q=v33Quality('Shadows'),scale=iaOptShadows&&iaShadowCameraStable&&q>1&&g.globalAlpha===1&&g.globalCompositeOperation==='source-over'?iaShadowScale():0,span=Math.hypot(view.w,view.h)/view.s;
- for(const p of v34People()){if(p.inCar||p.sv717Zombie&&p.dead||Math.hypot(p.x-view.cx,p.y-view.cy)>span||!p.grab&&!sv32Sight(player,p.x,p.y))continue;
+ for(const p of v34People()){if(p.inCar||p.sv717Zombie&&p.dead||Math.hypot(p.x-view.cx,p.y-view.cy)>span||!p.grab&&!sv32Sight(player,p.x,p.y,!(p.sv717Zombie&&(p.sv719Burn>0||p.sv719Stun>0))))continue;
   g.save();g.translate(p.x,p.y);g.rotate(p.a||0);if(q&&!p.grab){const sp=scale?iaShadowGet('person|'+q,scale,7,4,4,sg=>iaPersonShadowPaint(sg,q),iaShadowAngle(g)):null;if(sp)iaShadowDraw(g,sp,3,4);else{g.save();g.translate(3,4);iaPersonShadowPaint(g,q);g.restore();}}
   if(p.sv717Zombie){sv718DrawZombie(g,p);g.restore();continue;}g.fillStyle=p.dead?'#514b42':'#827663';g.fillRect(-5,-3,10,6);g.fillStyle='#c6a98a';g.beginPath();g.arc(4,0,3,0,TAU);g.fill();g.restore();
  }

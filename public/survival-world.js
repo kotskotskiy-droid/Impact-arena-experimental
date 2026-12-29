@@ -22,7 +22,7 @@ function svGrip(c,dt){
  c.sv711DirtSink=risk?clamp((c.sv711DirtSink||0)+dt*(speed*SPEED_KMH<15?.32:-1.2),0,1):0;
  const muddy=w!=='blizzard'&&(s==='mud'||soft||risk&&c.sv711DirtSink>.95);
  // Rolling resistance increases as a slow car sinks; fast entry retains momentum.
- const awd=c.spec.drive==='AWD',trap=svAwdMudTrap(c,s,w,t)||awd&&soft;
+ const awd=c.spec.drive==='AWD',trap=svAwdMudTrap(c,s,w,t)||awd&&soft,graveMud=m.sv717Grave&&s==='mud',viscosity=graveMud?.70:1;
  const drag=muddy?(1-grip)*(.16+1.8/(1+speed/42))+(1-grip)*.36: s==='water'?.23:0;
  c.svAwdMudTrap=trap;
  if(w==='blizzard'){c.mudSink=0;c.surfaceDrag=0;c.svAwdMudTrap=false;c.svMonoMudTrap=false;sv710GroundEffects(c,dt,s,w,speed);return s==='ice'?.01:base*grip*(c===player?.65+.35*customRun.tires/100:1)*(c.equipment?.wheels?.id==='wheelUp'?1.12:1);}
@@ -30,9 +30,10 @@ function svGrip(c,dt){
  if(awd){
   // A moving AWD can pull through mud; only a stopped vehicle on road tyres
   // in an actual rain-soaked mud patch may accumulate sink.
-  c.mudSink=trap?clamp((c.mudSink||0)+dt*(speed<5?.20+(customRun.wetness||0)*.20:-1.6),0,1):0;
+  c.mudSink=trap?clamp((c.mudSink||0)+dt*(speed<5?(.20+(customRun.wetness||0)*.20)*viscosity:-1.6),0,1):0;
   c.surfaceDrag=muddy?Math.min(drag,.14)+(trap?c.mudSink*.85:0):drag;
- }else{c.surfaceDrag=drag;c.mudSink=c.svMonoMudTrap&&!c.sv29Escape?(soft?clamp((c.mudSink||0)+dt*.65,0,1):1):muddy?Math.max(0,(c.mudSink||0)-dt*.55):0;if(muddy&&c.mudSink>0)c.surfaceDrag+=c.mudSink*(1-grip)*(1.0+(customRun.wetness||0)*2.4);}
+ }else{c.surfaceDrag=drag;c.mudSink=c.svMonoMudTrap&&!c.sv29Escape?(graveMud?clamp((c.mudSink||0)+dt*(.55+(customRun.wetness||0)*.25)*viscosity*(t==='mud'?.25:t==='stud'?.55:t==='rain'?.75:1),0,1):soft?clamp((c.mudSink||0)+dt*.65,0,1):1):muddy?Math.max(0,(c.mudSink||0)-dt*.55):0;if(muddy&&c.mudSink>0)c.surfaceDrag+=c.mudSink*(1-grip)*(1.0+(customRun.wetness||0)*2.4);}
+ if(graveMud)c.surfaceDrag*=viscosity;
  if(!m.desert)svGroundSpray(c,dt,s,w,speed);if(!m.desert)sv710GroundEffects(c,dt,s,w,speed);
  return base*(awd&&muddy&&!trap?Math.max(grip,.75):grip)*(c===player?.65+.35*customRun.tires/100:1)*(c.equipment?.wheels?.id==='wheelUp'?1.12:1);
 }

@@ -25,18 +25,21 @@ function sv717Tick(r,dt,control){const e=r.sv717,m=r.map;if(!e||!m.sv717Grave||!
  // Count each killed zombie once, then release it immediately; effects are independent.
  let n=0;for(const z of m.zombies){if(z.dead){if(!z.counted){z.counted=true;e.kills++;if(!z.sv718Burst)sv718Burst(z,false);}continue;}m.zombies[n++]=z;}m.zombies.length=n;
  sv718FeedbackTick(m,dt);
- const living=m.zombies;
+ const living=m.zombies;sv719ZombieStatus(r,living,dt);
  if(e.kills>=66&&!living.length){e.phase='thanks';e.t=0;e.wagon=sv717Wagon(clamp(player.x+125,80,W-80),clamp(player.y+40,80,H-80),Math.PI);sv714Say('Спасибо за помощь',2400);return;}
  if(e.kills<66&&living.length<10&&e.t>=e.spawnAt){const available=m.graves.filter(g=>Math.hypot(g.x-player.x,g.y-player.y)>95&&Math.abs(g.x-view.cx)<view.w/view.s*.55&&Math.abs(g.y-view.cy)<view.h/view.s*.55&&!living.some(z=>Math.hypot(z.x-g.x,z.y-g.y)<35));if(available.length){const g=svPick(available);living.push({x:g.x,y:g.y,a:0,hp:14,sv717Zombie:true,dead:false,rise:0,hits:0,nextHit:0});}e.spawnAt=e.t+.36;}
  let contact=0;
  for(const z of living){
+  if(z.dead)continue;
   z.rise=Math.min(1,z.rise+dt*2);if(z.rise<1)continue;
   if(z.grab){
    if(sv718ShakeOff(z,player,dt,control))continue;
+   if(z.sv719Stun>0){sv718GrabPose(z,player);contact++;z.nextHit=Math.max(z.nextHit,e.t+.1);continue;}
    z.grab.t=Math.min(1,z.grab.t+dt*1.5);sv718GrabPose(z,player);contact++;
    if(e.t>=z.nextHit){z.nextHit=e.t+.8;z.hits++;damage(player,2,null,{x:z.x,y:z.y,tankBlast:true,weapon:true,sv717Zombie:true});if(z.hits>=6){z.hits=0;sv717Tear(e);}}
    continue;
   }
+  if(z.sv719Stun>0)continue;
   const dx=player.x-z.x,dy=player.y-z.y,a=Math.atan2(dy,dx);z.a=a;const co=Math.cos(player.a),si=Math.sin(player.a),lx=-dx*co-dy*si,ly=dx*si-dy*co,L=player.spec.length*.5,B=player.spec.width*.5;
   z.grabCooldown=Math.max(0,(z.grabCooldown||0)-dt);
   if(!z.grabCooldown&&Math.abs(lx)<L+11*SV718_Z_SCALE&&Math.abs(ly)<B+11*SV718_Z_SCALE&&Math.hypot(player.vx,player.vy)<95){
@@ -99,14 +102,13 @@ function sv718FeedbackTick(m,dt){
  for(let k=step-f.carry;k<=dist;k+=step)sv718TrackPair(f,f.last.x+dx*k/d,f.last.y+dy*k/d,c.a,c,clamp((f.ink-k)/100,.12,1));
  f.carry=(f.carry+dist)%step;f.ink=Math.max(0,f.ink-d);f.last=f.ink?{x:c.x,y:c.y}:null;
 }
-function sv718DrawTracks(g,m,near=false){
- const f=m.sv718Fx;if(!f?.tracks.length)return;g.save();g.fillStyle=near?'#e13849':'#a32635';
- const co=Math.cos(player.a),si=Math.sin(player.a);
+function sv718DrawTracks(g,m){
+ const f=m.sv718Fx;if(!f?.tracks.length)return;g.save();g.fillStyle='#a32635';
  for(const p of f.tracks){
   if(Math.abs(p.x-view.cx)>view.w/view.s*.65+20||Math.abs(p.y-view.cy)>view.h/view.s*.65+20)continue;
-  // A faint close-range layer makes the marks readable in the cemetery's pitch darkness.
-  if(near){const dx=p.x-player.x,dy=p.y-player.y;if(dx*dx+dy*dy>140*140||Math.abs(dx*co+dy*si)<player.spec.length*.5+8&&Math.abs(-dx*si+dy*co)<player.spec.width*.5+7)continue;}
-  g.save();g.translate(p.x,p.y);g.rotate(p.a);g.globalAlpha=p.alpha*(near?.32:.86)*(1-p.t/SV718_TRAIL_LIFE);g.fillRect(-5,-p.w*.5,10,p.w);g.restore();
+  // No ambient player-radius shortcut and no unlit overlay: paint only on illuminated ground.
+  if(v33Darkness()>.03&&!sv32LightAt(p.x,p.y,null)&&!(customRun.thunder>.2))continue;
+  g.save();g.translate(p.x,p.y);g.rotate(p.a);g.globalAlpha=p.alpha*.86*(1-p.t/SV718_TRAIL_LIFE);g.fillRect(-5,-p.w*.5,10,p.w);g.restore();
  }g.restore();
 }
 function sv718DrawBursts(g,m){
@@ -131,9 +133,12 @@ function sv718GrabPose(z,c){
  z.x=c.x+x*co-y*si;z.y=c.y+x*si+y*co;z.a=c.a+Math.atan2(-y,-x);
 }
 function sv718ShakeOff(z,c,dt,control){
- const a=z.grab,speed=Math.hypot(c.vx,c.vy),steer=Math.abs(control?.steer??((control?.right?1:0)-(control?.left?1:0)));
- const shaken=(speed>115||speed>42&&Math.abs(c.yawRate||0)>1.2||control?.handbrake&&steer>.5);
- a.shake=Math.max(0,a.shake+dt*(shaken?1:-1.4));if(a.shake<.65)return false;
+ const a=z.grab,speed=Math.hypot(c.vx,c.vy),steer=control?.steer??((control?.right?1:0)-(control?.left?1:0)),dir=Math.abs(steer)>.28?Math.sign(steer):0;
+ const weaving=speed*SPEED_KMH>12&&(dir!==0||Math.abs(c.yawRate||0)>.35),handbrake=!!control?.handbrake&&Math.abs(steer)>.5;
+ a.switchCool=Math.max(0,(a.switchCool||0)-dt);
+ if(weaving&&dir&&a.lastDir&&dir!==a.lastDir&&!a.switchCool){a.shake+=.28;a.switchCool=.15;}
+ if(dir)a.lastDir=dir;
+ a.shake=Math.max(0,a.shake+dt*(weaving?1.5:handbrake||speed>115?1:-.40));if(a.shake<.65)return false;
  const co=Math.cos(c.a),si=Math.sin(c.a),side=Math.sign(a.sy||1),x=clamp(a.tx,-c.spec.length*.5,c.spec.length*.5),y=side*(c.spec.width*.5+19);
  z.x=c.x+x*co-y*si;z.y=c.y+x*si+y*co;z.grab=null;z.grabCooldown=1.5;z.hits=0;return true;
 }
@@ -157,6 +162,71 @@ function sv718DrawZombie(g,z){
  // Top-down torso, moving legs, outstretched arms; the same transform works on the roof.
  g.fillStyle='#414b39';g.fillRect(-7,-3+walk,3,2.8);g.fillRect(-7,1-walk,3,2.8);
  g.fillStyle='#737e60';g.fillRect(-5,-4,10,8);g.fillStyle='#9caa83';g.fillRect(0,-6-(grip?1:0),9+(grip?3:0),2.5);g.fillRect(0,4+(grip?1:0),9+(grip?3:0),2.5);g.beginPath();g.arc(4,0,3,0,TAU);g.fill();
+ if(z.sv719Burn>0){g.fillStyle='#ff9d32';for(let i=0;i<3;i++){const f=clock*15+i*2;g.beginPath();g.arc(-3+i*4,Math.sin(f)*3,2.4+Math.sin(f)*.6,0,TAU);g.fill();}g.fillStyle='#fff0a1';g.fillRect(-1,-2,3,3);}
+ if(z.sv719Stun>0){g.strokeStyle='#9ce9ff';g.lineWidth=1;g.beginPath();g.moveTo(-7,-6);g.lineTo(0,-1);g.lineTo(-2,2);g.lineTo(7,6);g.stroke();}
  if(grip){g.fillStyle='#c4d49c';g.fillRect(10,-7,2,2);g.fillRect(10,5,2,2);}
  g.restore();
+}
+
+// Perf7.19: zombie combat. All status timers are simulation time, not wall clock.
+function sv719Ignite(z,scale=1,direct=false){
+ if(z.dead||!z.sv717Zombie)return;
+ if(direct||!(z.sv719Burn>0)&&!(z.sv719FireImmune>0)){
+  z.sv719Burn=10;z.sv719BurnScale=scale;z.sv719BurnDebt??=0;
+  if(direct)z.sv719Flame=.27;
+ }
+}
+function sv719FlamePeople(c,x,y,a,d){
+ if(!customRun?.map?.sv717Grave)return;
+ for(const z of customRun.map.zombies){
+  const dx=z.x-x,dy=z.y-y;
+  if(!z.dead&&Math.hypot(dx,dy)<d.range&&Math.abs(angleDiff(Math.atan2(dy,dx),a))<d.spread+.16&&!survLineBlocked(x,y,z.x,z.y))sv719Ignite(z,svHeroFlameFactor(c),true);
+ }
+}
+function sv719LightningPeople(c,radius,arc){
+ if(!customRun?.map?.sv717Grave)return;
+ const range=radius*sv79Detection();
+ for(const z of customRun.map.zombies)if(!z.dead&&Math.hypot(z.x-c.x,z.y-c.y)<=range&&!survLineBlocked(c.x,c.y,z.x,z.y)){
+  z.sv719Stun=.5;arc(c.x,c.y,z.x,z.y);
+ }
+}
+function sv719ZombieStatus(r,living,dt){
+ r.sv719PlayerFireCool=Math.max(0,(r.sv719PlayerFireCool||0)-dt);
+ // Snapshot already-burning sources so a whole crowd cannot ignite in one iteration.
+ const burning=living.filter(z=>!z.dead&&z.sv719Burn>0);
+ for(const z of living){
+  z.sv719Stun=Math.max(0,(z.sv719Stun||0)-dt);z.sv719FireImmune=Math.max(0,(z.sv719FireImmune||0)-dt);
+  if(!(z.sv719Burn>0))continue;
+  const elapsed=Math.min(dt,z.sv719Burn);z.sv719Burn-=elapsed;z.sv719BurnDebt=(z.sv719BurnDebt||0)+elapsed*(2+2*clamp((z.sv719Flame||0)/Math.max(elapsed,.0001),0,1))*(z.sv719BurnScale??1);z.sv719Flame=Math.max(0,(z.sv719Flame||0)-elapsed);
+  if(z.sv719BurnDebt>=.5||z.sv719Burn<=0){const damage=z.sv719BurnDebt;z.sv719BurnDebt=0;sv25HitPerson(z,damage);}
+  if(z.sv719Burn<=0)z.sv719FireImmune=2;
+ }
+ const c=player,co=Math.cos(c.a),si=Math.sin(c.a),L=c.spec.length*.5,B=c.spec.width*.5;
+ for(const z of burning){
+  if(z.dead||!(z.sv719Burn>0))continue;
+  for(const q of living)if(q!==z&&!q.dead&&Math.hypot(q.x-z.x,q.y-z.y)<14*SV718_Z_SCALE)sv719Ignite(q,z.sv719BurnScale??1);
+  const dx=z.x-c.x,dy=z.y-c.y;
+  if(c.alive&&!(c.burn>0)&&!r.sv719PlayerFireCool&&(z.grab||Math.abs(dx*co+dy*si)<L+8&&Math.abs(-dx*si+dy*co)<B+8)){
+   c.burn=10;c.burnSource=null;c.heroBurnScale=1;c.burnDebt=0;c.flameUntil=clock+.27;r.sv719PlayerFireCool=12;
+  }
+ }
+}
+function sv719BulletTick(p,dt){
+ sv29WindBullet(p,dt);let step=Math.min(p.remaining,p.v*dt);p.life-=dt;
+ // Continue with the unused part of this step after the first zombie. Ignore
+ // that same actor on later frames even if it survived, and halve power once.
+ for(let i=0;i<2&&step>1e-6;i++){
+  const q=survSegment(p.c,p.x,p.y,p.a,step,p.sv719Through??null);
+  p.x=q.x;p.y=q.y;p.travel+=q.distance;p.remaining-=q.distance;step-=q.distance;
+  if(q.exposedDriver){sv29PushHit();p.life=0;break;}
+  if(q.person){
+   sv25HitPerson(q.person,p.damage);
+   if(q.person.sv717Zombie&&!p.sv719Through){p.sv719Through=q.person;p.damage*=.5;continue;}
+   p.life=0;break;
+  }
+  if(q.hit){if(q.hit.tanker)sv25TankerHit(q.hit,p,q);else survWeaponDamage(p.c,q.hit,p.damage,{...q,sourceWeapon:p.sourceWeapon});spark(q.x,q.y,p.pellet?1:3,'#e9b174',36);p.life=0;break;}
+  if(q.wall){sv25PropHit(q.wallObject,p.damage);spark(q.x,q.y,2,'#d8bc8f',32);p.life=0;break;}
+  break;
+ }
+ if(p.remaining<=1e-6)p.life=0;
 }

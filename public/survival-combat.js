@@ -12,7 +12,7 @@ function survApplySpec(c){if(!c.baseSpec)return;const s={...c.baseSpec},e=c.equi
  c.spec=s;
 }
 function survCapacity(c){return survFuel(c)[0]+(survGet(c,'tank')?.liters||0)+svHeroAuxCapacity(c);}
-function survConsume(c,dt,ctrl){const r=customRun,speed=Math.hypot(c.vx,c.vy)*SPEED_KMH/3.6,base=survFuel(c)[1]*(survGet(c,'engine')?.fuel||1);r.fuel=Math.max(0,r.fuel-(speed*base/100000*(.75+.65*(ctrl.gas||0)+(ctrl.boost?.5:0))+.00035)*dt);}
+function survConsume(c,dt,ctrl){const r=customRun,speed=Math.hypot(c.vx,c.vy)*SPEED_KMH/3.6,base=survFuel(c)[1]*(survGet(c,'engine')?.fuel||1);r.fuel=Math.max(0,r.fuel-(speed*base/100000*(.75+.65*(ctrl.gas||0)+(ctrl.boost?.5:0))+.00035)*dt*2);}
 function survArmorSlot(c,impact){
  const z=impactZone(c,impact);if(z==='front'||z==='rear')return z;
  const x=(impact?.x??c.x)-c.x,y=(impact?.y??c.y)-c.y;return (-Math.sin(c.a)*x+Math.cos(c.a)*y)<0?'sideL':'sideR';
@@ -56,7 +56,7 @@ function survSound(id,x,y){
 }
 function survWeaponDamage(c,t,n,point){if(!t.alive||t===c)return;if(t.tanker){sv25TankerHit(t,{damage:n},point);return;}damage(t,n,c,{x:point.x,y:point.y,weapon:true,sourceWeapon:point.sourceWeapon||c.heroFiredWeapon});}
 // Collision is swept along the actual travelled segment so fast pellets cannot tunnel.
-function survSegment(c,x,y,a,len){
+function survSegment(c,x,y,a,len,ignorePerson=null){
  const dx=Math.cos(a),dy=Math.sin(a);let hit=null,far=len,wall=false,wallObject=null,person=null;
  const tx=x+dx*len,ty=y+dy*len,minX=Math.min(x,tx),maxX=Math.max(x,tx),minY=Math.min(y,ty),maxY=Math.max(y,ty);
  for(const o of obstacles){if(iaOptCombat&&!iaRayCandidate(o,minX,maxX,minY,maxY,false))continue;const t=svRayHit(o,x,y,dx,dy,far,false);if(t<far){far=t;wall=true;wallObject=o.object;}}
@@ -64,7 +64,7 @@ function survSegment(c,x,y,a,len){
   for(const [q,u,r] of [[px,ux,L],[py,uy,B]]){if(Math.abs(u)<1e-7){if(Math.abs(q)>r)t1=-1;}else{let lo=(-r-q)/u,hi=(r-q)/u;if(lo>hi)[lo,hi]=[hi,lo];t0=Math.max(t0,lo);t1=Math.min(t1,hi);}}
   if(t0<=t1&&t0<far){far=t0;hit=v;wall=false;}
  }
- for(const p of v34People()){if(p.dead||p.inCar)continue;const rx=p.x-x,ry=p.y-y,t=rx*dx+ry*dy;if(t>=0&&t<far&&Math.abs(rx*dy-ry*dx)<7*(p.sv717Zombie?SV718_Z_SCALE:1)){far=t;hit=null;wall=false;person=p;}}
+ for(const p of v34People()){if(p===ignorePerson||p.dead||p.inCar)continue;const rx=p.x-x,ry=p.y-y,t=rx*dx+ry*dy;if(t>=0&&t<far&&Math.abs(rx*dy-ry*dx)<7*(p.sv717Zombie?SV718_Z_SCALE:1)){far=t;hit=null;wall=false;person=p;}}
  let exposedDriver=false;if(c!==player&&customRun?.sv29Push){const gap=player.spec.length*.5+12,rx=player.x-Math.cos(player.a)*gap-x,ry=player.y-Math.sin(player.a)*gap-y,t=rx*dx+ry*dy;if(t>=0&&t<far&&Math.abs(rx*dy-ry*dx)<7){far=t;hit=null;wall=false;person=null;exposedDriver=true;}}
  return {hit,wall,wallObject,person,exposedDriver,x:x+dx*far,y:y+dy*far,distance:far};
 }
@@ -94,7 +94,7 @@ function survFire(c,slot,dt,held){
  st.cool=d.delay*(d.id==='rail'&&bat?.id==='zbsBat'?.78:d.spin?1/Math.max(.09,st.spin*st.spin):1);st.charge=0;
  c.sv29CriticalFire=['rail','lightning'].includes(d.id)&&c.sv29Charged?.6:0;if(c.sv29CriticalFire)c.sv29Charged=false;
  if(d.id==='flareGun'){sv32FireFlare(c,target,angle+(target&&svWeather()==='blizzard'?svRand(-.12,.12)*sv79AccuracySpread():0),x,y);}else if(d.id==='tankTurret'){sv25Shell(c,c.turretA??c.a,target?.v);}else if(d.id==='rocket'){survFx.push({type:'flash',x,y,r:105,life:.10,max:.10,owner:c});survShots.push({type:'rocket',c,x,y,a:angle+(svWeather()==='blizzard'?svRand(-.12,.12)*sv79AccuracySpread():0),v:280,life:2.3,d,target:target?.v});}
- else if(d.flame){const flameAngle=angle+(svWeather()==='blizzard'?svRand(-.12,.12)*sv79AccuracySpread():0);survFx.push({type:'flame',x,y,a:flameAngle,range:d.range,life:.24,max:.24,owner:c});for(const v of cars){if(v===c||!v.alive)continue;const hx=v.tanker?v.x+Math.cos(v.a)*v.spec.length*.39:v.x,hy=v.tanker?v.y+Math.sin(v.a)*v.spec.length*.39:v.y;let dx=hx-x,dy=hy-y;if(Math.hypot(dx,dy)<d.range&&Math.abs(angleDiff(Math.atan2(dy,dx),flameAngle))<d.spread+.16&&!survLineBlocked(x,y,hx,hy)){if(v.tanker)sv25TankerHit(v,{damage:d.damage*svHeroFlameFactor(c)},{x:hx,y:hy});else{v.burn=10;v.burnSource=c;v.heroBurnScale=svHeroFlameFactor(c);v.flameUntil=clock+.27;}}}}
+ else if(d.flame){const flameAngle=angle+(svWeather()==='blizzard'?svRand(-.12,.12)*sv79AccuracySpread():0);survFx.push({type:'flame',x,y,a:flameAngle,range:d.range,life:.24,max:.24,owner:c});for(const v of cars){if(v===c||!v.alive)continue;const hx=v.tanker?v.x+Math.cos(v.a)*v.spec.length*.39:v.x,hy=v.tanker?v.y+Math.sin(v.a)*v.spec.length*.39:v.y;let dx=hx-x,dy=hy-y;if(Math.hypot(dx,dy)<d.range&&Math.abs(angleDiff(Math.atan2(dy,dx),flameAngle))<d.spread+.16&&!survLineBlocked(x,y,hx,hy)){if(v.tanker)sv25TankerHit(v,{damage:d.damage*svHeroFlameFactor(c)},{x:hx,y:hy});else{v.burn=10;v.burnSource=c;v.heroBurnScale=svHeroFlameFactor(c);v.flameUntil=clock+.27;}}}sv719FlamePeople(c,x,y,flameAngle,d);}
  else if(d.area){sv29Lightning(c,d,bd,bat);}
  else {survFx.push({type:'muzzle',x,y,a:angle,life:.115,max:.115,big:!!d.pellets||d.id==='sniper',owner:c});for(let i=0;i<(d.pellets||1);i++)survTrace(c,x,y,angle+(iaGameRand()-.5)*2*spread,d,slot);}
  c.sv29CriticalFire=0;c.sv32ShotUntil=clock+.8;survSound(d.id,x,y);
@@ -106,11 +106,7 @@ function survCombatTick(dt,control={}){
  }
  for(const p of survShots){
   if(p.type==='tankShell'){sv25ShellTick(p,dt);continue;}
-  if(p.type==='bullet'){
-   sv29WindBullet(p,dt);const step=Math.min(p.remaining,p.v*dt),q=survSegment(p.c,p.x,p.y,p.a,step);
-   p.x=q.x;p.y=q.y;p.travel+=q.distance;p.remaining-=step;p.life-=dt;
-   if(q.exposedDriver){sv29PushHit();p.life=0;}else if(q.person){sv25HitPerson(q.person,p.damage);p.life=0;}else if(q.hit){if(q.hit.tanker)sv25TankerHit(q.hit,p,q);else survWeaponDamage(p.c,q.hit,p.damage,{...q,sourceWeapon:p.sourceWeapon});spark(q.x,q.y,p.pellet?1:3,'#e9b174',36);p.life=0;}else if(q.wall){sv25PropHit(q.wallObject,p.damage);spark(q.x,q.y,2,'#d8bc8f',32);p.life=0;}else if(p.remaining<=0)p.life=0;continue;
-  }
+  if(p.type==='bullet'){sv719BulletTick(p,dt);continue;}
   if(p.target?.alive)p.a+=clamp(angleDiff(Math.atan2(p.target.y-p.y,p.target.x-p.x),p.a),-dt*.75*sv79Detection(),dt*.75*sv79Detection());
   const q=survSegment(p.c,p.x,p.y,p.a,p.v*dt);p.x=q.x;p.y=q.y;p.life-=dt;
   if(q.hit||q.wall||q.person||p.life<=0){if(q.hit?.tanker)sv25TankerHit(q.hit,{damage:p.d.damage},q);for(const person of v34People())if(!person.dead&&!person.inCar&&Math.hypot(person.x-p.x,person.y-p.y)<65)sv25HitPerson(person,p.d.damage);if(q.wall)sv25PropHit(q.wallObject,p.d.damage);for(const v of cars)if(v!==p.c&&v.alive&&Math.hypot(v.x-p.x,v.y-p.y)<65)survWeaponDamage(p.c,v,p.d.damage*(1-Math.hypot(v.x-p.x,v.y-p.y)/100),p);spark(p.x,p.y,24,'#ff9c42',170);survFx.push({type:'flash',x:p.x,y:p.y,r:150,life:.22,max:.22});p.life=0;}else if(iaVfxRand()<.25)smoke(p.x-Math.cos(p.a)*4,p.y-Math.sin(p.a)*4);
