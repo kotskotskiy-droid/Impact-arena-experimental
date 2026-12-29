@@ -5,8 +5,8 @@ function svObstacle(o){
  let hx=0,hy=0,rad=r;
  if(mapBuilding(k)){const b=typeof sv25Shape==='function'?sv25Shape(o):null;hx=b?.w||r*.79*sv713BuildingScale(o);hy=b?.h||r*.62*sv713BuildingScale(o);}
  else if(/truck|cabover/i.test(k)){hx=r;hy=26;}
- else if(k==='wreck'){hx=r;hy=r*.4;}
- else if(k==='barrier'||k==='box'){hx=r;hy=r*.6;}else if(k==='dumpster'||k==='bench'){hx=r;hy=r*.48;}else if(k==='sign'){hx=r;hy=r*.45;}
+ else if(k==='wreck'){({hx,hy}=iaWreckGeometry(o));}
+ else if(k==='barrier'||k==='box'){hx=r;hy=r*.6;}else if(k==='dumpster'){hx=r;hy=r*.62;}else if(k==='bench'){hx=r;hy=r*.48;}else if(k==='sign'){hx=r;hy=r*.45;}
  else if(k==='dozer'||k==='tow'){hx=r;hy=r*.7;}
  else if(k==='statue'){hx=hy=r*.8;}
  else if(k==='cone')rad=r+1;

@@ -3,7 +3,7 @@
 // editor and the playable test. Files are local to this browser; JSON is portable.
 const MAP_CELL=64,MAP_SECTOR=5,MAP_DB='impact-custom-maps-v1';
 const MAP_SURFACES={asphalt:['Асфальт','#414851'],concrete:['Бетон','#858986'],dirt:['Грунт','#90734c'],grass:['Трава','#42643a'],sand:['Песок','#c3ad7d'],fineSand:['Рыхлый песок','#d6bc88'],gravel:['Гравий','#77746e'],mud:['Грязь','#624b36'],snow:['Снег','#ccd9df'],water:['Вода','#386979']};
-const MAP_OBJECTS={bush:['Густой куст',153],bigGarage:['Большой гараж',86],watchtower:['Сторожевая башня',26],dumpster:['Контейнер',16],sign:['Дорожный знак',8],bench:['Скамейка',14],column:['Колонна',24],dozer:['Бульдозер',45],tow:['Эвакуатор',45],stump:['Пень',22],statue:['Памятник',43],tree:['Дерево',27],wreck:['Разбитая машина',45],cone:['Конус',7],barrier:['Барьер',23],box:['Коробка',13],truckBox:['Тягач с фурой',185],truckTank:['Тягач с цистерной',185],caboverBox:['Бескапотный с фурой',165],caboverTank:['Бескапотный с цистерной',165],goal:['Ворота',36],ball:['Мяч',18],tunnel:['Тоннель',36],house1:['Частный дом 1',92],house2:['Частный дом 2',100],house3:['Частный дом 3',104],house4:['Частный дом 4',96],cactus:['Кактус',14],dryBush:['Сухой куст',20],flat1:['Многоквартирный дом 1',64],flat2:['Многоквартирный дом 2',70],flat3:['Многоквартирный дом 3',72],building:['Здание',48],repair:['Хилка',16],boost:['Нитро',16],armor:['Армор',16],spawn:['Старт игрока',12]};
+const MAP_OBJECTS={bush:['Густой куст',153],bigGarage:['Большой гараж',86],watchtower:['Сторожевая башня',26],dumpster:['Контейнер',26],sign:['Дорожный знак',8],bench:['Скамейка',14],column:['Колонна',24],dozer:['Бульдозер',45],tow:['Эвакуатор',45],stump:['Пень',22],statue:['Памятник',43],tree:['Дерево',27],wreck:['Разбитая машина',45],cone:['Конус',7],barrier:['Барьер',23],box:['Коробка',13],truckBox:['Тягач с фурой',185],truckTank:['Тягач с цистерной',185],caboverBox:['Бескапотный с фурой',165],caboverTank:['Бескапотный с цистерной',165],goal:['Ворота',36],ball:['Мяч',18],tunnel:['Тоннель',36],house1:['Частный дом 1',92],house2:['Частный дом 2',100],house3:['Частный дом 3',104],house4:['Частный дом 4',96],cactus:['Кактус',14],dryBush:['Сухой куст',20],flat1:['Многоквартирный дом 1',64],flat2:['Многоквартирный дом 2',70],flat3:['Многоквартирный дом 3',72],building:['Здание',48],repair:['Хилка',16],boost:['Нитро',16],armor:['Армор',16],spawn:['Старт игрока',12]};
 const MAP_ROLES={dealer:'Торговец подержанными машинами',none:'Без роли',shop:'Магазин',fuel:'Заправка',camp:'Лагерь',base:'База',admin:'Административное здание',garage:'Гараж',hospital:'Больница',meteo:'Метеостанция',events:'Испытания событий',police:'Полицейский участок'};
 const MAP_MODES={survival:'Выживание',annihilation:'Annihilation',deathmatch:'Deathmatch',race:'Гонка',drift:'Дрифт',football:'Футбол',bomb:'Бомба',free:'Свободная езда'};
 const uid=()=>Date.now().toString(36)+'-'+iaGameRand().toString(36).slice(2,8);
@@ -115,6 +115,46 @@ function meEnd(e){if(!mePointer||mePointer.id!==e.pointerId)return;const p=mePoi
 meCanvas.addEventListener('pointerup',meEnd);meCanvas.addEventListener('pointercancel',e=>{if(mePointer?.id===e.pointerId){mePointer=null;meDraw();}});
 function mapMarker(o){if(o.role==='fuel'&&customRun?.survival)return {x:o.x,y:o.y};const a=(o.rot||0)*Math.PI/180,r=typeof sv711MarkerDistance==='function'?sv711MarkerDistance(o):MAP_OBJECTS[o.type][1]+42,m=mapEditorActive?mapDraft:typeof customRun!=='undefined'?customRun?.map:null,d=m&&!m.builtin?mapDims(m):{w:W,h:H};for(const off of [0,Math.PI,Math.PI/2,-Math.PI/2]){const t=a+off,x=o.x-Math.sin(t)*r,y=o.y+Math.cos(t)*r;if(x>M+16&&y>M+16&&x<d.w-M-16&&y<d.h-M-16)return {x,y};}return {x:clamp(o.x-Math.sin(a)*r,M+16,d.w-M-16),y:clamp(o.y+Math.cos(a)*r,M+16,d.h-M-16)};}
 function paintMapCell(g,k,x,y){const col=MAP_SURFACES[k]?.[1];g.fillStyle=col||'#223039';g.fillRect(x,y,MAP_CELL+.2,MAP_CELL+.2);if(k==='grass'&&typeof sv710Grass==='function')sv710Grass(g,x,y,MAP_CELL,MAP_CELL);if(k==='water'||k==='mud'){const seed=(x*7+y*13)%19;g.fillStyle=k==='water'?'#649ca644':'#30281c44';g.beginPath();g.ellipse(x+32+(seed-9),y+33,25,17,seed*.1,0,Math.PI*2);g.fill();g.strokeStyle=k==='water'?'#9bc1c744':'#90725355';g.lineWidth=1.2;g.beginPath();g.moveTo(x+12,y+17);g.lineTo(x+39,y+16);g.stroke();}}
+const IA_WRECK_MODELS=['caprice','squire','coupe','206','pickup','van'];
+const IA_WRECK_PAINT=['#645a4f','#6e7362','#697183','#765e51','#697373','#82776c','#756b61','#786c59','#7a5652','#636c64','#8a7b57','#777d79'];
+const iaWreckSprites=new Map();
+function iaWreckVariant(o){
+ if(Number.isInteger(o.wreckVariant)&&o.wreckVariant>=0&&o.wreckVariant<12)return o.wreckVariant;
+ return ((Math.imul(Math.round(o.x),73856093)^Math.imul(Math.round(o.y),19349663))>>>0)%12;
+}
+function iaWreckGeometry(o){
+ if(o.sv713Wreck==='ambulance')return {hx:64,hy:25};
+ const i=iaWreckVariant(o),v=VEHICLES[IA_WRECK_MODELS[i>>1]];
+ return {hx:v.length*.5+5,hy:v.width*.5+v.length*.19};
+}
+function iaDrawWreck(g,o){
+ const i=iaWreckVariant(o),v=VEHICLES[IA_WRECK_MODELS[i>>1]],burnt=o.sv713Wreck==='burnt',key=i+':'+burnt;
+ let sprite=iaWreckSprites.get(key);
+ if(!sprite){
+  const L=v.length*.5,B=v.width*.5,co=burnt?'#30312e':IA_WRECK_PAINT[i],rng=seededRandom(829249+i*4709),canvas=document.createElement('canvas'),w=Math.ceil(v.length+18),h=Math.ceil(v.width+v.length*.6+12);
+  canvas.width=w*2;canvas.height=h*2;const q=canvas.getContext('2d');q.translate(w,h);q.scale(2,2);
+  const marks=[];for(let k=0;k<5;k++){const side=k%2?1:-1,front=k>=3;
+   const m={x:front?side*(L-2):(rng()-.5)*L*1.4,y:front?(rng()-.5)*B*1.4:side*(B-1),nx:front?-side:0,ny:front?0:-side,angle:front?Math.PI/2:0,severity:.68+rng()*.32,dent:5+rng()*4,w:28+rng()*15,h:14+rng()*10,seed:Math.floor(rng()*0xffffffff),paint:co};marks.push(m);
+  }
+  paintVehicle(q,v,co,6,true,false,false,true,marks,false);
+  function polygon(pts,color,stroke='#262725'){q.beginPath();pts.forEach(([x,y],j)=>j?q.lineTo(x,y):q.moveTo(x,y));q.closePath();q.fillStyle=color;q.fill();q.strokeStyle=stroke;q.lineWidth=1.2;q.stroke();}
+  // Exposed interior and hinged, bent outer panel.
+  function lid(front){const s=front?1:-1,x=s*L*.59; q.fillStyle='#23292a';q.fillRect(s>0?x:-L+3,-B*.72,L*.37,B*1.44);
+   if(front){q.fillStyle='#575d58';q.fillRect(x+L*.06,-B*.43,L*.19,B*.86);q.fillStyle='#2a3131';for(let j=0;j<3;j++)q.fillRect(x+L*.08+j*L*.047,-B*.4,2,B*.8);}
+   else {q.fillStyle='#4d4941';q.fillRect(-L+5,-B*.58,L*.2,B*1.16);}
+   polygon([[x,-B*.85],[x+s*L*.16,-B*.69],[x+s*L*.20,B*.58],[x,B*.85]],co);
+  }
+  function door(side,rear=false){const x=rear?-L*.25:L*.18,y=side*B,a=v.length*.21;
+   polygon([[x,y-side*3],[x-a,y-side*3],[x-a*.92,y+side*2],[x,y+side*2]],'#202727');
+   polygon([[x,y],[x-a*.55,y+side*a*.83],[x-a*.78,y+side*a*.77],[x-a*.25,y]],co);
+   q.strokeStyle='#a0adac';q.lineWidth=1.2;q.beginPath();q.moveTo(x-a*.08,y+side*2);q.lineTo(x-a*.52,y+side*a*.65);q.stroke();
+  }
+  if(i%2===0){lid(true);door(-1);if(i===0||i===8)door(1,true);}else{lid(false);door(1);if(i===3||i===11)door(-1,true);}
+  if(burnt){q.fillStyle='#211e1890';q.beginPath();q.ellipse(0,0,L*.62,B*.78,0,0,Math.PI*2);q.fill();}
+  sprite={canvas,w,h};iaWreckSprites.set(key,sprite);
+ }
+ g.drawImage(sprite.canvas,-sprite.w/2,-sprite.h/2,sprite.w,sprite.h);
+}
 function paintMapObject(g,o,label=false){
  if(o.sv716Welcome){sv716DrawWelcome(g,o);return;}
  if(o.sv716Rocket){sv716DrawRocket(g,o);return;}
@@ -138,12 +178,13 @@ function paintMapObject(g,o,label=false){
  const tank=kind.endsWith('Tank'),cab=kind.startsWith('cabover'),B=26,C=cab?86:112;
  box(-r,-B,2*r-C-5,B*2,'#79878d');if(tank){g.fillStyle='#c4d1d4';g.beginPath();g.roundRect(-r+3,-B+3,2*r-C-12,B*2-6,15);g.fill();for(let i=0;i<5;i++)box(-r+25+i*(2*r-C-40)/5,-B+4,3,B*2-8,'#66747b',null);}else box(-r+2,-B+2,2*r-C-9,B*2-4,'#c0c3b9');box(r-C,-B,C,B*2,cab?'#8b6d54':'#78878e');box(r-(cab?22:C*.56),-B+2,14,B*2-4,'#19323d');g.fillStyle='#e3e8dd';g.fillRect(r-3,-B+3,3,6);g.fillRect(r-3,B-9,3,6);
  }
- else if(kind==='wreck'){if(o.sv713Wreck==='ambulance'){box(-r,-r*.55,r*2,r*1.1,'#e2e4df');box(r*.18,-r*.45,r*.35,r*.9,'#34505c');box(-r*.6,-r*.13,r*.6,r*.26,'#c45449',null);box(-r*.42,-r*.30,r*.22,r*.6,'#c45449',null);box(-r-19,-r*.56,19,5,'#e4e7de');box(-r-19,r*.42,19,5,'#e4e7de');}else{g.save();g.scale(2*r/VEHICLES.sedan.length,2*r/VEHICLES.sedan.length);paintVehicle(g,VEHICLES.sedan,o.sv713Wreck==='burnt'?'#292a28':o.sv713Wreck==='abandoned'?'#647167':'#75574a',o.sv713Wreck==='abandoned'?100:10,true,false,false,false,[],false);g.restore();}}
+ else if(kind==='wreck'){if(o.sv713Wreck==='ambulance'){box(-r,-r*.55,r*2,r*1.1,'#e2e4df');box(r*.18,-r*.45,r*.35,r*.9,'#34505c');box(-r*.6,-r*.13,r*.6,r*.26,'#c45449',null);box(-r*.42,-r*.30,r*.22,r*.6,'#c45449',null);box(-r-19,-r*.56,19,5,'#e4e7de');box(-r-19,r*.42,19,5,'#e4e7de');}else{iaDrawWreck(g,o);}}
  else if(kind==='cone'){disc(0,0,r+2,'#343635');disc(0,0,r,'#ee8c35');disc(0,0,r*.55,'#e7e7d9');disc(0,0,r*.25,'#f3943c');}
  else if(kind==='statue'){box(-r*.8,-r*.8,r*1.6,r*1.6,'#8c9c98');box(-r*.45,-r*.45,r*.9,r*.9,'#55736a');disc(0,-r*.27,r*.25,'#79918a');}
  else if(kind==='ball'){disc(0,0,r,'#e7e9e6');disc(0,0,r*.35,'#273238');for(let i=0;i<5;i++)disc(Math.cos(i*1.256)*r*.74,Math.sin(i*1.256)*r*.74,r*.18,'#273238');}
  else if(kind==='goal'){g.strokeStyle='#ecece2';g.lineWidth=3;g.strokeRect(-r,-r*.56,r*2,r*1.12);for(let x=-r+7;x<r;x+=9){g.beginPath();g.moveTo(x,-r*.55);g.lineTo(x,r*.55);g.stroke();}}
- else if(kind==='dumpster'||kind==='bench'){box(-r,-r*.48,r*2,r*.96,kind==='dumpster'?'#4e6257':'#79664e');box(-r+3,-r*.38,r*2-6,4,'#9daa98');for(let i=-r+5;i<r-2;i+=7)box(i,-r*.35,2,r*.7,'#304038',null);}
+ else if(kind==='dumpster'){box(-r+3,-r*.65+4,r*2,r*1.3,'#0005',null);box(-r,-r*.62,r*2,r*1.24,'#40564b');for(const x of [-r+5,0,r-8])box(x,-r*.52,3,r*1.04,'#293e35',null);box(-r+3,-r*.56,r*2-6,r*.56,'#617469');box(-r+3,3,r*2-6,r*.44,'#52675b');box(-r+3,-1,r*2-6,3,'#283f35',null);for(const x of [-r+5,r-10]){box(x,-r*.62-2,5,4,'#2a3030');box(x,r*.62-2,5,4,'#2a3030');}box(-7,5,14,3,'#a3aaa0',null);}
+ else if(kind==='bench'){box(-r,-r*.48,r*2,r*.96,'#79664e');box(-r+3,-r*.38,r*2-6,4,'#9daa98');for(let i=-r+5;i<r-2;i+=7)box(i,-r*.35,2,r*.7,'#304038',null);}
  else if(kind==='sign'&&o.v34ExitSign){box(-18,-13,36,26,'#f8d24a','#26230f');g.strokeStyle='#26230f';g.lineWidth=4;g.beginPath();g.moveTo(11,6);g.lineTo(11,-1);g.lineTo(-10,-1);g.moveTo(-3,-8);g.lineTo(-10,-1);g.lineTo(-3,6);g.stroke();}else if(kind==='sign'){disc(0,0,3,'#3f5055');box(-r,-r*.45,r*2,r*.9,'#b7b8a4');box(-r+2,-r*.32,r*2-4,r*.64,'#59758d');}
  else if(kind==='box'||kind==='barrier'){box(-r,-r*.6,r*2,r*1.2,kind==='box'?'#a77b48':'#8a9292');g.strokeStyle='#343b3e';g.beginPath();g.moveTo(-r,-r*.6);g.lineTo(r,r*.6);g.stroke();}
  else{disc(0,0,r,'#222e35');disc(0,0,r*.8,'#64737c');disc(0,0,r*.44,'#2c3b42');}

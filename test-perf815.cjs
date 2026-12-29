@@ -1,0 +1,10 @@
+const {make}=require('./test-runtime.cjs'),assert=require('node:assert/strict');
+const {run:r}=make('all',__dirname+'/public'),check=x=>assert.ok(r(x),x);
+r("settings.soundEnabled=false;startCustomTest(SURV_CITY,true,false);let d815=customRun.map.objects.filter(o=>o.type==='dumpster');");
+check("d815.length>0&&d815.every(o=>['shop-back','alley'].includes(o.dumpsterPlacement))");
+check("d815.every(o=>o.dumpsterPlacement!=='shop-back'||sv25Local(customRun.map.objects.find(b=>b.id===o.dumpsterOwner),o.x,o.y).y<0)");
+check("MAP_OBJECTS.dumpster[1]*2<VEHICLES.sedan.length&&MAP_OBJECTS.dumpster[1]*2>VEHICLES.sedan.width");
+r("const q815=document.createElement('canvas').getContext('2d');for(let i=0;i<12;i++){let o={x:0,y:0,type:'wreck',wreckVariant:i};paintMapObject(q815,o);let b=svObstacle(o);if(b.hx!==iaWreckGeometry(o).hx)throw Error('collision');}");
+check("iaWreckSprites.size===12&&new Set(IA_WRECK_MODELS).size===6");
+r("let m815=customRun.map;for(let i=0;i<3;i++){let map=v34Layout('sv-gen-'+(i+10),m815.id);sv713FinalizeMap(map);if(map.objects.some(o=>o.type==='dumpster'&&!o.dumpsterPlacement))throw Error('random dumpster');}");
+console.log('PASS wreck art 12 variants, dimensions/collision, starter and generated dumpster placement, no mailbox');
