@@ -118,6 +118,7 @@ function paintMapCell(g,k,x,y){const col=MAP_SURFACES[k]?.[1];g.fillStyle=col||'
 function paintMapObject(g,o,label=false){
  if(o.sv716Welcome){sv716DrawWelcome(g,o);return;}
  if(o.sv716Rocket){sv716DrawRocket(g,o);return;}
+ if(o.sv717Black){g.save();g.translate(o.x,o.y);g.fillStyle='#100f15';g.fillRect(-78,-60,156,120);g.fillStyle='#241e28';g.fillRect(-78,-60,156,60);g.strokeStyle='#48404a';g.strokeRect(-78,-60,156,120);g.fillStyle='#351a22';g.fillRect(-10,40,20,20);g.restore();return;}
 
  if(typeof sv25PaintBuilding==='function'&&sv25PaintBuilding(g,o,label))return;
  const kind=o.type,r=MAP_OBJECTS[kind]?.[1]||20,a=(o.rot||0)*Math.PI/180;g.save();g.translate(o.x,o.y);g.rotate(a);

@@ -41,7 +41,7 @@ function v33WeatherGrip(t,s,w){if(w==='blizzard'&&['snow','ice','mud'].includes(
 function v33Smooth(x){x=clamp(x,0,1);return x*x*(3-2*x);}
 const SV_DUSK=18.3;
 function svNightNumberInitial(hour){return hour>=SV_DUSK||hour<7?1:0;}
-function svAdvanceHour(r,hours){const prev=r.hour??12,next=prev+hours;r.svNightNumber??=svNightNumberInitial(prev);r.svNightNumber+=Math.floor((next-SV_DUSK)/24)-Math.floor((prev-SV_DUSK)/24);r.hour=next%24;}
+function svAdvanceHour(r,hours){if(r.map?.sv717Grave)return;const prev=r.hour??12,next=prev+hours;r.svNightNumber??=svNightNumberInitial(prev);r.svNightNumber+=Math.floor((next-SV_DUSK)/24)-Math.floor((prev-SV_DUSK)/24);r.hour=next%24;}
 function v33MoonNight(r=customRun){return !!r?.survival&&r.svNightNumber>0&&r.svNightNumber%4===0;}
 function v33Sun(){const h=customRun?.hour??12;if(settings.survNight)return 0;return v33Smooth((h-4.7)/2.3)*v33Smooth((21-h)/2.7);}
 function v33Darkness(){return customRun?.survival?1-v33Sun():0;}

@@ -21,8 +21,8 @@ function sv32Emitters(c){
   }return out;
  }
  const d=sprungGeometry(c);
- if(c.alive&&!c.lightsOff){
-  for(const side of [-1,1]){const p=d.project(d.L-1.6,side*d.B*.62,d.belt);lamp(p[0],p[1],0,reach,c.highBeam?a*.82:a,c.sv32Chupa?'#ff2724':'#eaf5ff',.94);}
+ if(c.alive&&!c.lightsOff&&!(c.equipment?.headlights?.id==='darkEyes'&&!sv717Eyes(c))){
+  for(const side of [-1,1]){const p=d.project(d.L-1.6,side*d.B*.62,d.belt);lamp(p[0],p[1],0,reach,c.highBeam?a*.82:a,c.sv32Chupa||c.sv717Wagon||sv717Eyes(c)?'#ff2724':'#eaf5ff',.94);}
  }
  if(svBarOn(c)){
   const id=svBarItem(c)?.id,extra=!!id,yellow=id==='fogBar',r=reach*(yellow&&svWeather()==='fog'?2.7:extra?2.35:1.65);
@@ -110,7 +110,7 @@ si('bigfootWheels','Ноги Бигфута','parts',['wheels'],'Брут +30 ·
 for(const [id,name,slot] of [['chupaFront','Клыки ЧупаКаприса · перед','front'],['chupaRear','Клыки ЧупаКаприса · зад','rear']])si(id,name,'armor',[slot],'15–40 урона · вампиризм 50% · не защищает · снимается только ночью',{rare:true,fang:true,brut:8});
 function sv32Brut(c){const e=c.equipment||{},w={shotgun:5,sawn:20,pistol:1,rifle:6,sniper:10,smg:3},a={hardhead:2,rugbyhead:4,coffin:6,heaven:8,ironass:2,rugbyass:4,grave:6,hell:8,latch:2,private:4,hermit:6};let b=100+(survGet(c,'exhaust')?.brut||0)+(survGet(c,'wheels')?.brut||0);
  b+=e.left?.id&&e.left.id===e.right?.id?4:(w[e.left?.id]||0)+(w[e.right?.id]||0);for(const slot of ['front','rear','sideL','sideR'])b+=a[e[slot]?.id]||survGet(c,slot)?.brut||0;if(e.front?.id==='heaven'&&e.rear?.id==='hell')b+=4;
- b+=survGet(c,'roof')?.cat==='super'?7:svBarItem(c)?.id==='lightbar'?4:svBarItem(c)?.id==='fogBar'?6:0;if(e.window)b+=2+(w[e.window.id]||0);if(e.trunkWeapon)b+=w[e.trunkWeapon.id]||0;if(c.sv32RevUntil>clock)b+=c.sv32RevBrut||0;return b+(svHeroIs(c,'stephen')?10:0);}
+ b+=survGet(c,'roof')?.cat==='super'?7:svBarItem(c)?.id==='lightbar'?4:svBarItem(c)?.id==='fogBar'?6:0;if(e.window)b+=2+(w[e.window.id]||0);if(e.trunkWeapon)b+=w[e.trunkWeapon.id]||0;if(c.sv32RevUntil>clock)b+=c.sv32RevBrut||0;return (b+(svHeroIs(c,'stephen')?10:0))*(sv717Eyes(c)?1.30:1)+(c===player&&customRun?.sv717?.reward?10:0);}
 function svFearTunnelValid(o){return o?.type==='tunnel'&&o.target&&o.target!==customRun.id&&!o.v34Locked;}
 // Escape is an occasional second stage of fear, not the default steering goal.
 function svEscapeBlocker(c,tx,ty,wide=false){
@@ -275,8 +275,8 @@ const sv32Release=document.createElement('button');sv32Release.id='sv32Release';
 sv32Release.onclick=()=>{const c=cars.find(c=>c.sv32Bigfoot&&c.alive&&c.sv32Corner);if(!c)return;const p=sv32Progress();if(customRun.root!==SURV_RANGE){p.released=true;p.kills=0;sv32ProgressSave(p);}c.sv32Gone=true;customRun.map.sv32Resolved=true;sv32Release.hidden=true;notify('БИГФУТ УШЁЛ · ОХОТА ЗАВЕРШЕНА');};
 function sv32EventDraw(g){const t=customRun.map.sv32Trail;if(t&&t.state!=='declined'){g.save();g.strokeStyle='#27281caf';g.lineWidth=18;g.setLineDash([13,7]);for(const s of [-1,1]){g.beginPath();for(let i=0;i<t.pts.length;i++){const p=t.pts[i],n=t.pts[Math.min(i+1,t.pts.length-1)],prev=t.pts[Math.max(0,i-1)],a=Math.atan2(n.y-prev.y,n.x-prev.x),x=p.x-Math.sin(a)*s*45,y=p.y+Math.cos(a)*s*45;i?g.lineTo(x,y):g.moveTo(x,y);}g.stroke();}g.restore();}}
 function sv32Damage(c,n,attacker,impact){if(svHeroIs(attacker,'celeste')&&c.faction==='law')n*=1.15;if(impact?.fire)n*=svHeroBurnFactor(c);n=svHeroBargain(c,n,attacker);if(c.equipment?.exhaust?.id==='exHole'&&c.hp>=99.99&&!c.sv32FirstHit){c.sv32FirstHit=true;n*=.70;}
- if(c.sv32Chupa&&!c.sv32Escape&&c.hp-n<=1){n=Math.max(0,c.hp-1);c.sv32Escape=clock;c.alert=false;customRun.map.sv32ChupaDone=true;const id=iaGameRand()<.5?'chupaFront':'chupaRear';survLoot.push({x:c.x,y:c.y,items:[survItem(id)],cash:0});sv32FinishEvent();notify('ЧУПАКАПРИС ПОБЕЖДЁН · КЛЫКИ · СНЯТЬ ТОЛЬКО НОЧЬЮ');}else if(c.sv32Chupa&&c.sv32Escape)n=Math.min(n,Math.max(0,c.hp-1));return n;}
-function sv32DamageAfter(c,lost,attacker,impact){if(impact?.sv32Fang&&attacker?.alive)attacker.hp=Math.min(100,attacker.hp+lost*.5);}
+ if(c.sv32Chupa&&!c.sv32Escape&&c.hp-n<=1){n=Math.max(0,c.hp-1);c.sv32Escape=clock;c.alert=false;customRun.map.sv32ChupaDone=true;const id=iaGameRand()<.30?'darkEyes':iaGameRand()<.5?'chupaFront':'chupaRear';survLoot.push({x:c.x,y:c.y,items:[survItem(id)],cash:0});sv32FinishEvent();notify(id==='darkEyes'?'ЧУПАКАПРИС ПОБЕЖДЁН · ГЛАЗА В ТЕМНОТЕ':'ЧУПАКАПРИС ПОБЕЖДЁН · КЛЫКИ · СНЯТЬ ТОЛЬКО НОЧЬЮ');}else if(c.sv32Chupa&&c.sv32Escape)n=Math.min(n,Math.max(0,c.hp-1));return n;}
+function sv32DamageAfter(c,lost,attacker,impact){sv717EyesDamage(c);if(impact?.sv32Fang&&attacker?.alive)attacker.hp=Math.min(100,attacker.hp+lost*.5);}
 function sv32Contact(a,b,approach,point){const hit=new Set();for(const [c,t] of [[a,b],[b,a]]){if(!c.alive||!t.alive||c.sv32Escape||c.sv32FangAt>clock)continue;const zone=survArmorSlot(c,point);if(!survGet(c,zone)?.fang)continue;c.sv32FangAt=clock+.9;hit.add(t);damage(t,15+25*clamp(Math.max(0,approach)*SPEED_KMH/70,0,1),c,{...point,sv32Fang:true,weapon:true,tankBlast:true});}return hit;}
 const sv712SearchTextures=new Map();
 function sv712SearchTexture(color){

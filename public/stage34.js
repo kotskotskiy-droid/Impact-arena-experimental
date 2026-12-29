@@ -323,7 +323,7 @@ function v34NightMask(q,g,scale,night,flash){
 }
 function v34DrawCanopies(g){const span=Math.hypot(view.w,view.h)/view.s*.72;for(const o of customRun.map.objects){if(!['tree','bush'].includes(o.type)||Math.hypot(o.x-view.cx,o.y-view.cy)>span+(MAP_OBJECTS[o.type]?.[1]||100))continue;g.save();if(Math.hypot(player.x-o.x,player.y-o.y)<(o.type==='tree'?36:MAP_OBJECTS.bush[1]))g.globalAlpha=.75;paintMapObject(g,o,false);g.restore();}}
 function v34Door(c){return {x:c.x+Math.cos(c.a)*c.spec.length*.12-Math.sin(c.a)*(c.spec.width*.5+6),y:c.y+Math.sin(c.a)*c.spec.length*.12+Math.cos(c.a)*(c.spec.width*.5+6)};}
-function v34People(){const e=customRun?.map?.hostage;return [...(customRun?.map?.storyPeople||[]),...(e?.state==='running'&&e.person?[e.person]:[]),...cars.flatMap(c=>c.v34Person?[c.v34Person]:[])];}
+function v34People(){const e=customRun?.map?.hostage;return [...(customRun?.map?.zombies||[]),...(customRun?.map?.storyPeople||[]),...(e?.state==='running'&&e.person?[e.person]:[]),...cars.flatMap(c=>c.v34Person?[c.v34Person]:[])];}
 function v34DriverTick(dt){
  for(const c of cars){if(c.campPerson>.12&&c.alive&&!c.v34Person){const q=v34Door(c);c.v34Person={...q,car:c.id,hp:14,a:c.a,dead:false,inCar:false};}
   const p=c.v34Person;if(!p||p.dead)continue;if(!c.alive){p.dead=true;continue;}
@@ -339,7 +339,7 @@ function v34DrawPeople(g){
  const q=v33Quality('Shadows'),scale=iaOptShadows&&iaShadowCameraStable&&q>1&&g.globalAlpha===1&&g.globalCompositeOperation==='source-over'?iaShadowScale():0,span=Math.hypot(view.w,view.h)/view.s;
  for(const p of v34People()){if(p.inCar||Math.hypot(p.x-view.cx,p.y-view.cy)>span||!sv32Sight(player,p.x,p.y))continue;
   g.save();g.translate(p.x,p.y);g.rotate(p.a||0);if(q){const sp=scale?iaShadowGet('person|'+q,scale,7,4,4,sg=>iaPersonShadowPaint(sg,q),iaShadowAngle(g)):null;if(sp)iaShadowDraw(g,sp,3,4);else{g.save();g.translate(3,4);iaPersonShadowPaint(g,q);g.restore();}}
-  g.fillStyle=p.dead?'#514b42':'#827663';g.fillRect(-5,-3,10,6);g.fillStyle='#c6a98a';g.beginPath();g.arc(4,0,3,0,TAU);g.fill();g.restore();
+  if(p.sv717Zombie){g.globalAlpha=p.rise??1;g.fillStyle=p.dead?'#3b3b32':'#747d60';g.fillRect(-5,-4,10,8);g.fillStyle='#9caa83';g.fillRect(0,-6,9,2.5);g.fillRect(0,4,9,2.5);g.beginPath();g.arc(4,0,3,0,TAU);g.fill();g.restore();continue;}g.fillStyle=p.dead?'#514b42':'#827663';g.fillRect(-5,-3,10,6);g.fillStyle='#c6a98a';g.beginPath();g.arc(4,0,3,0,TAU);g.fill();g.restore();
  }
 }
 const V34_ROAD_CELL=192;

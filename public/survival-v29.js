@@ -285,7 +285,7 @@ function sv710OccludedCar(c){
 }
 function sv710DrawSilhouettes(g,visible){
  if(!sv710Silhouettes.length)return;g.save();g.strokeStyle='#9bb5bcaa';g.fillStyle='#798e9430';g.lineWidth=1.4;g.setLineDash([5,4]);
- for(const c of sv710Silhouettes){if(visible.includes(c))continue;const p=svHeroSilhouettePos(c);g.save();g.translate(p.x,p.y);g.rotate(p.a);g.beginPath();g.roundRect(-c.spec.length*.5,-c.spec.width*.5,c.spec.length,c.spec.width,5);g.fill();g.stroke();g.restore();}g.restore();
+ for(const c of sv710Silhouettes){if(visible.includes(c)||svNight()&&sv717Eyes(player)&&sv717EyeRange(player,c)&&svHostile(player,c))continue;const p=svHeroSilhouettePos(c);g.save();g.translate(p.x,p.y);g.rotate(p.a);g.beginPath();g.roundRect(-c.spec.length*.5,-c.spec.width*.5,c.spec.length,c.spec.width,5);g.fill();g.stroke();g.restore();}g.restore();
 }
 function sv710GroundEffects(c,dt,s,w,speed){
  const r=customRun;if(!r)return;

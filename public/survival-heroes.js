@@ -37,7 +37,7 @@ function svHeroBeginIntro(r){
 function svHeroIntroTick(r,dt){
  const i=r.heroIntro;if(!i)return false;i.t+=dt;player.vx=player.vy=0;clearInput();survClearFire();const place=2.65,step=.80;
  while(i.installed<i.slots.length&&i.t>=place+i.installed*step){const n=i.installed++;player.equipment[i.slots[n]]=i.items[n];survApplySpec(player);}
- const end=4.9+(i.slots.length-1)*step;if(i.t>=end){r.heroIntro=null;player.spawnShield=1;player.lightsOff=false;r.cool=2;document.body.classList.remove('hero-intro');notify('ВЫЕЗЖАЙ ИЗ ГАРАЖА');}return true;
+ const end=4.9+(i.slots.length-1)*step;if(i.t>=end){r.heroIntro=null;player.spawnShield=1;player.lightsOff=false;r.cool=2;document.body.classList.remove('hero-intro');sv717Checkpoint(r);notify('ВЫЕЗЖАЙ ИЗ ГАРАЖА');}return true;
 }
 function svHeroRoof(o,fade){const i=customRun?.heroIntro;if(i?.garage===o)return 1-.84*clamp((i.t-.65)/1.15,0,1);return fade?(o.role==='fuel'?.08:.22):1;}
 function svHeroDrawIntro(g){const i=customRun?.heroIntro;if(!i||i.t<.75)return;const p=player,t=i.t,n=i.slots.length,walkEnd=2.65+(n-1)*.8,slot=i.slots[Math.min(i.installed,n-1)],side=slot==='right'?1:-1,doorY=-p.spec.width*.60;

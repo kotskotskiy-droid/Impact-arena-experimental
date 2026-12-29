@@ -78,7 +78,7 @@ function svDropRack(c,slot){
  survLoot.push({x:c.x,y:c.y,items:[item],cash:0});sv32LightCache.stamp=-1;survApplySpec(c);return true;
 }
 function svMove(from,to){
- if(!from||!to||JSON.stringify(from)===JSON.stringify(to)||to.kind==='catalog')return false;const c=svCurrent(),hadFlame=svHeroHasFlame(c),item=svResolve(from,c,true),old=svResolve(to,c);if(item?.id==='gordonCylinder'||old?.id==='gordonCylinder'){svMessage('Баллон Гордона несъёмный');return false;}if(!svNight()&&((from.kind==='equip'&&survDef(item)?.fang)||(to.kind==='equip'&&survDef(old)?.fang))){svMessage('Клыки можно снять только ночью');return false;}if(item?.id==='trunkReserved'||old?.id==='trunkReserved'&&from.slot!=='trunkFrame'){svMessage('Ячейка занята рамкой');return false;}
+ if(!from||!to||JSON.stringify(from)===JSON.stringify(to)||to.kind==='catalog')return false;const c=svCurrent(),hadFlame=svHeroHasFlame(c),item=svResolve(from,c,true),old=svResolve(to,c);if(item?.id==='gordonCylinder'||old?.id==='gordonCylinder'){svMessage('Баллон Гордона несъёмный');return false;}if(svNight()&&((from.kind==='equip'&&item?.id==='darkEyes')||(to.kind==='equip'&&old?.id==='darkEyes'))){svMessage('Глаза в темноте снимаются только днём');return false;}if(!svNight()&&((from.kind==='equip'&&survDef(item)?.fang)||(to.kind==='equip'&&survDef(old)?.fang))){svMessage('Клыки можно снять только ночью');return false;}if(item?.id==='trunkReserved'||old?.id==='trunkReserved'&&from.slot!=='trunkFrame'){svMessage('Ячейка занята рамкой');return false;}
  if(item?.id==='trunkFrame'||from.slot==='trunkFrame'||to.slot==='trunkFrame')return svFrameMove(c,from,to,item,old);
  if(to.slot==='trunkWeapon'&&!svExteriorTrunk(c)&&!c.equipment.trunkFrame){svMessage('Сначала установи рамку для оружия');return false;}
  if(!item||!svAccept(to,item)||(to.kind==='equip'&&!svSlotAllowed(c,to.slot,item))){svMessage(item?.id==='roofRack'?'Путишественник можно установить, оставить на складе или выбросить':'Предмет не подходит к этому слоту');return false;}if(from.kind==='catalog'&&survDef(item)?.rare&&customRun.root!==SURV_RANGE){svMessage('Только добыча');return false;}
@@ -147,7 +147,7 @@ function svRender(){
   for(const el of left.querySelectorAll('[data-sv-ref]')){
    const ref=JSON.parse(el.dataset.svRef);if(ref.kind!=='equip'||!svSlotAllowed(c,ref.slot,item))continue;
    const old=c.equipment[ref.slot];el.classList.add(old?'sv-flash-red':'sv-flash-yellow');first??=el;
-   if(ref.slot==='trunkWeapon'&&!svExteriorTrunk(c)&&!c.equipment.trunkFrame||old?.id==='trunkReserved'||!svNight()&&survDef(old)?.fang)continue;
+   if(ref.slot==='trunkWeapon'&&!svExteriorTrunk(c)&&!c.equipment.trunkFrame||old?.id==='trunkReserved'||!svNight()&&survDef(old)?.fang||svNight()&&old?.id==='darkEyes')continue;
    if(!old){if(ref.slot!=='trunkFrame'||c.cargo.filter(i=>!i).length>=2)free??=el;}
    else if(ref.slot!=='trunkFrame'&&(svSelected.kind!=='catalog'||old.id==='stockTank'||c.cargo.some(i=>!i)||r.root===SURV_RANGE))replace??=el;
   }
@@ -168,7 +168,7 @@ function svBegin(id,editor=false){survivalEnsureMaps();svSelected=null;svTargetK
 updateMatchHint();
 
 
-function sv713EventMenu(r){if(r.id===SURV_RANGE)csButton('Проверить прокол колеса',()=>{r.sv714NailTest=true;closeCustomService();});
+function sv713EventMenu(r){if(r.id===SURV_RANGE)csButton('Ночь мертвых живцов',()=>sv717Range(r));if(r.id===SURV_RANGE)csButton('Проверить прокол колеса',()=>{r.sv714NailTest=true;closeCustomService();});
  csText('Запуск отдельного испытания. Назад — через входной тоннель, где он доступен.');
  const load=(kind)=>{const from=r.id,depth=9000+(++r.sv713EventSerial|| (r.sv713EventSerial=1));let id;
   if(kind==='hunt')id=sv32Jungle(from);
