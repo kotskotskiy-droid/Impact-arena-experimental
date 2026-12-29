@@ -27,7 +27,7 @@ function customSaveRuntime(){
 }
 function customLoadMap(id,source,first=false){
  iaMiniBase=null;
- const r=customRun;let m=customMapRecord(id);if(!m)return false;if(!first&&r.survival&&!r.zoneCache?.[id])svLogClear(r);if(r.survival){r.zoneCache??={};m=r.zoneCache[id]??(r.zoneCache[id]=sv713FinalizeMap(svPrepareMap(m)));sv714TradePrepare(r,m);}
+ const r=customRun;let m=customMapRecord(id);if(!m)return false;if(!first&&r.survival&&!r.zoneCache?.[id])svLogClear(r);if(r.survival){r.zoneCache??={};m=r.zoneCache[id]??(r.zoneCache[id]=sv713FinalizeMap(svPrepareMap(m)));sv714TradePrepare(r,m);sv716Welcome(m,source);}
  if(!first){if(r.survival)sv32Leave(r,id);customSaveRuntime();}r.seenCars=new Map();r.sv711Dust=[];r.heroTrail=[];r.id=id;r.map=m;if(r.survival)sv25ClimateEnter(r);r.cool=2;r.serviceLock=null;const saved=r.maps[id];r.collected=saved?.collected||new Set();if(r.survival){survLoot=saved?.loot||[];survShots=[];survFx=[];}
  rallyActive=false;sportBall=null;bombState=null;highway=null;particles=[];skids=[];looseParts=[];shake=0;trackNodes=[];hitBadges=[];pickups=[];obstacles=[];arenaKey='custom';
  if(m.builtin){activateArena(m.builtin,false);trackNodes=[];}else{
@@ -44,7 +44,7 @@ function customLoadMap(id,source,first=false){
   for(const o of m.objects)if(['repair','boost','armor'].includes(o.type))pickups.push({x:o.x,y:o.y,kind:o.type,life:Infinity,mapId:o.id});
   let seq=1;
   for(const z of m.zones){for(let i=0;i<z.count&&seq<=60;i++){const col=(i%Math.ceil(Math.sqrt(z.count))+1)/(Math.ceil(Math.sqrt(z.count))+1),row=(Math.floor(i/Math.ceil(Math.sqrt(z.count)))+1)/(Math.ceil(z.count/Math.ceil(Math.sqrt(z.count)))+1);let bx=clamp(z.x+z.w*col,M+30,W-M-30),by=clamp(z.y+z.h*row,M+30,H-M-30);
-   for(let attempt=0;attempt<35&&obstacles.some(o=>Math.hypot(o.x-bx,o.y-by)<o.r+65);attempt++){bx=clamp(z.x+z.w*(.12+iaGameRand()*.76),M+35,W-M-35);by=clamp(z.y+z.h*(.12+iaGameRand()*.76),M+35,H-M-35);}
+   for(let attempt=0;!m.sv716Starter&&attempt<35&&obstacles.some(o=>Math.hypot(o.x-bx,o.y-by)<o.r+65);attempt++){bx=clamp(z.x+z.w*(.12+iaGameRand()*.76),M+35,W-M-35);by=clamp(z.y+z.h*(.12+iaGameRand()*.76),M+35,H-M-35);}
    const keys=Object.keys(VEHICLES).filter(k=>VEHICLES[k].bodyClass!=='special'||settings.botSpecial),key=z.faction==='highway'?m.encounter.pair[i]:z.faction?svFactionKey(z.faction,keys,z,i):keys[(seq*7)%keys.length],c=makeCar(seq,bx,by,Math.atan2(player.y-by,player.x-bx),key);c.color=palette[seq%palette.length];c.zoneId=z.id;c.zone=z;c.enemyStrength=z.strength;c.spec={...c.spec,armor:c.spec.armor*z.strength};c.driftMode=m.physics==='drift';c.alert=false;c.customGrip=1;c.ai.homeX=bx;c.ai.homeY=by;if(r.survival){survEquip(c,z.id!=='rammer');if(z.id==='scrab'){c.equipment.left=survItem('rifle');c.cargo[0]=survItem('rifleAmmo');c.color='#b96753';}if(z.id==='rammer')c.color='#e4b14e';if(z.faction==='highway')svEquipHighway(c,z);else if(z.faction){svFactionEquip(c,z.faction,z,i);if(z.ambush)c.v33Ambush=true;}}cars.push(c);seq++;
   }}
  }

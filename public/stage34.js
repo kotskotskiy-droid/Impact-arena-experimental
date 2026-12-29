@@ -555,32 +555,6 @@ function sv711DesertLayout(id,from){
  v34Raster(m);return m;
 }
 
-// Keep hand-authored first territory's route network, add genuine building access.
-function sv711StarterAccess(m){
- if(m.v34Vector)return;const d=mapDims(m),p=(x,y)=>({x:x*d.w,y:y*d.h});m.v34Vector=true;m.roads=[];
- const road=(pts,w,t='asphalt')=>v34Road(m,pts.map(v=>p(...v)),w,t);
- road([[.015,.12],[.26,.13],[.52,.13],[.74,.13],[.97,.12]],155);
- road([[.73,.01],[.73,.13],[.72,.25],[.72,.60],[.79,.77],[.94,.90]],145);
- road([[.12,.14],[.12,.38],[.12,.70],[.12,.87],[.20,.91],[.89,.91]],155);
- road([[.12,.70],[.29,.71],[.54,.71],[.72,.70],[.85,.77]],155);
- road([[.12,.38],[.24,.26],[.36,.23],[.52,.24],[.59,.31],[.64,.39],[.72,.39]],140);
- road([[.59,.13],[.59,.26],[.56,.39],[.55,.53],[.58,.71]],128);
- road([[.72,.33],[.81,.35],[.91,.32],[.94,.41]],90,'dirt');
- road([[.73,.57],[.85,.58],[.94,.55],[.96,.65],[.96,.78],[.94,.90]],98,'dirt');
- const roads=m.roads.slice();
- const closest=(x,y)=>{let best=null,dd=Infinity;for(const r of roads)for(let i=1;i<r.p.length;i++){const a=r.p[i-1],b=r.p[i],dx=b.x-a.x,dy=b.y-a.y,t=clamp(((x-a.x)*dx+(y-a.y)*dy)/(dx*dx+dy*dy||1),0,1),q={x:a.x+t*dx,y:a.y+t*dy},v=(q.x-x)**2+(q.y-y)**2;if(v<dd){dd=v;best=q;}}return best;};
- const placed=m.objects.filter(o=>mapBuilding(o.type)&&o.role!=='none');
- for(const o of m.objects){if(!mapBuilding(o.type))continue;const radius=sv711ObjectRadius(o);if(o.role==='garage'||o.role==='fuel'||o.role==='shop'){o.x=clamp(o.x,radius+32,d.w-radius-32);o.y=clamp(o.y,radius+32,d.h-radius-32);}
-  if(o.role==='none'){const ox=o.x,oy=o.y;let best=null,score=Infinity;for(let ring=0;ring<=6;ring++){for(let i=0;i<(ring?12:1);i++){const a=i*TAU/12,x=clamp(ox+Math.cos(a)*ring*42,radius+24,d.w-radius-24),y=clamp(oy+Math.sin(a)*ring*42,radius+24,d.h-radius-24);if(placed.some(v=>Math.hypot(v.x-x,v.y-y)<sv711ObjectRadius(v)+radius+8))continue;let rd=Infinity;for(const road of roads)for(let j=1;j<road.p.length;j++)rd=Math.min(rd,v34DistSeg(x,y,road.p[j-1],road.p[j])-road.width*.5);if(rd<radius*.67)continue;const cost=(x-ox)**2+(y-oy)**2;if(cost<score){score=cost;best={x,y};}}if(best)break;}if(best)Object.assign(o,best);placed.push(o);}
-  const q=closest(o.x,o.y),dx=q.x-o.x,dy=q.y-o.y,l=Math.hypot(dx,dy)||1;
-  if(o.role==='none')o.rot=Math.atan2(-dx,dy)*180/Math.PI;
-  const a=o.rot*Math.PI/180,r=sv711MarkerDistance(o),end={x:o.x-Math.sin(a)*r,y:o.y+Math.cos(a)*r};v34Road(m,[closest(end.x,end.y),end],o.role==='none'?50:84,'asphalt');m.roads.at(-1).access=true;m.roads.at(-1).owner=o.id;
-  if(o.role==='shop'||o.role==='hospital')sv711Parking(m,end,Math.sin(a),-Math.cos(a));
- }
- v34Raster(m);
-}
-
-
 function sv713BuildingScale(o){return o.role==='hospital'?4:o.role==='police'?2:1;}
 function sv713Footprint(o){const b=sv25Shape(o),r=MAP_OBJECTS[o.type]?.[1]||20,k=sv713BuildingScale(o);return {w:b?.w||r*.79*k,h:b?.h||r*.62*k};}
 function sv713RoadOverlap(m,x,y,r){
@@ -600,6 +574,14 @@ function sv713FinalAccess(m){
 }
 function sv713FinalizeMap(m){
  if(m.sv713Ready)return m;m.sv713Ready=true;
+ if(m.sv716Starter){
+  // Authored roads are final. Never run the random building mover or dead-end filler.
+  const hospital=m.objects.find(o=>o.role==='hospital');
+  if(hospital&&iaGameRand()<.5)sv32Obj(m,'wreck',hospital.x+90,1260,90,{sv713Wreck:'ambulance'});
+  const buildings=m.objects.filter(o=>mapBuilding(o.type));
+  m.objects=m.objects.filter(o=>o.type!=='tree'||v34RoadDist(m,o.x,o.y)>MAP_OBJECTS.tree[1]+10&&!sv712FuelSurface(m,o.x,o.y)&&!buildings.some(b=>{const f=sv713Footprint(b),p=sv25Local(b,o.x,o.y);return Math.abs(p.x)<f.w+35&&Math.abs(p.y)<f.h+35;}));
+  v34Raster(m);return m;
+ }
  if(m.v34Vector&&!m.v34Highway){if(m.id===SURV_CITY||m.desert)sv713PlaceServices(m);sv713FinalAccess(m);const d=mapDims(m);for(const o of m.objects.filter(o=>o.role==='hospital')){const a=(o.rot||0)*Math.PI/180,dist=sv711MarkerDistance(o),end={x:o.x-Math.sin(a)*dist,y:o.y+Math.cos(a)*dist};if(!m.roads.some(r=>r.parking&&r.p.some(p=>Math.hypot(p.x-end.x,p.y-end.y)<250)))sv711Parking(m,end,Math.sin(a),-Math.cos(a));if(iaGameRand()<.5){const x=end.x+Math.cos(a)*100-Math.sin(a)*70,y=end.y+Math.sin(a)*100+Math.cos(a)*70;if(x>90&&y>90&&x<d.w-90&&y<d.h-90)sv32Obj(m,'wreck',x,y,(o.rot||0)+90,{sv713Wreck:'ambulance'});}}v34RoadInvalidate(m);v34Raster(m);}
  const buildings=m.objects.filter(o=>mapBuilding(o.type));m.objects=m.objects.filter(o=>{if(!['tree','bush','dryBush','cactus'].includes(o.type)){if(['wreck','truckBox','caboverTank','dumpster','cone'].includes(o.type)&&o.sv713Wreck!=='ambulance'&&buildings.some(b=>b.role==='fuel'&&Math.abs(sv25Local(b,o.x,o.y).x)<sv713Footprint(b).w+110&&Math.abs(sv25Local(b,o.x,o.y).y)<sv713Footprint(b).h+110))return false;return true;}const r=MAP_OBJECTS[o.type][1];if(sv713RoadOverlap(m,o.x,o.y,r))return false;return !buildings.some(b=>{const p=sv25Local(b,o.x,o.y),f=sv713Footprint(b),pad=b.role==='fuel'?105:20;return Math.abs(p.x)<f.w+r+pad&&Math.abs(p.y)<f.h+r+pad;});});
  for(const o of m.objects)if(o.type==='wreck'&&!o.sv713Wreck)o.sv713Wreck=['broken','burnt','abandoned'][(Math.floor(o.x+o.y)%3+3)%3];
@@ -649,6 +631,7 @@ function sv713DeadEnds(m){
 function sv714DrawDriveways(g,m){
  const byId=new Map(m.objects.map(o=>[o.id,o]));
  for(const r of m.roads){if(!r.driveway||r.p.length<2)continue;const o=byId.get(r.owner);if(!o)continue;
+  if(r.sv716Driveway){const a=r.p[0],b=r.p.at(-1),dx=b.x-a.x,dy=b.y-a.y,l=Math.hypot(dx,dy)||1,ux=dx/l,uy=dy/l;g.save();g.lineCap='butt';g.strokeStyle='#74766d';g.lineWidth=r.width+4;g.beginPath();g.moveTo(a.x-ux*3,a.y-uy*3);g.lineTo(b.x,b.y);g.stroke();g.strokeStyle='#999d97';g.lineWidth=r.width;g.stroke();g.strokeStyle='#c0c1b7';g.lineWidth=14;g.beginPath();g.moveTo(b.x,b.y);g.lineTo(b.x+ux*20,b.y+uy*20);g.stroke();g.restore();continue;}
   const start=r.p[0],next=r.p[1],dx=next.x-start.x,dy=next.y-start.y,l=Math.hypot(dx,dy)||1,ux=dx/l,uy=dy/l;
   // Begin at the edge of the street, not across its lane markings.
   let cut=0;for(const q of m.roads){if(q===r||q.driveway||q.parking)continue;for(let j=1;j<q.p.length;j++)if(v34DistSeg(start.x,start.y,q.p[j-1],q.p[j])<q.width*.5+2)cut=Math.max(cut,q.width*.5);}
@@ -658,4 +641,36 @@ function sv714DrawDriveways(g,m){
   // Square parking apron and short pedestrian path to the porch.
   g.translate(end.x,end.y);g.rotate(Math.atan2(fy,fx));g.fillStyle=col;g.fillRect(-26,-half,26,half*2);g.fillStyle=m.desert?'#b8ad95':'#bcbdb4';g.fillRect(0,-7,31,14);g.strokeStyle='#777b7633';g.lineWidth=1;g.beginPath();g.moveTo(-22,-half);g.lineTo(-22,half);g.moveTo(-44,-half);g.lineTo(-44,half);g.stroke();g.restore();
  }
+}
+
+// Perf7.16: one persistent entrance sign per visited portal of territory 2.
+function sv716Welcome(m,source){
+ if(m.id!=='sv-gen-2'||!source)return;
+ const ent=m.objects.find(o=>o.type==='tunnel'&&o.target===source)||m.objects.filter(o=>o.type==='tunnel').sort((a,b)=>Math.hypot(a.x-m.spawn.x,a.y-m.spawn.y)-Math.hypot(b.x-m.spawn.x,b.y-m.spawn.y))[0];
+ if(!ent||m.objects.some(o=>o.sv716Welcome===ent.id))return;
+ const a=(ent.rot||0)*Math.PI/180,co=Math.cos(a),si=Math.sin(a),d=mapDims(m);
+ let best=null,score=Infinity;
+ // Keep the sign's whole rectangle on the verge, outside the portal and road.
+ for(const f of [125,175,225,275,325,375,425])for(const side of [-1,1])for(const l of [135,165,205,245,285,325]){
+  const x=ent.x+co*f-si*l*side,y=ent.y+si*f+co*l*side;
+  if(x<100||y<55||x>d.w-100||y>d.h-55||v34RoadDist(m,x,y)<30)continue;
+  if([[-78,-36],[-78,36],[78,-36],[78,36],[0,0],[-78,0],[78,0],[0,-36],[0,36]].some(([dx,dy])=>v34RoadDist(m,x+dx,y+dy)<5))continue;
+  if(m.objects.some(o=>Math.hypot(o.x-x,o.y-y)<sv711ObjectRadius(o)+88))continue;
+  const cost=f+Math.abs(l-165)*1.25;if(cost<score){best={x,y};score=cost;}
+ }
+ if(!best){
+  // If a dense portal has no verge, mount the panel directly over the portal
+  // on its existing concrete frame; it does not create an obstacle in the lane.
+  const f=-22;best={x:ent.x+co*f,y:ent.y+si*f,sv716Mounted:true};
+ }
+ m.objects.push({id:'welcome-'+ent.id,type:'sign',...best,rot:0,role:'none',target:'',name:'WELCOME TO',sv716Welcome:ent.id});
+}
+function sv716DrawWelcome(g,o){
+ g.save();g.translate(o.x,o.y);
+ if(!o.sv716Mounted){g.fillStyle='#25302d77';g.fillRect(-78,-31,166,79);g.fillStyle='#666b62';for(const x of [-65,65])g.fillRect(x-3,23,6,28);}
+ g.fillStyle='#4a504b';g.fillRect(-83,-36,166,72);g.fillStyle='#c1c2ac';g.fillRect(-80,-33,160,66);g.strokeStyle='#70766e';g.lineWidth=2;g.strokeRect(-77,-30,154,60);
+ g.textAlign='center';g.textBaseline='middle';g.fillStyle='#394846';g.font='900 17px system-ui';g.fillText('WELCOME TO',0,-19);
+ g.fillStyle='#636765';for(let j=0;j<5;j++){const x=-66+(j%2)*4,y=-10+j*4;g.fillRect(x,y,132-(j%3)*3,5);}
+ g.strokeStyle='#a3322c';g.lineWidth=3;g.beginPath();g.moveTo(-66,-7);g.lineTo(61,4);g.moveTo(-62,7);g.lineTo(66,-5);g.stroke();
+ g.fillStyle='#8d201e';g.font='italic 900 13px cursive';g.fillText('здесь вам не рады',0,20);g.restore();
 }

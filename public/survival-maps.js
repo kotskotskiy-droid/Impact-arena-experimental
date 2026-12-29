@@ -4,33 +4,62 @@ function survivalCreateMap(isRange){
  const m=blankMap(isRange?'Полигон выживания':'Посёлок · карта 1',isRange?6:8,isRange?5:7),d=mapDims(m);m.id=isRange?SURV_RANGE:SURV_CITY;
  const XY=(x,y)=>({x:x*d.w,y:y*d.h}),object=(type,x,y,role='none',name='',rot=0)=>m.objects.push({id:m.id+'-o'+m.objects.length,type,...XY(x,y),rot,role,name,target:''});
  function road(pts,width,type='asphalt'){const p=pts.map(([x,y])=>XY(x,y)),hw=width/2,hw2=hw*hw;for(let i=1;i<p.length;i++){const a=p[i-1],b=p[i],dx=b.x-a.x,dy=b.y-a.y,den=dx*dx+dy*dy,y0=Math.max(0,Math.floor(((a.y<b.y?a.y:b.y)-hw)/MAP_CELL)),y1=Math.min(d.rows-1,Math.floor(((a.y>b.y?a.y:b.y)+hw)/MAP_CELL)),x0=Math.max(0,Math.floor(((a.x<b.x?a.x:b.x)-hw)/MAP_CELL)),x1=Math.min(d.cols-1,Math.floor(((a.x>b.x?a.x:b.x)+hw)/MAP_CELL));for(let y=y0;y<=y1;y++){const py=(y+.5)*MAP_CELL,vy=py-a.y,row=y*d.cols;for(let x=x0;x<=x1;x++){const px=(x+.5)*MAP_CELL,vx=px-a.x,t=clamp((vx*dx+vy*dy)/den,0,1),ex=vx-t*dx,ey=vy-t*dy;if(Math.hypot(ex,ey)<hw)m.cells[row+x]=type;}}}}
- function trees(x,y,rx,ry,n){for(let i=0;i<n;i++){const a=i*2.39996,rad=Math.sqrt((i+.5)/n);object('tree',x+Math.cos(a)*rx*rad,y+Math.sin(a)*ry*rad);}}
  if(isRange){m.cells.fill('asphalt');m.spawn=XY(.18,.69);
   object('building',.18,.15,'fuel','АЗС');object('building',.43,.15,'shop','Магазин');object('bigGarage',.68,.15,'garage','Большой гараж');
   for(let y=9;y<14;y++)for(let x=2;x<7;x++)if(Math.hypot(x-4,y-11)<2.6)m.cells[y*d.cols+x]=x<5?'mud':'water';
   object('column',.47,.58);object('repair',.20,.35);object('repair',.85,.85);
   m.zones=[{id:'scrab',...XY(.53,.30),w:d.w*.43,h:d.h*.33,count:1,strength:1,vision:450},{id:'rammer',...XY(.53,.66),w:d.w*.43,h:d.h*.30,count:1,strength:1,vision:450}];
  }else{
-  // User's paper: north tunnel, right-side shop/wooded dirt loop, western fuel,
-  // central hospital/parking, southern spawn and second fuel, southeast garage.
-  road([[.015,.12],[.26,.13],[.52,.13],[.74,.13],[.97,.12]],155);
-  road([[.73,.01],[.73,.13],[.72,.25],[.72,.60],[.79,.77],[.94,.90]],145);
-  road([[.12,.14],[.12,.38],[.12,.70],[.12,.87],[.20,.91],[.89,.91]],155);
-  road([[.12,.70],[.29,.71],[.54,.71],[.72,.70],[.85,.77]],155);
-  road([[.12,.38],[.24,.26],[.36,.23],[.52,.24],[.59,.31],[.64,.39],[.72,.39]],140);
-  road([[.59,.13],[.59,.26],[.56,.39],[.55,.53],[.58,.71]],128);
-  road([[.72,.33],[.81,.35],[.91,.32],[.94,.41]],90,'dirt');
-  road([[.73,.57],[.85,.58],[.94,.55],[.96,.65],[.96,.78],[.94,.90]],98,'dirt');
-  for(let y=0;y<d.rows;y++)for(let x=0;x<d.cols;x++){const xx=(x+.5)/d.cols,yy=(y+.5)/d.rows;if(xx>.53&&xx<.70&&yy>.28&&yy<.46)m.cells[y*d.cols+x]='concrete';}
-  object('tunnel',.73,.035,'none','Северный тоннель',90);
-  for(const [x,y] of [[.57,.075],[.65,.075],[.82,.075],[.90,.075],[.53,.19],[.65,.19],[.76,.19],[.84,.19],[.92,.19],[.39,.52],[.47,.52],[.39,.63],[.47,.63],[.52,.94],[.62,.94],[.72,.94],[.86,.94]])object('house'+(1+m.objects.length%4),x,y);
-  for(const [x,y,r] of [[.23,.39,90],[.34,.39,90],[.23,.54,90],[.34,.54,90],[.21,.77,0],[.34,.77,0],[.48,.77,0],[.60,.77,0],[.055,.89,90],[.19,.96,0],[.31,.96,0],[.84,.70,90]])object('flat'+(1+m.objects.length%3),x,y,'none','',r);
-  object('building',.085,.32,'fuel','Западная заправка',90);object('building',.79,.94,'fuel','Южная заправка',180);object('building',.90,.31,'shop','Магазин',0);object('building',.94,.83,'garage','Гараж',90);object('building',.61,.51,'hospital','Больница');
-  trees(.22,.04,.19,.019,18);trees(.38,.28,.13,.05,20);trees(.43,.42,.066,.05,12);trees(.85,.25,.09,.038,13);trees(.86,.45,.09,.056,19);trees(.61,.61,.06,.046,12);trees(.80,.65,.06,.044,9);trees(.76,.81,.07,.025,9);
-  m.spawn=XY(.44,.9);
+  // Authored town: no procedural relocation of its buildings or access roads.
+  // Coordinates are world units; all junctions and service plots are planned together.
+  m.sv716Starter=true;m.v34Vector=true;m.roads=[];
+  const pt=(x,y)=>({x,y});
+  const street=(points,width=150,type='asphalt',extra={})=>{
+   road(points.map(([x,y])=>[x/d.w,y/d.h]),width,type);
+   const r={type,width,p:points.map(([x,y])=>pt(x,y)),...extra};m.roads.push(r);return r;
+  };
+  const place=(type,x,y,role='none',name='',rot=0,extra={})=>{object(type,x/d.w,y/d.h,role,name,rot);return Object.assign(m.objects.at(-1),extra);};
+  street([[300,420],[1400,420],[2260,420],[2260,1120],[2260,1820],[300,1820],[300,1120],[300,420]]);
+  street([[300,1120],[1400,1120],[2260,1120]]);
+  street([[1400,100],[1400,420],[1400,1120]],150);
+  // One off-road bypass through the eastern wooded block, away from service courts.
+  street([[2260,1120],[2440,1350],[2440,1600],[2260,1820]],80,'dirt');
+  place('tunnel',1400,100,'none','Северный тоннель',90,{target:'sv-gen-2'});
+  const fuel1=place('building',680,735,'fuel','Западная заправка',180);
+  const fuel2=place('building',720,1470,'fuel','Южная заправка',0);
+  const shop=place('building',1850,730,'shop','Магазин',0);
+  const garage=place('bigGarage',1920,1490,'garage','Гараж · 3 места',0);
+  const hospital=place('building',1300,1460,'hospital','Больница',180);
+  const access=(o,pts,w)=>street(pts,w,'asphalt',{access:true,owner:o.id});
+  // Two separate, marked connections onto each station, at its front edge.
+  for(const x of [530,830])access(fuel1,[[x,420],[x,545]],94);
+  for(const x of [570,870])access(fuel2,[[x,1820],[x,1655]],94);
+  access(shop,[[1850,1120],[1850,955]],100);
+  street([[1690,955],[2010,955]],174,'asphalt',{parking:true,owner:shop.id});
+  access(shop,[[1850,827],[1850,880]],44);
+  access(garage,[[1920,1820],[1920,1640]],150);
+  access(hospital,[[1300,1120],[1300,1260]],110);
+  street([[1160,1260],[1440,1260]],132,'asphalt',{parking:true,owner:hospital.id});
+  access(hospital,[[1300,1335],[1300,1310]],44);
+  const house=(type,x,y,rot,edge)=>{
+   const o=place(type,x,y,'none','',rot,{sv713Yard:true});
+   const a=rot*Math.PI/180,dist=MAP_OBJECTS[type][1]*.62+20;
+   const end=[x-Math.sin(a)*dist,y+Math.cos(a)*dist];
+   street([edge,end],52,'asphalt',{access:true,owner:o.id,driveway:true,sv716Driveway:true});
+  };
+  for(const [i,x] of [550,820,1090,1700,1970].entries())house('house'+(i%4+1),x,180,0,[x,345]);
+  for(const [i,x] of [550,820,1120,1465,1770,2050].entries())house('house'+(i%4+1),x,2050,180,[x,1895]);
+  house('house2',1110,650,270,[1325,650]);house('house3',1110,940,270,[1325,940]);
+  // Houses not facing a road do not get a fake driveway or yard.
+  place('flat2',1640,1680,'none','',90);
+  // Green areas are off street and outside all service footprints and yards.
+  for(const [x,y] of [[115,180],[115,300],[115,650],[115,830],[120,1000],[115,1310],[110,1510],[115,1690],[115,2020],[2430,175],[2440,310],[2440,620],[2440,860],[2030,540],[2150,570],[2060,730],[2160,820],[2130,1480],[2100,1630],[405,1980],[1100,1670],[1435,1660],[1600,1440],[1590,1570],[995,1480]])place('tree',x,y);
+  for(const [f,x,y] of [['law',1770,420],['snp',300,720],['scav',2260,1240],['wander',600,1120]])m.zones.push({id:'faction-'+f,faction:f,x:x-15,y:y-15,w:30,h:30,count:1,strength:1,vision:440,home:pt(x,y)});
+  m.spawn=pt(1920,1490);
+
  }
  return m;
 }
-function survivalEnsureMaps(){for(const [id,isRange] of [[SURV_CITY,false],[SURV_RANGE,true]]){const existing=userMaps.find(m=>m.id===id);if(!existing)userMaps.push(survivalCreateMap(isRange));else existing.mode='survival';if(isRange){const m=existing||userMaps.at(-1);if(!m.objects.some(o=>o.role==='events')){const d=mapDims(m);m.objects.push({id:SURV_RANGE+'-events',type:'building',x:d.w*.85,y:d.h*.80,rot:0,role:'events',name:'Испытания событий',target:''});}if(!m.objects.some(o=>o.role==='meteo')){const d=mapDims(m);m.objects.push({id:SURV_RANGE+'-meteo',type:'building',x:d.w*.85,y:d.h*.15,rot:0,role:'meteo',name:'Метеостанция',target:''});}}}}
+function survivalEnsureMaps(){for(const [id,isRange] of [[SURV_CITY,false],[SURV_RANGE,true]]){let existing=userMaps.find(m=>m.id===id);if(!isRange&&existing&&!existing.sv716Starter){const at=userMaps.indexOf(existing);existing=survivalCreateMap(false);userMaps[at]=existing;}if(!existing)userMaps.push(survivalCreateMap(isRange));else existing.mode='survival';if(isRange){const m=existing||userMaps.at(-1);if(!m.objects.some(o=>o.role==='events')){const d=mapDims(m);m.objects.push({id:SURV_RANGE+'-events',type:'building',x:d.w*.85,y:d.h*.80,rot:0,role:'events',name:'Испытания событий',target:''});}if(!m.objects.some(o=>o.role==='meteo')){const d=mapDims(m);m.objects.push({id:SURV_RANGE+'-meteo',type:'building',x:d.w*.85,y:d.h*.15,rot:0,role:'meteo',name:'Метеостанция',target:''});}}}}
 survivalEnsureMaps();
 function survivalOptions(){survivalEnsureMaps();return userMaps.filter(m=>m.mode==='survival').map(m=>[m.id,m.name]);}

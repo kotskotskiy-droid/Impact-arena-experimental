@@ -116,6 +116,9 @@ meCanvas.addEventListener('pointerup',meEnd);meCanvas.addEventListener('pointerc
 function mapMarker(o){if(o.role==='fuel'&&customRun?.survival)return {x:o.x,y:o.y};const a=(o.rot||0)*Math.PI/180,r=typeof sv711MarkerDistance==='function'?sv711MarkerDistance(o):MAP_OBJECTS[o.type][1]+42,m=mapEditorActive?mapDraft:typeof customRun!=='undefined'?customRun?.map:null,d=m&&!m.builtin?mapDims(m):{w:W,h:H};for(const off of [0,Math.PI,Math.PI/2,-Math.PI/2]){const t=a+off,x=o.x-Math.sin(t)*r,y=o.y+Math.cos(t)*r;if(x>M+16&&y>M+16&&x<d.w-M-16&&y<d.h-M-16)return {x,y};}return {x:clamp(o.x-Math.sin(a)*r,M+16,d.w-M-16),y:clamp(o.y+Math.cos(a)*r,M+16,d.h-M-16)};}
 function paintMapCell(g,k,x,y){const col=MAP_SURFACES[k]?.[1];g.fillStyle=col||'#223039';g.fillRect(x,y,MAP_CELL+.2,MAP_CELL+.2);if(k==='grass'&&typeof sv710Grass==='function')sv710Grass(g,x,y,MAP_CELL,MAP_CELL);if(k==='water'||k==='mud'){const seed=(x*7+y*13)%19;g.fillStyle=k==='water'?'#649ca644':'#30281c44';g.beginPath();g.ellipse(x+32+(seed-9),y+33,25,17,seed*.1,0,Math.PI*2);g.fill();g.strokeStyle=k==='water'?'#9bc1c744':'#90725355';g.lineWidth=1.2;g.beginPath();g.moveTo(x+12,y+17);g.lineTo(x+39,y+16);g.stroke();}}
 function paintMapObject(g,o,label=false){
+ if(o.sv716Welcome){sv716DrawWelcome(g,o);return;}
+ if(o.sv716Rocket){sv716DrawRocket(g,o);return;}
+
  if(typeof sv25PaintBuilding==='function'&&sv25PaintBuilding(g,o,label))return;
  const kind=o.type,r=MAP_OBJECTS[kind]?.[1]||20,a=(o.rot||0)*Math.PI/180;g.save();g.translate(o.x,o.y);g.rotate(a);
  const box=(x,y,w,h,c,stroke='#19272c')=>{g.fillStyle=c;g.fillRect(x,y,w,h);if(stroke){g.strokeStyle=stroke;g.lineWidth=2;g.strokeRect(x,y,w,h);}};

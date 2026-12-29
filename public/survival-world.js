@@ -183,9 +183,9 @@ function svEnsureRackCarrier(m){
 function svPrepareMap(m){
  if(m.sv32Hunt||m.highwayRoute)return m;if(m.desert)return svEnsureRackCarrier(svFactionZones(m));if(m.id===SURV_RANGE){sv32Canopies(m);return m;}
  // Preserve hand-made encounter zones; first settlement exits into generated territory.
- if(m.id===SURV_CITY){m=meClone(m);const tunnel=m.objects.find(o=>o.type==='tunnel');if(tunnel&&!tunnel.target)tunnel.target='sv-gen-2';}
+ if(m.id===SURV_CITY){m=meClone(m.sv716Starter?m:survivalCreateMap(false));return m;}
  if(customRun.hostage?.state==='escort'&&customRun.hostage.target===m.id)return sv27MysteryPrepare(m);
- sv32Canopies(m);if(m.id===SURV_CITY)sv711StarterAccess(m);return svEnsureRackCarrier(sv32Prepare(sv25Prepare(svMaybeAmbush(svFactionZones(m)))));
+ sv32Canopies(m);return svEnsureRackCarrier(sv32Prepare(sv25Prepare(svMaybeAmbush(svFactionZones(m)))));
 }
 
 function svDrawRoadDetails(g,m){

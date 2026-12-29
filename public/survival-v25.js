@@ -55,6 +55,9 @@ function sv711MarkerDistance(o){const b=sv25Shape(o);return (b?b.h+(o.role==='fu
 function sv25Local(o,x,y){const a=(o.rot||0)*Math.PI/180,co=Math.cos(a),si=Math.sin(a),dx=x-o.x,dy=y-o.y;return {x:dx*co+dy*si,y:-dx*si+dy*co};}
 function sv25Inside(o,c){const b=sv25Shape(o);if(!b)return false;const p=sv25Local(o,c.x,c.y);return Math.abs(p.x)<b.w&&p.y>-b.h&&p.y<b.h+(b.kind==='garage'?37:0);}
 function sv25Obstacles(o){
+ if(o.sv716Welcome)return o.sv716Mounted?[]:[{x:o.x,y:o.y,a:0,hx:83,hy:13,r:85,custom:true,object:o}];
+ if(o.sv716Rocket)return [{x:o.x,y:o.y,a:o.rot*Math.PI/180,hx:15,hy:6,r:Math.hypot(15,6),custom:true,object:o}];
+
  if(o.v34ExitSign||o.type==='dryBush')return [];
  if(o.type==='bush')return [{x:o.x,y:o.y,r:MAP_OBJECTS.bush[1],visionR:MAP_OBJECTS.bush[1],noCollision:true,custom:true,object:o}];
  const b=sv25Shape(o);if(!b||b.kind==='shop')return [svObstacle(o)];
@@ -183,10 +186,10 @@ function sv712FuelMarks(g,w,h){
 }
 function sv712PaintFuelCourts(g,m){
  for(const c of sv712FuelCourts(m)){const {o,w,h,a,b}=c;g.save();g.translate(o.x,o.y);g.rotate(a);g.fillStyle='#85857a';g.fillRect(-w-3,-h-3,2*w+6,2*h+6);g.fillStyle='#414851';g.fillRect(-w,-h,2*w,2*h);
- g.strokeStyle='#d7d8ccaa';g.lineWidth=2;g.beginPath();g.moveTo(-w+6,h-6);g.lineTo(-w+6,-h+6);g.lineTo(w-6,-h+6);g.lineTo(w-6,h-6);g.moveTo(-w+6,h-6);g.lineTo(-w+40,h-6);g.moveTo(w-40,h-6);g.lineTo(w-6,h-6);g.stroke();
- for(const x of [-w+50,w-50]){sv712FuelArrow(g,x,0,x<0?1:-1);sv712FuelArrow(g,x,h-30,x<0?1:-1);}
- g.fillStyle='#e0d6b7';for(let x=-34;x<34;x+=12)g.fillRect(x,h-14,6,11);
- g.fillStyle='#d8d7c9';g.font='bold 11px system-ui';g.textAlign='center';g.fillText('ВЪЕЗД',-70,h-25);g.fillText('ВЫЕЗД',70,h-25);g.restore();}
+ g.strokeStyle='#d7d8ccaa';g.lineWidth=2;g.beginPath();g.moveTo(-w+6,h-6);g.lineTo(-w+6,-h+6);g.lineTo(w-6,-h+6);g.lineTo(w-6,h-6);if(m.sv716Starter){for(const [l,r] of [[-w+6,-197],[-103,103],[197,w-6]]){g.moveTo(l,h-6);g.lineTo(r,h-6);}}else{g.moveTo(-w+6,h-6);g.lineTo(-w+40,h-6);g.moveTo(w-40,h-6);g.lineTo(w-6,h-6);}g.stroke();
+ for(const x of [-w+50,w-50]){sv712FuelArrow(g,x,0,x<0?1:-1);sv712FuelArrow(g,m.sv716Starter?Math.sign(x)*150:x,h-30,x<0?1:-1);}
+ if(!m.sv716Starter){g.fillStyle='#e0d6b7';for(let x=-34;x<34;x+=12)g.fillRect(x,h-14,6,11);}
+ g.fillStyle='#d8d7c9';g.font='bold 11px system-ui';g.textAlign='center';g.fillText('ВЪЕЗД',m.sv716Starter?-150:-70,h-(m.sv716Starter?55:25));g.fillText('ВЫЕЗД',m.sv716Starter?150:70,h-(m.sv716Starter?55:25));g.restore();}
 }
 let sv712BushCanvas=null;
 function sv712BushSprite(){
