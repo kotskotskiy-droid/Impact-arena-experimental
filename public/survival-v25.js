@@ -88,7 +88,7 @@ function sv25Roof(g,o,fade){
  g.strokeStyle='#46565075';g.lineWidth=1.6;for(let x=-w+9;x<w;x+=16){g.beginPath();g.moveTo(x,-h);g.lineTo(x,h+ext);g.stroke();}
  if(kind==='garage'){g.fillStyle='#466b70';g.fillRect(-w+1,h-3,2*w-2,ext+1);g.strokeStyle='#b4ccca';g.lineWidth=2;for(let x=-w+8;x<w;x+=12){g.beginPath();g.moveTo(x,h+1);g.lineTo(x,h+ext-3);g.stroke();}if(b.big){g.strokeStyle='#e5be69';g.lineWidth=4;for(const x of [-w*2/3,0]){g.beginPath();g.moveTo(x-25,h+ext);g.lineTo(x+25,h+ext);g.stroke();}g.strokeStyle='#c04b3b';g.beginPath();g.moveTo(w/3,h+ext);g.lineTo(w-3,h+ext);g.stroke();}}
  else {g.fillStyle='#b93b32';g.fillRect(-w-4,h-2,w*2+8,8);g.fillStyle='#f9e5cb';for(let x=-w+7;x<w;x+=14)g.fillRect(x,h-1,7,5);}
- g.fillStyle=kind==='fuel'?'#892a27':'#273e42';g.font='900 '+(b.big?16:13)+'px system-ui';g.textAlign='center';g.fillText(kind==='fuel'?'АЗС':b.big?'ГАРАЖ · 3 БОКСА':'ГАРАЖ',0,4);
+ g.fillStyle=kind==='fuel'?'#892a27':'#273e42';g.font='900 '+(b.big?16:13)+'px system-ui';g.textAlign='center';g.fillText(kind==='fuel'?'АЗС':o.role==='dealer'?'АВТООБМЕН':b.big?'ГАРАЖ · 3 БОКСА':'ГАРАЖ',0,4);
  if(!fade&&kind==='garage'){g.font='bold 8px system-ui';g.fillStyle='#e9e9cb';g.fillText(b.big?'ВЪЕЗД   ВЪЕЗД   ЗАКРЫТО':'ВЪЕЗД',0,h+24);}g.restore();
 }
 function sv25Overlay(g){const m=customRun.map;for(const o of m.objects){if(Math.hypot(o.x-view.cx,o.y-view.cy)>Math.hypot(view.w,view.h)/view.s+110)continue;if(sv25Shape(o))sv25Roof(g,o,sv25Inside(o,player));if(o.explodeAt){g.fillStyle='#ff934d';g.beginPath();g.arc(o.x,o.y,6+Math.sin(clock*10)*3,0,TAU);g.fill();}}
@@ -175,7 +175,11 @@ function sv712FuelCourts(m){
 function sv712FuelSurface(m,x,y){for(const c of sv712FuelCourts(m)){const dx=x-c.o.x,dy=y-c.o.y;if(Math.abs(dx*c.co+dy*c.si)<=c.w&&Math.abs(-dx*c.si+dy*c.co)<=c.h)return true;}return false;}
 function sv712FuelArrow(g,x,y,dir=1){g.save();g.translate(x,y);g.scale(1,dir);g.fillStyle='#d6d8ce';g.beginPath();g.moveTo(-3,15);g.lineTo(3,15);g.lineTo(3,-2);g.lineTo(11,-2);g.lineTo(0,-17);g.lineTo(-11,-2);g.lineTo(-3,-2);g.closePath();g.fill();g.restore();}
 function sv712FuelMarks(g,w,h){
- g.save();g.strokeStyle='#dcdbc3b0';g.lineWidth=2;g.setLineDash([11,10]);g.beginPath();for(const x of [-w*.78,0,w*.78]){g.moveTo(x,-h+6);g.lineTo(x,h-6);}g.stroke();g.setLineDash([]);for(const x of [-w*.78,0,w*.78])sv712FuelArrow(g,x,h*.65,-1);g.restore();
+ g.save();g.strokeStyle='#dcdbc3b0';g.lineWidth=2;g.setLineDash([11,10]);g.beginPath();for(const x of [-w*.78,0,w*.78]){g.moveTo(x,-h+6);g.lineTo(x,h-6);}g.stroke();g.setLineDash([]);for(const x of [-w*.78,0,w*.78])sv712FuelArrow(g,x,h*.65,-1);
+ // Warning envelope two metres from each island's collision surface.
+ const gap=2*SV32_M;g.strokeStyle='#f3cf65';g.lineWidth=2.5;g.setLineDash([8,5]);
+ for(const x of [-w*.52,w*.52])g.strokeRect(x-11-gap,-h+4-gap,22+2*gap,2*(h-4+gap));
+ g.setLineDash([]);g.restore();
 }
 function sv712PaintFuelCourts(g,m){
  for(const c of sv712FuelCourts(m)){const {o,w,h,a,b}=c;g.save();g.translate(o.x,o.y);g.rotate(a);g.fillStyle='#85857a';g.fillRect(-w-3,-h-3,2*w+6,2*h+6);g.fillStyle='#414851';g.fillRect(-w,-h,2*w,2*h);

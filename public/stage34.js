@@ -436,7 +436,7 @@ function v34RoadStroke(g,r,extra,color){g.strokeStyle=color;g.lineWidth=r.width+
 // lines and widths used by terrain / collision queries.
 function v34RoadFillets(g,m,type,extra,color){
  if(m.v34Highway)return;const junctions=new Map(),add=(a,b,w)=>{const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);if(len<1)return;const key=a.x+','+a.y;let node=junctions.get(key);if(!node)junctions.set(key,node={x:a.x,y:a.y,rays:[]});node.rays.push({x:dx/len,y:dy/len,a:Math.atan2(dy,dx),w,len});};
- for(const r of m.roads){if(r.type!==type)continue;const w=(r.width+extra)*.5;for(let i=1;i<r.p.length;i++){add(r.p[i-1],r.p[i],w);add(r.p[i],r.p[i-1],w);}}
+ for(const r of m.roads){if(r.type!==type||r.driveway)continue;const w=(r.width+extra)*.5;for(let i=1;i<r.p.length;i++){add(r.p[i-1],r.p[i],w);add(r.p[i],r.p[i-1],w);}}
  g.fillStyle=color;g.beginPath();
  for(const n of junctions.values()){const rays=n.rays;if(rays.length<2)continue;rays.sort((a,b)=>a.a-b.a);
   for(let i=0;i<rays.length;i++){const a=rays[i],b=rays[(i+1)%rays.length],cross=a.x*b.y-a.y*b.x;if(cross<.25)continue;const ax=-a.y*a.w,ay=a.x*a.w,bx=b.y*b.w,by=-b.x*b.w,dx=bx-ax,dy=by-ay;
@@ -448,9 +448,9 @@ function v34RoadFillets(g,m,type,extra,color){
 function v34DrawRoads(g,m){
  const d=mapDims(m);g.fillStyle=MAP_SURFACES[m.desert?'sand':'grass'][1];g.fillRect(0,0,d.w,d.h);if(!m.desert)sv710Grass(g,0,0,d.w,d.h);sv713DrawYards(g,m);g.save();g.lineCap='round';g.lineJoin='round';
  // Paint the union of connecting surfaces, rather than outlining every road piece.
- for(const type of ['dirt','asphalt']){const color=type==='asphalt'?'#797b72':'#a08a66';for(const r of m.roads)if(r.type===type)v34RoadStroke(g,r,12,color);v34RoadFillets(g,m,type,12,color);}
- for(const type of ['dirt','asphalt']){const color=m.desert&&type==='dirt'?'#ad946d':MAP_SURFACES[type][1];for(const r of m.roads)if(r.type===type)v34RoadStroke(g,r,0,color);v34RoadFillets(g,m,type,0,color);if(type==='dirt')sv711Ruts(g,m);}
- g.restore();
+ for(const type of ['dirt','asphalt']){const color=type==='asphalt'?'#797b72':'#a08a66';for(const r of m.roads)if(r.type===type&&!r.driveway)v34RoadStroke(g,r,12,color);v34RoadFillets(g,m,type,12,color);}
+ for(const type of ['dirt','asphalt']){const color=m.desert&&type==='dirt'?'#ad946d':MAP_SURFACES[type][1];for(const r of m.roads)if(r.type===type&&!r.driveway)v34RoadStroke(g,r,0,color);v34RoadFillets(g,m,type,0,color);if(type==='dirt')sv711Ruts(g,m);}
+ g.restore();sv714DrawDriveways(g,m);
 }
 function v34RoadMarkClear(idx,ri,x,y){
  const bucket=idx.grid.get(_v34RoadKey(Math.floor(x/V34_ROAD_CELL),Math.floor(y/V34_ROAD_CELL)));if(!bucket)return true;
@@ -591,7 +591,7 @@ function sv713FinalAccess(m){
  const d=mapDims(m),main=m.roads.filter(r=>!r.access&&!r.parking),buildings=m.objects.filter(o=>mapBuilding(o.type)),solid=buildings.filter(o=>!['fuel','garage'].includes(o.role));
  const near=(x,y)=>{let best=null,dd=Infinity;for(const r of main)for(let i=1;i<r.p.length;i++){const a=r.p[i-1],b=r.p[i],dx=b.x-a.x,dy=b.y-a.y,t=clamp(((x-a.x)*dx+(y-a.y)*dy)/(dx*dx+dy*dy||1),0,1),q={x:a.x+t*dx,y:a.y+t*dy},n=(x-q.x)**2+(y-q.y)**2;if(n<dd){dd=n;best=q;}}return best;};
  const segmentClear=(a,b,w)=>solid.every(o=>{const f=sv713Footprint(o),p=sv25Local(o,a.x,a.y),q=sv25Local(o,b.x,b.y),dx=q.x-p.x,dy=q.y-p.y;let lo=0,hi=1;for(const [v,u,r] of [[p.x,dx,f.w+w*.4],[p.y,dy,f.h+w*.4]]){if(Math.abs(u)<1e-6){if(Math.abs(v)>r)return true;}else{let x=(-r-v)/u,y=(r-v)/u;if(x>y)[x,y]=[y,x];lo=Math.max(lo,x);hi=Math.min(hi,y);if(lo>hi)return true;}}return false;});
- for(const road of m.roads.filter(r=>r.access&&r.owner)){const o=buildings.find(o=>o.id===road.owner);if(!o)continue;const end=road.p.at(-1);if(o.type.startsWith('house'))o.sv713Yard=true;if(road.p.slice(1).every((p,i)=>segmentClear(road.p[i],p,road.width)))continue;
+ for(const road of m.roads.filter(r=>r.access&&r.owner)){const o=buildings.find(o=>o.id===road.owner);if(!o)continue;const end=road.p.at(-1);if(o.type.startsWith('house')&&o.role==='none'){o.sv713Yard=true;road.driveway=true;}if(road.p.slice(1).every((p,i)=>segmentClear(road.p[i],p,road.width)))continue;
   const a=(o.rot||0)*Math.PI/180,f=sv713Footprint(o),p=(x,y)=>({x:o.x+x*Math.cos(a)-y*Math.sin(a),y:o.y+x*Math.sin(a)+y*Math.cos(a)}),routes=[];
   for(const s of [-1,1]){const front=p(s*(f.w+road.width*.7+25),f.h+road.width*.6+25),back=p(s*(f.w+road.width*.7+25),-f.h-road.width*.6-25);for(const n of [front,back]){const q=near(n.x,n.y);if(!q)continue;const list=n===front?[q,front,end]:[q,back,front,end];if(list.every(p=>p.x>40&&p.x<d.w-40&&p.y>40&&p.y<d.h-40)&&list.slice(1).every((p,i)=>segmentClear(list[i],p,road.width)))routes.push(list);}}
   if(routes.length){routes.sort((a,b)=>a.reduce((n,p,i)=>n+(i?Math.hypot(p.x-a[i-1].x,p.y-a[i-1].y):0),0)-b.reduce((n,p,i)=>n+(i?Math.hypot(p.x-b[i-1].x,p.y-b[i-1].y):0),0));road.p=routes[0];}else {const q=near(end.x,end.y);if(q&&segmentClear(q,end,road.width))road.p=[q,end];else road.sv713Remove=true;}
@@ -645,4 +645,17 @@ function sv713PlaceServices(m){
 function sv713DeadEnds(m){
  const d=mapDims(m),main=m.roads.filter(r=>!r.access&&!r.parking);
  for(const r of main)for(const i of [0,r.p.length-1]){const p=r.p[i],q=r.p[i===0?1:i-1];if(!q||m.objects.some(o=>Math.hypot(o.x-p.x,o.y-p.y)<r.width+100))continue;if(main.some(s=>s!==r&&s.p.slice(1).some((b,j)=>v34DistSeg(p.x,p.y,s.p[j],b)<s.width*.5+10)))continue;const dx=p.x-q.x,dy=p.y-q.y,l=Math.hypot(dx,dy)||1,x=p.x+dx/l*(r.width*.5+55),y=p.y+dy/l*(r.width*.5+55);if(x>80&&x<d.w-80&&y>80&&y<d.h-80)sv32Obj(m,'wreck',x,y,Math.atan2(dy,dx)*180/Math.PI,{sv713Wreck:'abandoned'});}
+}
+function sv714DrawDriveways(g,m){
+ const byId=new Map(m.objects.map(o=>[o.id,o]));
+ for(const r of m.roads){if(!r.driveway||r.p.length<2)continue;const o=byId.get(r.owner);if(!o)continue;
+  const start=r.p[0],next=r.p[1],dx=next.x-start.x,dy=next.y-start.y,l=Math.hypot(dx,dy)||1,ux=dx/l,uy=dy/l;
+  // Begin at the edge of the street, not across its lane markings.
+  let cut=0;for(const q of m.roads){if(q===r||q.driveway||q.parking)continue;for(let j=1;j<q.p.length;j++)if(v34DistSeg(start.x,start.y,q.p[j-1],q.p[j])<q.width*.5+2)cut=Math.max(cut,q.width*.5);}
+  const p=[{x:start.x+ux*Math.min(l*.75,Math.max(0,cut-2)),y:start.y+uy*Math.min(l*.75,Math.max(0,cut-2))},...r.p.slice(1)],end=p.at(-1),prev=p.at(-2),ex=end.x-prev.x,ey=end.y-prev.y,el=Math.hypot(ex,ey)||1,fx=ex/el,fy=ey/el,col=m.desert?'#ae9b7d':'#a6a6a0';
+  g.save();g.lineCap='butt';g.lineJoin='bevel';g.strokeStyle='#706f66';g.lineWidth=r.width+4;g.beginPath();p.forEach((v,i)=>i?g.lineTo(v.x,v.y):g.moveTo(v.x,v.y));g.stroke();g.strokeStyle=col;g.lineWidth=r.width;g.stroke();
+  const q=p[0],half=r.width/2;g.fillStyle=col;g.beginPath();g.moveTo(q.x-uy*(half+11),q.y+ux*(half+11));g.lineTo(q.x+uy*(half+11),q.y-ux*(half+11));g.lineTo(q.x+ux*26+uy*half,q.y+uy*26-ux*half);g.lineTo(q.x+ux*26-uy*half,q.y+uy*26+ux*half);g.closePath();g.fill();
+  // Square parking apron and short pedestrian path to the porch.
+  g.translate(end.x,end.y);g.rotate(Math.atan2(fy,fx));g.fillStyle=col;g.fillRect(-26,-half,26,half*2);g.fillStyle=m.desert?'#b8ad95':'#bcbdb4';g.fillRect(0,-7,31,14);g.strokeStyle='#777b7633';g.lineWidth=1;g.beginPath();g.moveTo(-22,-half);g.lineTo(-22,half);g.moveTo(-44,-half);g.lineTo(-44,half);g.stroke();g.restore();
+ }
 }

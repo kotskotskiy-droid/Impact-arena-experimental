@@ -228,7 +228,7 @@ let sv79FogSprite=null;
 function sv79FogTexture(){if(sv79FogSprite)return sv79FogSprite;const c=document.createElement('canvas');c.width=c.height=128;const q=c.getContext('2d'),h=q.createRadialGradient(64,64,15,64,64,64);h.addColorStop(0,'rgba(191,211,222,0)');h.addColorStop(.50,'rgba(191,211,222,0)');h.addColorStop(.78,'rgba(191,211,222,.65)');h.addColorStop(1,'rgba(191,211,222,.95)');q.fillStyle=h;q.fillRect(0,0,128,128);return sv79FogSprite=c;}
 function sv79BlizzardAir(g,now,dark){
  const w=view.w,h=view.h,t=now/1000,wind=customRun.sv29Wind,a=wind?.a||0,strength=wind?.strength??.6,vx=Math.cos(a)*(.08+strength*.16),vy=Math.sin(a)*(.08+strength*.16)+.075;
- g.save();g.fillStyle='rgba(191,211,222,'+(.38-.16*dark)+')';g.fillRect(0,0,w,h);const b=sv29ScreenRayBasis(player),r=Math.max(1,sv710BlizzardRadius()*view.s*1.65),left=b.x-r,top=b.y-r,right=b.x+r,bottom=b.y+r;g.globalAlpha=1-dark*.48;g.fillStyle='rgba(191,211,222,.95)';g.fillRect(0,0,w,Math.max(0,top));g.fillRect(0,bottom,w,Math.max(0,h-bottom));g.fillRect(0,Math.max(0,top),Math.max(0,left),Math.max(0,Math.min(h,bottom)-Math.max(0,top)));g.fillRect(right,Math.max(0,top),Math.max(0,w-right),Math.max(0,Math.min(h,bottom)-Math.max(0,top)));g.drawImage(sv79FogTexture(),left,top,r*2,r*2);g.fillStyle='#f0f6fa';
+ g.save();const b=sv29ScreenRayBasis(player),r=Math.max(1,sv710BlizzardRadius()*view.s),fog=g.createRadialGradient(b.x,b.y,r*.50,b.x,b.y,r*1.30),alpha=1-dark*.45;fog.addColorStop(0,'rgba(158,165,169,'+(.16*alpha)+')');fog.addColorStop(.47,'rgba(158,165,169,'+(.30*alpha)+')');fog.addColorStop(.76,'rgba(158,165,169,'+(.77*alpha)+')');fog.addColorStop(1,'rgba(158,165,169,'+(.97*alpha)+')');g.fillStyle=fog;g.fillRect(0,0,w,h);g.fillStyle='#f0f6fa';
  const count=Math.min(svRainDrops.length,Math.ceil(w*h/1000),850);
  for(let bucket=0;bucket<3;bucket++){g.globalAlpha=(.24+bucket*.16)*(1-dark*.4);g.beginPath();for(let i=bucket;i<count;i+=3){const p=svRainDrops[i],x=((p.x+t*p.v*vx)%1+1)%1*w,y=((p.y+t*p.v*vy)%1+1)%1*h,rad=1+p.phase*1.7;g.moveTo(x+rad,y);g.arc(x,y,rad,0,TAU);}g.fill();}g.restore();
 }
@@ -323,5 +323,7 @@ function sv710Junctions(g,m){
  g.restore();
 }
 function sv711ParkingMarks(g,m){
+ for(const o of m.objects){if(o.role!=='dealer')continue;g.save();g.translate(o.x,o.y);g.rotate((o.rot||0)*Math.PI/180);g.strokeStyle='#e6e1cdcc';g.lineWidth=2;g.beginPath();for(let i=0;i<4;i++){const x=-168+i*112;g.moveTo(x,154);g.lineTo(x,286);}g.moveTo(-168,154);g.lineTo(168,154);g.stroke();g.restore();}
+
  for(const o of m.objects){if(o.role!=='shop'&&o.role!=='hospital')continue;const a=(o.rot||0)*Math.PI/180,q=mapMarker(o);g.save();g.translate(q.x,q.y);g.rotate(a);g.strokeStyle='#e6e1cd9c';g.lineWidth=2;g.beginPath();for(let i=-2;i<=2;i++){const x=i*64,y=12;g.moveTo(x,y);g.lineTo(x,y+140);}g.moveTo(-128,12);g.lineTo(128,12);g.stroke();g.restore();}
 }

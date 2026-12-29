@@ -27,7 +27,7 @@ function customSaveRuntime(){
 }
 function customLoadMap(id,source,first=false){
  iaMiniBase=null;
- const r=customRun;let m=customMapRecord(id);if(!m)return false;if(!first&&r.survival&&!r.zoneCache?.[id])svLogClear(r);if(r.survival){r.zoneCache??={};m=r.zoneCache[id]??(r.zoneCache[id]=sv713FinalizeMap(svPrepareMap(m)));}
+ const r=customRun;let m=customMapRecord(id);if(!m)return false;if(!first&&r.survival&&!r.zoneCache?.[id])svLogClear(r);if(r.survival){r.zoneCache??={};m=r.zoneCache[id]??(r.zoneCache[id]=sv713FinalizeMap(svPrepareMap(m)));sv714TradePrepare(r,m);}
  if(!first){if(r.survival)sv32Leave(r,id);customSaveRuntime();}r.seenCars=new Map();r.sv711Dust=[];r.id=id;r.map=m;if(r.survival)sv25ClimateEnter(r);r.cool=2;r.serviceLock=null;const saved=r.maps[id];r.collected=saved?.collected||new Set();if(r.survival){survLoot=saved?.loot||[];survShots=[];survFx=[];}
  rallyActive=false;sportBall=null;bombState=null;highway=null;particles=[];skids=[];looseParts=[];shake=0;trackNodes=[];hitBadges=[];pickups=[];obstacles=[];arenaKey='custom';
  if(m.builtin){activateArena(m.builtin,false);trackNodes=[];}else{
@@ -39,7 +39,7 @@ function customLoadMap(id,source,first=false){
  let entry=m.objects.find(o=>o.type==='tunnel'&&o.target===source),a=entry?(entry.rot||0)*Math.PI/180:0;
  const pos=entry?{x:entry.x+Math.cos(a)*80,y:entry.y+Math.sin(a)*80}:m.spawn||{x:W*.18,y:H*.5};const x=clamp(pos.x,M+40,W-M-40),y=clamp(pos.y,M+40,H-M-40);
  if(first){player=makeCar(0,x,y,a,settings.vehicle);player.color=settings.color;if(r.survival){survEquip(player);if(id===SURV_RANGE){player.equipment.left=survItem('shotgun');player.cargo[0]=survItem('shell');}else player.cargo[0]=survItem('repairkit');}}else{player.x=x;player.y=y;player.a=a;player.vx=player.vy=player.yawRate=0;player.driftCarry=0;player.powerSlide=0;player.cool=0;}
- player.driftMode=m.physics==='drift';player.raceMode=false;player.customGrip=1;player.spawn={x,y,a};
+ player.driftMode=m.physics==='drift';player.raceMode=false;player.customGrip=1;player.spawn={x,y,a};if(r.survival){m.sv714NailPortals=m.objects.filter(o=>o.type==='tunnel');if(!saved)m.sv32Nails=(m.sv32Nails||[]).filter(n=>sv714NailSafe(m,n.x,n.y));}
  cars=[player];if(saved){cars.push(...saved.cars);pickups=saved.pickups;}else{
   for(const o of m.objects)if(['repair','boost','armor'].includes(o.type))pickups.push({x:o.x,y:o.y,kind:o.type,life:Infinity,mapId:o.id});
   let seq=1;
@@ -48,7 +48,7 @@ function customLoadMap(id,source,first=false){
    const keys=Object.keys(VEHICLES).filter(k=>VEHICLES[k].bodyClass!=='special'||settings.botSpecial),key=z.faction==='highway'?m.encounter.pair[i]:z.faction?svFactionKey(z.faction,keys,z,i):keys[(seq*7)%keys.length],c=makeCar(seq,bx,by,Math.atan2(player.y-by,player.x-bx),key);c.color=palette[seq%palette.length];c.zoneId=z.id;c.zone=z;c.enemyStrength=z.strength;c.spec={...c.spec,armor:c.spec.armor*z.strength};c.driftMode=m.physics==='drift';c.alert=false;c.customGrip=1;c.ai.homeX=bx;c.ai.homeY=by;if(r.survival){survEquip(c,z.id!=='rammer');if(z.id==='scrab'){c.equipment.left=survItem('rifle');c.cargo[0]=survItem('rifleAmmo');c.color='#b96753';}if(z.id==='rammer')c.color='#e4b14e';if(z.faction==='highway')svEquipHighway(c,z);else if(z.faction){svFactionEquip(c,z.faction,z,i);if(z.ambush)c.v33Ambush=true;}}cars.push(c);seq++;
   }}
  }
- if(r.survival){svAssignLawSeekers();sv25Enter(m,saved);sv27Enter(m,saved,source);if(typeof sv29Enter==='function')sv29Enter(r);sv32Enter(r,m,saved,source,first);v33Enter(r,m,saved);if(m.highwayRoute&&!m.tankerEvent)notify(m.encounter.flee?'БИТВА НА ШОССЕ · ДОГОНИ БАНДУ':'БИТВА НА ШОССЕ · ТЕБЯ ПРЕСЛЕДУЮТ');else if(m.zones.some(z=>z.ambush))notify('ЗАСАДА!');}updateCamera(1,true);if(r.survival){sv79SnowTick(r,0);svReveal();}updateHUD();return true;
+ if(r.survival){svAssignLawSeekers();sv25Enter(m,saved);sv27Enter(m,saved,source);if(typeof sv29Enter==='function')sv29Enter(r);sv32Enter(r,m,saved,source,first);v33Enter(r,m,saved);sv714LawEnter(r);sv714TradeEnter(r,m,saved);if(m.highwayRoute&&!m.tankerEvent)notify(m.encounter.flee?'БИТВА НА ШОССЕ · ДОГОНИ БАНДУ':'БИТВА НА ШОССЕ · ТЕБЯ ПРЕСЛЕДУЮТ');else if(m.zones.some(z=>z.ambush))notify('ЗАСАДА!');}updateCamera(1,true);if(r.survival){sv79SnowTick(r,0);svReveal();}updateHUD();return true;
 }
 function customSurface(c){
  const m=customRun.map;if(m.builtin)return 1;const {cols,rows}=mapDims(m),x=clamp(Math.floor(c.x/MAP_CELL),0,cols-1),y=clamp(Math.floor(c.y/MAP_CELL),0,rows-1);
@@ -63,7 +63,7 @@ function customVision(c,p){
 function customEnemyControl(c,dt){
  const special=customRun?.survival&&sv32SpecialAI(c,dt);if(special)return special;const fear=customRun?.survival&&sv32Fear(c,dt);if(fear)return fear;if(c.bossTank||c.storyParked||c.tankerStopped)return {gas:0,brake:0,steer:0};if(sv25BossHide(c,dt))return c.hideControl;if(c.tanker)return sv25TankerControl(c,dt);if(c.faction==='highway')return svHighwayAI(c,dt);if(c.faction)return svFactionAI(c,dt);
  const p=player,z=c.zone;if(!p.alive)return {gas:0,brake:0,steer:0};
- if(!c.alert&&customVision(c,p)){c.alert=true;notify('ПРОТИВНИК ОБНАРУЖИЛ ТЕБЯ');}
+ if(c.alert&&customRun?.survival&&!sv714PlayerSeesBot(c))c.alert=false;if(!c.alert&&sv714PlayerSeesBot(c)&&customVision(c,p)){c.alert=true;notify('ПРОТИВНИК ОБНАРУЖИЛ ТЕБЯ');}
  if(!c.alert){
   // Stay inside the assigned region and periodically scan toward different approaches.
   c.a+=dt*.32*(c.id%2?1:-1);return {gas:0,brake:0,steer:0};
@@ -95,14 +95,14 @@ function tickCustomMap(dt){
  // Static obstacle geometry is unchanged in this vehicle loop. The exact
  // grid sync above is still run every tick; live car poses are not cached.
  const obsPass=iaOptCombat&&r.survival;if(obsPass){iaObstacleReadPass=true;v34BeginPass();}try{
- for(const c of cars){iaUp=iaPerfPhaseStart();tickVehicleExtras(c,dt);engineSmoke(c,dt);if(c.alive){c.customGrip=r.survival?svGrip(c,dt):customSurface(c)*(c===p?.65+.35*r.tires/100:1);iaPerfUpdateEnd(10,iaUp);iaUp=iaPerfPhaseStart();let cc=c===p?control:customEnemyControl(c,dt);iaPerfUpdateEnd(1,iaUp);iaUp=iaPerfPhaseStart();if(c.v34Person&&!c.v34Person.dead){cc={gas:0,brake:1,steer:0};}if(r.survival&&c!==p&&!c.bossTank)v33SafeControl(c,cc,dt);iaPerfUpdateEnd(2,iaUp);iaUp=iaPerfPhaseStart();if(r.survival)cc.boost=false;if(c.stunnedUntil>clock){Object.assign(cc,{gas:0,brake:0,steer:0,boost:false,handbrake:0});}if(r.survival&&(sv32Vehicle(c,cc,dt)||sv29VehicleTick(c,cc,dt))){}else if(c.bossTank)sv25TankDrive(c,dt);else drive(c,cc,dt);contactWall(c);iaPerfUpdateEnd(3,iaUp);iaUp=iaPerfPhaseStart();resolveObstacleCollisions(c);iaPerfUpdateEnd(4,iaUp);}else{c.vx*=Math.exp(-5*dt);c.vy*=Math.exp(-5*dt);c.x+=c.vx*dt;c.y+=c.vy*dt;if(r.survival&&Math.abs(c.vx)+Math.abs(c.vy)>.5){contactWall(c);resolveObstacleCollisions(c);}iaPerfUpdateEnd(10,iaUp);}}
+ for(const c of cars){if(c.sv714Stock)continue;iaUp=iaPerfPhaseStart();tickVehicleExtras(c,dt);engineSmoke(c,dt);if(c.alive){c.customGrip=r.survival?svGrip(c,dt):customSurface(c)*(c===p?.65+.35*r.tires/100:1);iaPerfUpdateEnd(10,iaUp);iaUp=iaPerfPhaseStart();let cc=c===p?control:customEnemyControl(c,dt);iaPerfUpdateEnd(1,iaUp);iaUp=iaPerfPhaseStart();if(c.v34Person&&!c.v34Person.dead){cc={gas:0,brake:1,steer:0};}if(r.survival&&c!==p&&!c.bossTank)v33SafeControl(c,cc,dt);iaPerfUpdateEnd(2,iaUp);iaUp=iaPerfPhaseStart();if(r.survival)cc.boost=false;if(c.stunnedUntil>clock){Object.assign(cc,{gas:0,brake:0,steer:0,boost:false,handbrake:0});}if(r.survival&&(sv32Vehicle(c,cc,dt)||sv29VehicleTick(c,cc,dt))){}else if(c.bossTank)sv25TankDrive(c,dt);else drive(c,cc,dt);contactWall(c);iaPerfUpdateEnd(3,iaUp);iaUp=iaPerfPhaseStart();resolveObstacleCollisions(c);iaPerfUpdateEnd(4,iaUp);}else{c.vx*=Math.exp(-5*dt);c.vy*=Math.exp(-5*dt);c.x+=c.vx*dt;c.y+=c.vy*dt;if(r.survival&&Math.abs(c.vx)+Math.abs(c.vy)>.5){contactWall(c);resolveObstacleCollisions(c);}iaPerfUpdateEnd(10,iaUp);}}
  }finally{if(obsPass){iaObstacleReadPass=false;v34EndPass();}}
  iaUp=iaPerfPhaseStart();resolveCarCollisions();iaPerfUpdateEnd(5,iaUp);
  iaUp=iaPerfPhaseStart();if(r.survival){
   let sub=iaPerfPhaseStart();svFearTunnelTick();sv25Tick(dt);iaPerfUpdateEnd(17,sub);
   sub=iaPerfPhaseStart();v34DriverTick(dt);iaPerfUpdateEnd(18,sub);
   sub=iaPerfPhaseStart();if(iaOptCombat){v34BeginPass();try{survCombatTick(dt,control);}finally{v34EndPass();}}else survCombatTick(dt,control);iaPerfUpdateEnd(19,sub);
-  sub=iaPerfPhaseStart();sv27Tick(dt);v34Cash();v34HighwayTick(r,dt);iaPerfUpdateEnd(20,sub);
+  sub=iaPerfPhaseStart();sv27Tick(dt);sv714LawTick(r);sv714TradeTick(r);v34Cash();v34HighwayTick(r,dt);iaPerfUpdateEnd(20,sub);
  }iaPerfUpdateEnd(6,iaUp);iaUp=iaPerfPhaseStart();
  for(const q of pickups)if(Math.hypot(p.x-q.x,p.y-q.y)<42&&customPickup(q))q.life=0;if(!iaOptAllocs||pickups.some(q=>!(q.life>0)))pickups=pickups.filter(q=>q.life>0);iaPerfUpdateEnd(11,iaUp);iaUp=iaPerfPhaseStart();updateDebris(dt);iaPerfUpdateEnd(7,iaUp);iaUp=iaPerfPhaseStart();
  if(r.parts.includes('Армор'))p.armorUntil=clock+.2;
@@ -126,7 +126,7 @@ function drawCustomMinimap(g,s,ox,oy,cachedBase=false){
 }
 function csButton(label,action,parent=$('csBody')){const b=document.createElement('button');b.textContent=label;b.onclick=action;parent.appendChild(b);return b;}
 function csText(text,parent=$('csBody')){const p=document.createElement('p');p.textContent=text;parent.appendChild(p);}
-function csClear(title){$('csClose').hidden=!['fuel','meteo','events'].includes(customServiceObject?.role);customService.classList.remove('sv-inventory');$('csTitle').textContent=title;$('csStats').textContent=customStats();$('csBody').replaceChildren();}
+function csClear(title){$('csClose').hidden=!['fuel','meteo','events','dealer'].includes(customServiceObject?.role);customService.classList.remove('sv-inventory');$('csTitle').textContent=title;$('csStats').textContent=customStats();$('csBody').replaceChildren();}
 function closeCustomService(){if(!customServiceOpen)return;$('v34ItemInfo')?.remove();customServiceOpen=false;customService.hidden=true;customService.classList.remove('sv-inventory');customServiceObject=null;state='playing';clearInput();prev=performance.now();accum=0;gameAudioStart();}
 function openCustomService(o){customServiceObject=o;customServiceOpen=true;customService.hidden=false;state='custom-service';player.vx=player.vy=0;clearInput();gameAudioQuiet();showCustomService();}
 function csPercent(label,fn){

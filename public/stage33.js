@@ -61,7 +61,7 @@ function v33Atmosphere(g,now){
  if(snow>.005){g.save();const count=Math.min(500,Math.ceil(view.w*view.h/2300));for(let i=0;i<count;i++){const p=svRainDrops[i],x=((p.x+t*p.v*.013)%1+1)%1*view.w+Math.sin(t+p.phase*TAU)*7,y=(p.y+t*p.v*.035)%1*view.h;g.globalAlpha=snow*p.a*(1-dark*.45);g.fillStyle='#eef4f8';g.beginPath();g.arc(x,y,.8+p.phase*1.9,0,TAU);g.fill();}g.restore();}
  }
  if(svWeather()==='blizzard')sv79BlizzardAir(g,now,dark);
- if(flash>0){g.fillStyle='rgba(215,232,255,'+flash*.16+')';g.fillRect(0,0,view.w,view.h);}
+ if(r.map?.mystery?.phase==='running'&&r.map.mystery.flashUntil>r.map.mystery.t){g.fillStyle='rgba(244,250,255,.92)';g.fillRect(0,0,view.w,view.h);}if(flash>0){g.fillStyle='rgba(215,232,255,'+flash*.16+')';g.fillRect(0,0,view.w,view.h);}
 }
 function v33WeaponFactor(c,attacker){return .9*.96*(c!==player&&attacker&&attacker!==player&&c.faction&&c.faction===attacker.faction? .5:1);}
 for(const d of Object.values(SURV_ITEMS))if(d.cat==='armor'&&d.dur){const old=d.dur;d.dur=Math.round(old*103)/100;d.desc=d.desc.replace(old+' прочности',String(d.dur).replace('.',',')+' прочности');}
@@ -274,7 +274,7 @@ function v33SafeControl(c,cc,dt){
  if(c.v33BlindUntil>clock){cc.gas=0;cc.brake=u>5?.65:0;}
 }
 function v33EntryProtected(v,c){return v===player&&customRun?.survival&&customRun.root!==SURV_RANGE&&((customRun.v33GraceUntil||0)>clock||c?.v33Ambush&&Math.hypot(c.x-player.spawn.x,c.y-player.spawn.y)<50*SV32_M);}
-function v33BotCanFireAt(c,v){if(c.v33BlindUntil>clock||v33EntryProtected(v,c)||c.v33AmbushWaiting)return false;if(v===player&&c!==player&&!svVisibility(player,c)&&!sv710OccludedCar(c))return false;if(customRun?.root===SURV_RANGE&&!c.faction&&svWeather()!=='blizzard')return true;return svCanSee(c,v);}
+function v33BotCanFireAt(c,v){if(c.v33BlindUntil>clock||v33EntryProtected(v,c)||c.v33AmbushWaiting)return false;if(v===player&&c!==player&&(!sv714PlayerSeesBot(c)||!svVisibility(player,c)&&!sv710OccludedCar(c)))return false;if(customRun?.root===SURV_RANGE&&!c.faction&&svWeather()!=='blizzard')return true;return svCanSee(c,v);}
 function v33FireClear(c,v){if(!c.faction)return true;const dx=v.x-c.x,dy=v.y-c.y,d=Math.hypot(dx,dy);if(d<1)return false;return !cars.some(a=>a!==c&&a!==v&&a.alive&&a.faction===c.faction&&((a.x-c.x)*dx+(a.y-c.y)*dy)/d>d*.07&&((a.x-c.x)*dx+(a.y-c.y)*dy)/d<d&&Math.abs((a.x-c.x)*dy-(a.y-c.y)*dx)/d<a.spec.width*.64+7);}
 // Conservative spawn clearance, independent of the collision broad phase.
 function v33SpawnClear(x,y,radius,ignore=null){
@@ -303,7 +303,7 @@ function v33Enter(r,m,saved){
  for(const c of cars){if(c!==player){c.v33DetectAt=0;c.v33Nav=null;c.v33Encounter=null;c.v33AmbushWaiting=false;c.v33PanicUntil=0;c.v33BlindUntil=0;if(c.factionTarget===player){c.factionTarget=null;c.alert=false;}}}
 }
 function v33Tactics(c,dt){
- if(!c.faction||c.faction==='wander'||customRun.root===SURV_RANGE||c.sv32Bigfoot||c.sv32Chupa)return null;
+ if(c.sv714Law||c.sv714Former||!c.faction||c.faction==='wander'||customRun.root===SURV_RANGE||c.sv32Bigfoot||c.sv32Chupa)return null;
  const p=player,dist=Math.hypot(c.x-p.x,c.y-p.y),fl=c.v33Flare;
  if(c.v33PanicUntil>clock){const a=c.v33PanicAction;if(a==='freeze')return {gas:0,brake:Math.hypot(c.vx,c.vy)>5?.85:0,steer:0};if(a==='reverse')return {gas:0,brake:.72,steer:c.id%2?.6:-.6,v33Reverse:true};if(a==='mistake')return {gas:.48,brake:0,steer:c.id%2?.9:-.9};}
  if(fl&&fl.age<19&&(!c.factionTarget||dist>140)){c.lightsOff=false;return botSteer(c,fl.x,fl.y,dt,{speed:210,stop:true,avoidCars:true});}
@@ -338,7 +338,7 @@ function v33WorldTick(r,dt){
  if(dark>.55&&!lit&&c.lightsOff)c.v33Adapted=(c.v33Adapted||0)+.13;else if(!lit)c.v33Adapted=Math.max(0,(c.v33Adapted||0)-.13);
  if(lit&&!last&&c.v33Adapted>2){c.v33BlindUntil=clock+.5;c.v33Adapted=0;}
  c.v33Lit=lit;const surprise=(lit&&!last&&dist<300*sv79Detection()&&p.sv32RevUntil>clock)||(p.sv32ShotUntil>clock&&dist<260*sv79Detection()&&!c.alert)||(p.sv32RevUntil>clock&&dist<200*sv79Detection()&&!c.alert&&sv32SoundFactor(c.x,c.y,p.x,p.y)>.5);
- if(surprise&&!c.alert&&dark>.40&&clock>(c.v33PanicCooldown||0)&&iaGameRand()<.55){c.v33PanicCooldown=clock+9;c.v33PanicUntil=clock+.7+iaGameRand()*.6;c.v33PanicAction=svPick(['freeze','reverse','mistake','shot']);if(c.v33PanicAction==='shot'&&!(c.v33BlindUntil>clock)){const slot=['left','right','window'].find(s=>survGet(c,s)?.range);if(slot){c.v33Accidental=true;survFire(c,slot,.15,true);c.v33Accidental=false;}}}
+ if(surprise&&sv714PlayerSeesBot(c)&&!c.alert&&dark>.40&&clock>(c.v33PanicCooldown||0)&&iaGameRand()<.55){c.v33PanicCooldown=clock+9;c.v33PanicUntil=clock+.7+iaGameRand()*.6;c.v33PanicAction=svPick(['freeze','reverse','mistake','shot']);if(c.v33PanicAction==='shot'&&!(c.v33BlindUntil>clock)){const slot=['left','right','window'].find(s=>survGet(c,s)?.range);if(slot){c.v33Accidental=true;survFire(c,slot,.15,true);c.v33Accidental=false;}}}
  }
 }
 // install only once; script runs after all existing extensions and before the settings tab controller.

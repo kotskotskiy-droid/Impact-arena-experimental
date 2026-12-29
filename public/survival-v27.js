@@ -153,10 +153,10 @@ function sv27MysteryPrepare(m){
  m.mystery={x,y,a,vans,people,phase:'waiting',t:0};return m;
 }
 function sv27SceneTick(dt){
- const r=customRun,m=r.map,s=m.mystery;if(s?.phase!=='running')return false;s.t+=dt;player.vx=player.vy=0;clearInput();
+ const r=customRun,m=r.map,s=m.mystery;if(s?.phase!=='running')return false;s.t+=dt;player.vx=player.vy=0;clearInput();r.thunder=Math.max(0,(r.thunder||0)-dt);if(s.t>=.18&&!s.spoke){s.spoke=true;sv714Say('Быстрее, включайте…',1700);}
  if(s.t>=1.5&&!s.landed){s.landed=true;survSound('rocket',s.x,s.y);}
  if(s.t>=2.35&&!s.lightning){s.lightning=true;r.thunder=.42;survSound('lightning',s.x,s.y);svThunder();shake=6;}
- if(s.t>=3.05&&!s.cleared){s.cleared=true;cars=[player];survShots=[];survFx=[];r.hostage=null;r.mysteryResolved=true;}
+ if(s.t>=2.48&&!s.flash){s.flash=true;s.flashUntil=s.t+.18;}if(s.t>=3.05&&!s.cleared){s.cleared=true;cars=[player,...cars.filter(c=>c.sv714Stock)];survShots=[];survFx=[];r.hostage=null;r.mysteryResolved=true;r.sv714Law={state:'pending',at:clock+7};}
  if(s.t>=5.6){s.phase='done';r.cool=2;r.thunder=0;notify('…');}return true;
 }
 function sv27Person(g,x,y,color='#857c6d'){g.save();g.translate(x,y);g.fillStyle='#1b2125a0';g.beginPath();g.ellipse(2,3,6,10,0,0,TAU);g.fill();g.fillStyle=color;g.strokeStyle='#222b30';g.lineWidth=1.2;g.beginPath();g.roundRect(-5,-5,10,12,3);g.fill();g.stroke();g.fillStyle='#dabda1';g.beginPath();g.arc(0,-7,4,0,TAU);g.fill();g.stroke();g.restore();}
@@ -168,8 +168,9 @@ function sv27DrawWorld(g){
  const s=m.mystery;if(!s||Math.hypot(s.x-view.cx,s.y-view.cy)>Math.hypot(view.w,view.h)/view.s+250)return;
  const key=Object.keys(VEHICLES).find(k=>VEHICLES[k].bodyClass==='van');for(const v of s.vans||[])sv27PaintCar(g,v.x,v.y,v.a,'#b6c3cf',key);
  const cleared=s.cleared||s.phase==='done';for(let i=0;i<(s.people||[]).length;i++){const p=s.people[i];if(cleared)sv712RedTrace(g,p,i);else sv27Person(g,p.x,p.y,p.color);}
- if(s.phase==='running'&&s.t>.5&&!cleared){const f=clamp((s.t-.5)/1,0,1),rx=s.x-650*(1-f),ry=s.y-420*(1-f);g.save();g.translate(rx,ry);g.rotate(.574);if(!s.landed){g.fillStyle='#f5a452';g.beginPath();g.moveTo(-13,-4);g.lineTo(-28,0);g.lineTo(-13,4);g.closePath();g.fill();}g.fillStyle='#a5afb2';g.fillRect(-13,-4,26,8);g.fillStyle='#dfe6db';g.beginPath();g.moveTo(13,-4);g.lineTo(21,0);g.lineTo(13,4);g.fill();g.restore();
- if(s.t>=2.2){const age=clamp((s.t-2.2)/.85,0,1);g.save();g.strokeStyle='#a5dfff';g.lineWidth=3;g.globalAlpha=1-age*.45;g.beginPath();for(let j=0;j<12;j++){const a=j*TAU/12+Math.sin(s.t*22+j)*.25;g.moveTo(s.x,s.y);for(let q=1;q<=5;q++){const l=q*38;g.lineTo(s.x+Math.cos(a)*l+Math.sin(q*8+j+s.t*30)*12,s.y+Math.sin(a)*l+Math.cos(q*7-j+s.t*23)*10);}}g.stroke();g.strokeStyle='#edfaff';g.lineWidth=1;g.stroke();g.restore();}}
+ if((s.phase==='running'&&s.t>.5)||s.landed){const f=clamp((s.t-.5)/1,0,1),rx=s.x-650*(1-f),ry=s.y-420*(1-f);g.save();g.translate(rx,ry);g.rotate(.574);if(!s.landed){g.fillStyle='#f5a452';g.beginPath();g.moveTo(-13,-4);g.lineTo(-28,0);g.lineTo(-13,4);g.closePath();g.fill();}g.fillStyle='#a5afb2';g.fillRect(-13,-4,s.landed?21:26,8);g.fillStyle='#dfe6db';g.beginPath();g.moveTo(8,-4);g.lineTo(s.landed?12:21,0);g.lineTo(8,4);g.fill();
+ if(s.landed){g.strokeStyle='#3d3832';g.lineWidth=2;g.beginPath();for(let j=0;j<7;j++){const a=j*TAU/7+.21;g.moveTo(12,0);for(let k=1;k<=4;k++){const d=k*(6+j%3*2);g.lineTo(12+Math.cos(a)*d+Math.sin(j*4+k)*4,Math.sin(a)*d+Math.cos(j*5+k)*4);}}g.stroke();if(!cleared&&Math.floor(s.t*7)%2===0){g.fillStyle='#ff3838';g.beginPath();g.arc(-7,0,3,0,TAU);g.fill();}}g.restore();
+ if(s.t>=2.35&&s.t<3.05&&!cleared){const age=clamp((s.t-2.2)/.85,0,1);g.save();g.strokeStyle='#a5dfff';g.lineWidth=3;g.globalAlpha=1-age*.45;g.beginPath();for(let j=0;j<12;j++){const a=j*TAU/12+Math.sin(s.t*22+j)*.25;g.moveTo(s.x,s.y);for(let q=1;q<=5;q++){const l=q*38;g.lineTo(s.x+Math.cos(a)*l+Math.sin(q*8+j+s.t*30)*12,s.y+Math.sin(a)*l+Math.cos(q*7-j+s.t*23)*10);}}g.stroke();g.strokeStyle='#edfaff';g.lineWidth=1;g.stroke();g.restore();}}
 }
 const sv27Pins=document.createElement('div');sv27Pins.id='sv27Pins';sv27Pins.innerHTML='<button id="sv27MapPin" hidden title="Дерево карт" aria-label="Дерево карт">▤</button><button id="sv27HostagePin" hidden title="Заложница" aria-label="Заложница">!</button>';document.body.append(sv27Pins);
 $('sv27MapPin').onclick=sv27OpenTree;$('sv27HostagePin').onclick=sv27HostageChoice;
@@ -187,4 +188,81 @@ function sv27Minimap(g,s,ox,oy){
  if(r.hostage?.target===r.id&&m.mystery?.phase==='waiting'){g.fillStyle='#f5d46c';g.beginPath();g.arc(ox+m.mystery.x*s,oy+m.mystery.y*s,5,0,TAU);g.fill();}
  if(m.hostage?.state==='choice'){g.fillStyle='#f5d46c';g.fillRect(ox+m.hostage.x*s-3,oy+m.hostage.y*s-3,6,6);}
  if(r.history?.completed.length>=3)for(const o of m.objects.filter(o=>o.type==='tunnel'&&svExplored(o.x,o.y))){const b=sv27Billboard(o);g.strokeStyle='#b1e8d3';g.strokeRect(ox+b.x*s-3,oy+b.y*s-3,6,6);}
+}
+function sv714Say(line,time=2500){notify(line,time);try{if(settings.soundEnabled&&'speechSynthesis'in window){const u=new SpeechSynthesisUtterance(line);u.lang='ru-RU';u.rate=.95;speechSynthesis.speak(u);}}catch{}}
+function sv714LawTick(r){
+ const e=r.sv714Law;if(!e||e.state==='done')return;
+ if(e.state==='pending'&&clock>=e.at&&!r.map.v34Highway&&!r.map.sv32Hunt){
+  const a=svRand(0,TAU),p=v33FindSpawn(player.x+Math.cos(a)*650,player.y+Math.sin(a)*650,VEHICLES.sedan,330);if(!p){e.at=clock+3;return;}
+  const c=makeCar(714,p.x,p.y,Math.atan2(player.y-p.y,player.x-p.x),'sedan');survEquip(c,true);svFactionEquip(c,'law',{home:p});c.sv714Law=true;c.ai.homeX=p.x;c.ai.homeY=p.y;c.alert=false;c.factionTarget=null;cars.push(c);e.state='hunting';e.car=c;e.map=r.id;notify('ЛАВ · ТЕБЯ ИЩУТ');
+ }
+ if(e.state==='hunting'&&e.car&&!e.car.alive){e.state='dialogue';e.step=0;e.at=clock+.7;}
+ if(e.state==='dialogue'&&clock>=e.at){const lines=['Лав: Ты не понял…','Ты: Что не понял? Что случилось с теми людьми?','Лав: Она и была оружием, её нельзя было…'];sv714Say(lines[e.step],e.step===1?4000:3000);e.at=clock+(e.step===1?4.2:3.3);if(++e.step===lines.length)e.state='done';}
+}
+function sv714LawEnter(r){
+ const e=r.sv714Law;if(e?.state!=='hunting'||!e.car?.alive||e.map===r.id||r.map.v34Highway||r.map.sv32Hunt)return;
+ const p=v33FindSpawn(player.x+500,player.y+300,e.car.spec,330);if(!p)return;
+ const old=r.maps[e.map];if(old)old.cars=old.cars.filter(c=>c!==e.car);Object.assign(e.car,{x:p.x,y:p.y,vx:0,vy:0,alert:false,factionTarget:null,seenAt:-999,sv32Gone:false,svFearTunnelId:null,sv32Scared:false});e.car.ai.homeX=p.x;e.car.ai.homeY=p.y;e.car.factionHome=p;delete e.car.v33Nav;cars.push(e.car);e.map=r.id;
+}
+
+// Used-car dealer: unique ordinary maps advance the trade timeline.
+function sv714TradePrepare(r,m){
+ if(m.id===SURV_RANGE||m.highwayRoute||m.v34Highway||m.sv32Hunt||!m.v34Vector)return;
+ r.sv714Visits??={};if(r.sv714Visits[m.id])return;
+ m.sv714Visit=r.sv714Visits[m.id]=r.sv714VisitNo=(r.sv714VisitNo||0)+1;
+ if(m.sv714Visit%10!==0)return;
+ const d=mapDims(m);let best=null;
+ for(const clearance of [250,175,110]){if(best)break;for(const road of m.roads){if(road.type!=='asphalt'||road.driveway||road.owner)continue;for(let j=1;j<road.p.length;j++){
+  const u=road.p[j-1],v=road.p[j],len=Math.hypot(v.x-u.x,v.y-u.y);if(len<200)continue;
+  const dx=(v.x-u.x)/len,dy=(v.y-u.y)/len;
+  for(let t=0.08;t<.96;t+=.06)for(const side of [-1,1]){
+   const q={x:u.x+(v.x-u.x)*t,y:u.y+(v.y-u.y)*t},nx=dy*side,ny=-dx*side,x=q.x+nx*(road.width/2+380),y=q.y+ny*(road.width/2+380);
+   if(x<380||y<380||x>d.w-380||y>d.h-380||v34RoadDist(m,x,y)<200)continue;
+   const a=Math.atan2(-nx,ny)+Math.PI; // local +y faces the road
+   const f={x:x-nx*210,y:y-ny*210};
+   if(m.objects.some(o=>(mapBuilding(o.type)||o.type==='tunnel')&&(Math.hypot(o.x-x,o.y-y)<sv711ObjectRadius(o)+clearance||Math.hypot(o.x-f.x,o.y-f.y)<sv711ObjectRadius(o)+Math.max(135,clearance-75))))continue;
+   const clutter=m.objects.filter(o=>Math.hypot(o.x-x,o.y-y)<310||Math.hypot(o.x-f.x,o.y-f.y)<230).length;
+   if(!best||clutter<best.clutter)best={x,y,a,q,f,clutter};
+  }
+ }}}
+ if(!best)return;const {x,y,a,q,f}=best,rot=(a*180/Math.PI+360)%360,local=(lx,ly)=>({x:x+Math.cos(a)*lx-Math.sin(a)*ly,y:y+Math.sin(a)*lx+Math.cos(a)*ly});
+ const o={id:'sv714-dealer-'+m.id,type:'bigGarage',role:'dealer',name:'Торговец подержанными машинами',x,y,rot,sv714Slots:[-112,0,112].map(lx=>({...local(lx,220),a:a+Math.PI/2}))};
+ m.objects=m.objects.filter(v=>mapBuilding(v.type)||v.type==='tunnel'||(Math.hypot(v.x-x,v.y-y)>245+sv711ObjectRadius(v)&&Math.hypot(v.x-f.x,v.y-f.y)>210+sv711ObjectRadius(v)));
+ m.objects.push(o);m.sv714Dealer=o;v34Road(m,[q,local(0,125)],150,'asphalt');m.roads.at(-1).owner=o.id;
+ v34Road(m,[local(-126,220),local(126,220)],176,'asphalt');m.roads.at(-1).owner=o.id;m.roads.at(-1).parking=true;
+ v34Raster(m);
+}
+function sv714TradeEnter(r,m,saved){
+ if(!saved&&m.sv714Dealer){const o=m.sv714Dealer,keys=Object.keys(VEHICLES).filter(k=>VEHICLES[k].bodyClass!=='special');o.sv714Slots.forEach((p,i)=>{
+  const f=svPick([null,null,'law','scav','snp','wander']),key=f?svFactionKey(f,keys,{home:p},i):svPick(keys);
+  const c=makeCar(760+i,p.x,p.y,p.a,key||svPick(keys));c.color=svPick(palette);survEquip(c,true);
+  if(f)svFactionEquip(c,f,{home:p},i);c.sv714Livery=c.faction??'none';c.faction=null;c.sv714Stock=o.id;c.storyParked=true;c.lightsOff=true;c.hp=Math.min(c.hp,svInt(65,100));c.sv32TireWear=svInt(65,100);c.sv714Fuel=survCapacity(c)*svRand(.35,.85);cars.push(c);
+ });}
+ if(saved||!m.sv714Visit)return;
+ for(const e of r.sv714Trades||[]){
+  if(e.state==='pending'&&m.sv714Visit>=e.due){
+   const c=e.car,p=v33FindSpawn(player.x+500,player.y+300,c.spec,330);
+   if(!p)continue;Object.assign(c,{id:800+e.serial,x:p.x,y:p.y,a:Math.atan2(player.y-p.y,player.x-p.x),vx:0,vy:0,alive:true,alert:false,faction:'scav',factionTarget:null,factionHome:p,sv714Former:e.serial,storyParked:false,lightsOff:false,lootDropped:false,sv32Gone:false,spawnShield:0});c.ai.homeX=p.x;c.ai.homeY=p.y;delete c.v33Nav;cars.push(c);e.state='roaming';e.map=m.id;e.wreckDue=m.sv714Visit+3;
+  }else if(e.state==='roaming'&&m.sv714Visit>=e.wreckDue){
+   if(!e.car.alive){e.state='done';continue;}const fuel=m.objects.find(o=>o.role==='fuel');if(!fuel)continue;
+   const c=e.car,b=sv25Shape(fuel),a=(fuel.rot||0)*Math.PI/180,p=v33FindSpawn(fuel.x+Math.cos(a)*(b.w+140),fuel.y+Math.sin(a)*(b.w+140),c.spec,100);
+   if(!p)continue;const old=r.maps[e.map];if(old)old.cars=old.cars.filter(v=>v!==c);Object.assign(c,{x:p.x,y:p.y,a,vx:0,vy:0,alive:false,hp:0,faction:null,lootDropped:true,sv714NoLoot:true,sv714Former:null,sv713FireUntil:0,lightsOff:true});cars.push(c);e.state='wreck';
+  }
+ }
+}
+function sv714TradeTick(r){for(const e of r.sv714Trades||[])if(e.state==='roaming'&&!e.car.alive)e.state='done';}
+function sv714TradeMenu(o){
+ csClear(o.name);csText('Обмен — $5. Деньги остаются у тебя, за вычетом $5. Оснащение и всё содержимое багажника остаются на каждой машине: ты отдаёшь свою машину со всем, что в ней есть, и получаешь выбранную со всем её содержимым.');
+ const stock=cars.filter(c=>c.sv714Stock===o.id);if(!stock.length)csText('Машины распроданы.');
+ for(const c of stock){const name=c.spec.model||c.spec.name||'Автомобиль';const parts=Object.entries(c.equipment).filter(([k,v])=>v&&!['tank','suspension','battery'].includes(k)).map(([k,v])=>survDef(v)?.name||v.id).join(', ');
+  csText(name+' · кузов '+Math.ceil(c.hp)+'% · багаж '+c.cargo.filter(Boolean).length+'/'+c.cargo.length+' · '+(parts||'стандартное оснащение'));
+  csButton('Обменять · '+name,()=>{csClear('Подтвердить обмен');csText('Ты отдаёшь нынешнюю машину вместе с установленным оснащением и всем багажом. Получаешь '+name+' с её оснащением и багажом. Стоимость $5.');csButton('Подтвердить · $5',()=>sv714Exchange(o,c));csButton('Отмена',()=>sv714TradeMenu(o));});
+ }
+}
+function sv714Exchange(o,c){
+ const r=customRun;if(r.money<5){notify('НЕДОСТАТОЧНО ДЕНЕГ');return false;}if(!cars.includes(c)||c.sv714Stock!==o.id)return false;
+ const old=player,serial=r.sv714TradeSerial=(r.sv714TradeSerial||0)+1,stats=old.stats,spawn=old.spawn;
+ old.sv714Fuel=r.fuel;old.tireType=r.tireType;old.sv32TireWear=r.tires;old.stats=freshStats();old.sv714Livery=old.sv714Livery??old.faction??'none';
+ (r.sv714Trades??=[]).push({serial,car:old,due:(r.sv714VisitNo||0)+3,state:'pending'});
+ r.money-=5;Object.assign(c,{id:0,stats,spawn,sv714Stock:null,storyParked:false,faction:null,lightsOff:old.lightsOff,vx:0,vy:0,alert:false,spawnShield:0,customGrip:1});player=c;cars=[c,...cars.filter(v=>v!==old&&v!==c)];r.fuel=c.sv714Fuel;r.tireType=c.tireType||'normal';r.tires=c.sv32TireWear||100;r.serviceLock=o.id;survClearFire();closeCustomService();updateCamera(1,true);updateHUD();notify('МАШИНА ОБМЕНЯНА');return true;
 }

@@ -157,7 +157,7 @@ function svRender(){
 }
 function survService(o){
  const r=customRun,role=o.role;csClear(o.name||MAP_ROLES[role]);
- if(role==='events'&&r.root===SURV_RANGE){sv713EventMenu(r);return;}if(role==='meteo'&&r.root===SURV_RANGE){sv79WeatherMenu(r);return;}
+ if(role==='dealer'){sv714TradeMenu(o);return;}if(role==='events'&&r.root===SURV_RANGE){sv713EventMenu(r);return;}if(role==='meteo'&&r.root===SURV_RANGE){sv79WeatherMenu(r);return;}
  if(role==='fuel'){csPercent('Заправить бак',v=>r.fuel=Math.min(survCapacity(player),r.fuel+survCapacity(player)*v/100));if(player.cargo.some(i=>i?.id==='can'))csPercent('Заправить канистру',v=>{const i=player.cargo.find(i=>i?.id==='can');i.fuel=Math.min(20,i.fuel+20*v/100);});else csText('Канистру можно взять в магазине.');csPercent('Ремонт',customRepair);csText('Шины: '+svTireName(r.tireType));for(const [k,n] of Object.entries(SV_TIRES))csButton(n,()=>{if(player.equipment?.wheels?.id==='bigfootWheels'){notify('НОГИ БИГФУТА НЕ ЗАМЕНЯЮТСЯ');return;}r.tireType=k;r.tires=player.sv32TireWear=100;player.sv32Puncture=null;player.sv32SpareUsed=false;showCustomService();});}
  else if(role==='shop'||role==='garage'){csButton(role==='shop'?'Открыть магазин':'Установка деталей',()=>{v34Slot=null;svSource='catalog';svFilter='all';svPage='equipment';svTargetKind=role;svCar=0;svSelected=null;svCaptureBaseline();svRender();});if(role==='garage'){for(const k of ['warehouse','arsenal'])csButton(k==='warehouse'?'Склад':'Арсенал',()=>{v34Slot=null;svSource=k;svPage='equipment';svTargetKind=role;svCar=0;svSelected=null;svCaptureBaseline();svRender();});csPercent('Ремонт',customRepair);csButton('Лечь спать · 6 часов',()=>{r.hour=(r.hour+6)%24;showCustomService();});csButton('Заправить из канистры',()=>{const i=player.cargo.find(i=>i?.id==='can');if(i){let n=Math.min(i.fuel,survCapacity(player)-r.fuel);i.fuel-=n;r.fuel+=n;}showCustomService();});}}
  else if(role==='hospital')csPercent('Ремонт',customRepair);else csText('Здание · '+MAP_ROLES[role]);
@@ -167,7 +167,7 @@ function svBegin(id,editor=false){survivalEnsureMaps();svSelected=null;svTargetK
 updateMatchHint();
 
 
-function sv713EventMenu(r){
+function sv713EventMenu(r){if(r.id===SURV_RANGE)csButton('Проверить прокол колеса',()=>{r.sv714NailTest=true;closeCustomService();});
  csText('Запуск отдельного испытания. Назад — через входной тоннель, где он доступен.');
  const load=(kind)=>{const from=r.id,depth=9000+(++r.sv713EventSerial|| (r.sv713EventSerial=1));let id;
   if(kind==='hunt')id=sv32Jungle(from);
