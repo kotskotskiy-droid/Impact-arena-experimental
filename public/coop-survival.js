@@ -1,7 +1,7 @@
 'use strict';
 // First multiplayer survival milestone. Host owns simulation and transactions.
 // Story scripts and standard shop UI remain solo-only until their RPCs are ported.
-const CSV_GUEST=1000,CSV_CHUNK=10000,CSV_MAX_MAP=1000000,CSV_STATE_RATE=10;
+const CSV_GUEST=1000,CSV_CHUNK=10000,CSV_MAX_MAP=1000000,CSV_STATE_RATE=10,CSV_MOTION_RATE=30;
 const csvLoad=sv711Loading;
 function coopSurvActive(){return coopActive()&&coop.kind==='survival';}
 function csvHumans(){return [cars.find(c=>c.coopSlot===0),cars.find(c=>c.coopSlot===1)];}
@@ -20,7 +20,7 @@ function csvFindSpot(c,x,y,min=90){
 }
 function csvPlace(c,p){const q=csvFindSpot(c,p.x,p.y);Object.assign(c,{x:q.x,y:q.y,a:p.a,vx:0,vy:0,yawRate:0,mudSink:0,sv29Stuck:false,spawn:{...q,a:p.a},spawnShield:3});}
 function coopSurvStart(s){
- s.epoch=1;s.accounts=[];s.targets=new Map();s.lastSeq=-1;s.seq=0;s.svLastInput={ctrl:coopIdle(),fire:false,slot:'left'};s.svInputAt=0;s.lastStateSend=0;s.mapTx=null;s.mapRx=null;s.lastWorld=0;s.actionSeq=0;s.lastAction=0;s.svLastMaps=0;s.weatherSaved=settings.survWeather;
+ s.epoch=1;s.accounts=[];s.targets=new Map();s.lastSeq=-1;s.seq=0;s.svLastInput={ctrl:coopIdle(),fire:false,slot:'left'};s.svInputAt=0;s.lastStateSend=0;s.mapTx=null;s.mapRx=null;s.lastWorld=0;s.actionSeq=0;s.lastAction=0;s.svLastMaps=0;csvResetMotion(s);s.weatherSaved=settings.survWeather;
  csvLoading(s,'СИНХРОНИЗАЦИЯ ТЕРРИТОРИИ…');if(s.slot!==0)return;
  survivalEnsureMaps();svHeroPending=null;startCustomTest(SURV_CITY,true,false);customRun.sv717.blocked=true;customRun.sv717.checkpoint=null;customRun.sv717.revive=false;csvLoading(s,'ПЕРЕДАЧА КАРТЫ НАПАРНИКУ…');
  csvStarter(player,0);const p=s.profiles[1],c=makeCar(CSV_GUEST,player.x,player.y,player.a,p.model);c.color=p.color;c.suspension=coopNumber(p.suspension,0,1,.5);survEquip(c);csvStarter(c,1);csvPlace(c,player);cars.push(c);s.accounts=[csvAccount(player),csvAccount(c)];csvApplyLocal(s);csvSendMap(s);
@@ -50,16 +50,63 @@ function csvMakeRemote(p){const c=makeCar(p.id,p.x,p.y,p.a,p.spec?.key);Object.a
 function csvInstall(s,data){
  if(!data?.map||!Array.isArray(data.map.cells)||!Array.isArray(data.map.objects)||!Array.isArray(data.cars)||data.cars.length>64||!Array.isArray(data.accounts)||data.accounts.length!==2)throw Error('Неверная карта');
  const m=data.map;customRun={root:data.env.root||SURV_CITY,survival:true,editor:false,id:m.id,map:m,generated:{},zoneCache:{[m.id]:m},maps:{},collected:new Set(),seenCars:new Map(),discovered:{[m.id]:new Set()},history:{nodes:{},edges:[],completed:[]},inventory:[],parts:[],warehouse:[],arsenal:[],cool:2,sv717:{phase:'idle',blocked:true},sv711Dust:[],sv32Flares:[],heroTrail:[],tireType:'normal',...data.env};
- s.netWeather=data.env.weather;matchMode='custom';testMode=false;rallyActive=false;highway=null;sportBall=null;bombState=null;particles=[];skids=[];looseParts=[];survShots=[];survFx=[];shake=0;hitBadges=[];clock=data.clock;pickups=data.pickups||[];cars=data.cars.map(csvMakeRemote);player=cars.find(c=>c.coopSlot===s.slot);if(!player)throw Error('Нет машины гостя');s.accounts=data.accounts;s.targets=new Map();s.lastSeq=-1;s.lastWorld=0;csvApplyLocal(s);csvApplyLoot(data.loot);csvPaintMap(m);sv32LightCache.stamp=-1;csvSnow(data.env.snow);svReveal();updateCamera(1,true);updateHUD();
+ s.netWeather=data.env.weather;matchMode='custom';testMode=false;rallyActive=false;highway=null;sportBall=null;bombState=null;particles=[];skids=[];looseParts=[];survShots=[];survFx=[];shake=0;hitBadges=[];clock=data.clock;pickups=data.pickups||[];cars=data.cars.map(csvMakeRemote);player=cars.find(c=>c.coopSlot===s.slot);if(!player)throw Error('Нет машины гостя');s.accounts=data.accounts;s.targets=new Map();s.lastSeq=-1;s.lastWorld=0;csvResetMotion(s);csvApplyLocal(s);csvApplyLoot(data.loot);csvPaintMap(m);sv32LightCache.stamp=-1;csvSnow(data.env.snow);svReveal();updateCamera(1,true);updateHUD();
 }
 function csvSnow(d){const r=customRun;if(!d){r.sv79Snow=null;return;}const old=r.sv79Snow;if(!old||old.stage!==d.stage||old.angle!==d.angle||old.map!==r.map){const wind=r.sv29Wind;r.sv29Wind={...wind,a:d.angle};r.sv79Snow={...d,map:r.map};sv79SnowRebuild(r,r.sv79Snow);r.sv29Wind=wind;}else{old.elapsed=d.elapsed;old.hour=d.hour;}}
 function csvApplyLoot(rows){survLoot=(rows||[]).map(p=>({csvId:p.id,x:p.x,y:p.y,car:cars.find(c=>c.id===p.carId),items:p.items||[],cash:0}));}
 function csvApplyLocal(s){const a=s.accounts[s.slot];if(!a||!customRun)return;customRun.fuel=a.fuel;customRun.money=a.money;customRun.tires=a.tires;customRun.sv29Push=a.push||null;}
-function csvApplyState(s,m){
- if(s.loading||m.epoch!==s.epoch||!Number.isInteger(m.seq)||m.seq<=s.lastSeq||!Array.isArray(m.cars)||!Array.isArray(m.accounts))return;
- s.lastSeq=m.seq;s.lastWorld=coopNow();clock=m.clock;const prevBy=new Map(cars.map(c=>[c.id,c]));cars=m.cars.map(p=>{let c=prevBy.get(p.id);if(!c)return csvMakeRemote(p);const old={x:c.x,y:c.y,a:c.a,vx:c.vx,vy:c.vy};Object.assign(c,p);if(Math.hypot(old.x-p.x,old.y-p.y)<280&&c.alive)Object.assign(c,old);return c;});player=cars.find(c=>c.coopSlot===s.slot);s.targets=new Map(m.cars.map(p=>[p.id,p]));s.accounts=m.accounts;Object.assign(customRun,m.env);s.netWeather=m.env.weather;csvSnow(m.env.snow);csvApplyLocal(s);csvApplyLoot(m.loot);survShots=(m.shots||[]).map(p=>({...p,c:cars.find(c=>c.id===p.car)}));survFx=m.fx||[];pickups=m.pickups||[];csvStatus(s);
+// Fast, small movement samples; inventory and body data change much less often.
+const CSV_MOTION_FIELDS=['x','y','a','vx','vy','yawRate','roll','pitch','steerAngle','rpm','throttle','brakeLights','gear','hp','flash','slip','wheelSpin','spawnShield','redline','frontSlip','rearSlip','boost','sv32TireWear','sv29Temp'];
+const CSV_MOTION_PREC=[10,10,1000,10,10,1000,1000,1000,1000,1,100,100,1,10,100,100,100,100,1,100,100,10,100,10];
+function csvResetMotion(s){s.motionSeq=0;s.motionLast=-1;s.motionHistory=[];s.motionCursor=null;s.motionFrameAt=null;s.motionAt=0;s.motionJitter=0;s.motionPackets=0;s.motionGaps=0;s.motionDelay=.055;s.metaHashes=new Map();s.metaFullAt=-Infinity;s.lastStateSend=-Infinity;s.lastMotionSend=-Infinity;s.inputHash=null;s.lastInputSend=-Infinity;s.motionExtrapolated=0;s.lastRenderGap=0;s.lastRevealAt=-Infinity;s.lastHudAt=-Infinity;}
+function csvMotionRows(){return cars.map(c=>[c.id,...CSV_MOTION_FIELDS.map((k,i)=>Number.isFinite(c[k])?Math.round(c[k]*CSV_MOTION_PREC[i])/CSV_MOTION_PREC[i]:typeof c[k]==='boolean'?+c[k]:k==='sv32TireWear'?100:0),c.alive?1:0]);}
+function csvMotionSend(s){
+ const m={t:'sv.motion',epoch:s.epoch,n:++s.motionSeq,time:Math.round(clock*1000)/1000,rows:csvMotionRows()};
+ coopSend(s,m);
 }
-function csvState(s){const m={t:'sv.state',epoch:s.epoch,seq:++s.seq,clock,env:csvRuntime(s),accounts:s.accounts,cars:cars.map(c=>csvCar(c)),loot:csvLootData(),pickups:pickups.map(p=>({...p,life:1e9})),shots:survShots.slice(-90).map(p=>({type:p.type,x:p.x,y:p.y,a:p.a,v:p.v,life:p.life,travel:p.travel||0,pellet:p.pellet,car:p.c?.id})),fx:survFx.slice(-40).map(({owner,...p})=>p)};const data=JSON.stringify(csvJson(m));if(data.length>180000){coopRecord(s,'survival.state.oversize',{bytes:data.length});return;}if(data.length<=CSV_CHUNK){coopSend(s,JSON.parse(data));return;}const n=Math.ceil(data.length/CSV_CHUNK);for(let i=0;i<n;i++){if(!coopSend(s,{t:'sv.state.part',epoch:s.epoch,seq:m.seq,n,i,data:data.slice(i*CSV_CHUNK,(i+1)*CSV_CHUNK)}))break;}}
+function csvReceiveMotion(s,m){
+ if(s.loading||!Number.isInteger(m.n)||m.n<=s.motionLast||!Number.isFinite(m.time)||!Array.isArray(m.rows)||m.rows.length>64)return;
+ const rows=new Map();for(const r of m.rows){if(!Array.isArray(r)||r.length!==CSV_MOTION_FIELDS.length+2||!r.every(Number.isFinite))return;rows.set(r[0],r);}
+ const h=s.motionHistory,now=coopNow(),last=h.at(-1);if(last&&m.time<last.time)return;
+ if(last&&m.time===last.time){s.motionLast=m.n;return;} // Host may send twice between physics ticks.
+ if(last){const jitter=Math.abs((now-last.at)/1000-(m.time-last.time));s.motionJitter=lerp(s.motionJitter,Math.min(.25,jitter),.12);s.motionGaps+=Math.max(0,m.n-s.motionLast-1);}
+ s.motionLast=m.n;s.motionAt=now;s.lastWorld=now;s.motionPackets++;h.push({time:m.time,at:now,rows});while(h.length>12)h.shift();
+}
+function csvRenderMotion(s){
+ const h=s.motionHistory;if(s.loading||!h?.length)return;const now=coopNow(),last=h.at(-1),first=h[0];
+ const dt=s.motionFrameAt==null?0:clamp((now-s.motionFrameAt)/1000,0,.1);if(s.motionFrameAt===now)return;s.motionFrameAt=now;
+ s.lastRenderGap=Math.max(s.lastRenderGap||0,dt*1000);
+ // Keep a short adaptive buffer and move the rendering clock continuously.
+ // Never reset extrapolation time at every packet: that caused the sawtooth.
+ s.motionDelay=clamp(.05+s.motionJitter*2,.05,.115);
+ const desired=last.time+Math.min(.1,Math.max(0,(now-last.at)/1000))-s.motionDelay;
+ if(s.motionCursor==null||desired-s.motionCursor>.3)s.motionCursor=Math.max(first.time,desired);
+ else s.motionCursor=Math.max(s.motionCursor,Math.min(last.time+.06,s.motionCursor+dt*clamp(1+(desired-s.motionCursor)*5,.65,1.3)));
+ const t=s.motionCursor;clock=t;let left=first,right=first;
+ for(let i=1;i<h.length;i++){right=h[i];if(right.time>=t)break;left=right;}
+ if(t>=last.time){left=right=last;}else if(t<=first.time){left=right=first;}
+ const span=right.time-left.time,f=span>0?clamp((t-left.time)/span,0,1):0,extra=right===last&&t>last.time?clamp(t-last.time,0,.06):0;
+ if(extra>0)s.motionExtrapolated++;
+ for(const c of cars){let p=left.rows.get(c.id)||right.rows.get(c.id),q=right.rows.get(c.id)||p;if(!p||!q)continue;const discontinuity=Math.hypot(q[1]-p[1],q[2]-p[2])>250||(!p.at(-1)&&q.at(-1));if(discontinuity){p=q=t>=right.time?q:p;}
+  for(let i=0;i<CSV_MOTION_FIELDS.length;i++){const k=CSV_MOTION_FIELDS[i],a=p[i+1],b=q[i+1];if(k==='a')c.a=a+angleDiff(b,a)*f+(extra?q[6]*extra:0);else if(k==='gear'||k==='hp'||k==='flash'||k==='spawnShield')c[k]=q[i+1];else c[k]=lerp(a,b,f);}
+  if(extra){c.x+=q[4]*extra;c.y+=q[5]*extra;}c.alive=!!q.at(-1);
+ }
+}
+function csvCarMeta(c){const p=csvCar(c);for(const k of [...CSV_MOTION_FIELDS,'redline','frontSlip','rearSlip','boost','boosting','sv32TireWear','sv29Temp'])delete p[k];return p;}
+function csvApplyState(s,m){
+ if(s.loading||m.epoch!==s.epoch||!Number.isInteger(m.seq)||m.seq<=s.lastSeq||!Array.isArray(m.cars)||!Array.isArray(m.ids)||!Array.isArray(m.accounts))return;
+ s.lastSeq=m.seq;s.lastWorld=coopNow();if(s.motionCursor==null)clock=m.clock;const prevBy=new Map(cars.map(c=>[c.id,c]));
+ for(const p of m.cars){const c=prevBy.get(p.id);if(!c||c.spec?.key!==p.spec?.key||!c.alive&&p.alive){prevBy.set(p.id,csvMakeRemote(p));for(const sample of s.motionHistory)sample.rows.delete(p.id);continue;}const old={};for(const k of CSV_MOTION_FIELDS)if(k in c)old[k]=c[k];Object.assign(c,p,old);}
+ cars=m.ids.map(id=>prevBy.get(id)).filter(Boolean);player=cars.find(c=>c.coopSlot===s.slot);s.accounts=m.accounts;Object.assign(customRun,m.env);s.netWeather=m.env.weather;csvSnow(m.env.snow);csvApplyLocal(s);csvApplyLoot(m.loot);survShots=(m.shots||[]).map(p=>({...p,c:cars.find(c=>c.id===p.car)}));survFx=m.fx||[];pickups=m.pickups||[];csvStatus(s);
+}
+function csvState(s){
+ const now=coopNow(),full=now-s.metaFullAt>=2000,next=new Map(),changes=[];
+ for(const c of cars){const p=csvCarMeta(c),hash=JSON.stringify(csvJson(p));next.set(c.id,hash);if(full||s.metaHashes.get(c.id)!==hash)changes.push({...p,x:c.x,y:c.y,a:c.a,vx:c.vx,vy:c.vy,hp:c.hp});}
+ const m={t:'sv.state',epoch:s.epoch,seq:++s.seq,clock,env:csvRuntime(s),accounts:s.accounts,ids:cars.map(c=>c.id),cars:changes,loot:csvLootData(),pickups:pickups.map(p=>({...p,life:1e9})),shots:survShots.slice(-90).map(p=>({type:p.type,x:p.x,y:p.y,a:p.a,v:p.v,life:p.life,travel:p.travel||0,pellet:p.pellet,car:p.c?.id})),fx:survFx.slice(-40).map(({owner,...p})=>p)};
+ const data=JSON.stringify(csvJson(m));if(data.length>180000){coopRecord(s,'survival.state.oversize',{bytes:data.length});return;}
+ let sent=true;if(data.length<=CSV_CHUNK)sent=coopSend(s,JSON.parse(data));else{const n=Math.ceil(data.length/CSV_CHUNK);for(let i=0;i<n;i++)if(!coopSend(s,{t:'sv.state.part',epoch:s.epoch,seq:m.seq,n,i,data:data.slice(i*CSV_CHUNK,(i+1)*CSV_CHUNK)})){sent=false;break;}}
+ if(sent){s.metaHashes=next;if(full)s.metaFullAt=now;}
+}
 function csvLocalInput(){const active=state==='playing'&&!document.hidden&&player?.alive;return {ctrl:active?coopControls(mergedInput()):coopIdle(),fire:!!(active&&(input.boost||survFirePad)),slot:player?.equipment?survActiveSlot():'left',auto:!!settings.survAutoFire,lightsOff:!!player?.lightsOff,highBeam:!!player?.highBeam};}
 function coopSurvFireHeld(c,slot,target){const f=c.coopSlot===0?csvLocalInput():coopNow()-coop.svInputAt<400?coop.svLastInput:null;return !!(f&&slot===f.slot&&(f.fire||f.auto&&target));}
 function csvControl(s,c){return c.coopSlot===0?csvLocalInput().ctrl:coopNow()-s.svInputAt<400?{...s.svLastInput.ctrl}:coopIdle();}
@@ -77,7 +124,7 @@ function csvTunnelTick(s){
  const live=humans.filter(c=>c.alive);if(!live.length)return;const id=s.accounts[live[0].coopSlot].waiting;if(id&&live.every(c=>s.accounts[c.coopSlot].waiting===id)){const o=customRun.map.objects.find(o=>o.id===id);if(o){s.transit=o.target;csvLoading(s,'ЗАГРУЗКА СЛЕДУЮЩЕЙ ТЕРРИТОРИИ…');}}
 }
 function csvTransit(s,to){
- const old=customRun.id,g=csvHumans()[1];s.epoch++;s.seq=0;s.lastSeq=-1;s.stateRx=null;for(const a of s.accounts){a.waiting=null;a.push=null;}
+ const old=customRun.id,g=csvHumans()[1];s.epoch++;s.seq=0;s.lastSeq=-1;s.stateRx=null;csvResetMotion(s);for(const a of s.accounts){a.waiting=null;a.push=null;}
  if(!customLoadMap(to,old))throw Error('Карта перехода не найдена');svAdvanceHour(customRun,1);customRun.sv717.checkpoint=null;
  cars=cars.filter(c=>c.id!==CSV_GUEST);csvPlace(g,player);cars.push(g);for(const o of customRun.map.objects)if(o.type==='tunnel'&&o.target===old)o.v34Locked=true;
  delete customRun.maps[old];delete customRun.generated[old];delete customRun.zoneCache[old];delete customRun.discovered[old];customRun.cool=3;csvParkRevives(s);csvApplyLocal(s);csvSendMap(s);coopRecord(s,'survival.transition',{from:old,to,epoch:s.epoch});
@@ -104,7 +151,7 @@ function csvRequest(action){const s=coop;if(!coopSurvActive())return;if(s.slot==
 function csvOpen(source,loot){if(!player?.alive)return;if(source==='loot'&&!loot)loot=survNearestLoot();if(source==='loot'&&!loot)return;customServiceObject=null;customServiceOpen=true;customService.hidden=false;state='custom-service';clearInput();survClearFire();csClear(source==='loot'?'ОБЩАЯ ДОБЫЧА':'БАГАЖ · КООП');const items=source==='loot'?loot.items:player.cargo;items.forEach((item,i)=>{if(!item)return;if(source==='loot')csButton('Взять · '+svItemText(item),()=>csvRequest({kind:'loot',id:loot.csvId,index:i}));else{csButton('Выбросить · '+svItemText(item),()=>csvRequest({kind:'drop',index:i}));if(item.id==='repairkit')csButton('Использовать ремкомплект',()=>csvRequest({kind:'repair',index:i}));if(svIsWeapon(item)&&!player.equipment.left)csButton('Установить на левое крыло',()=>csvRequest({kind:'equip',index:i}));}});}
 function coopSurvNetwork(s,now){
  if(s.loading){if(now-s.loadingAt>45000){coopFail(s,'Карта не синхронизировалась за 45 секунд. Скачай журнал.');return;}if(s.slot===0){if(s.transit){const to=s.transit;s.transit=null;try{csvTransit(s,to);}catch(e){coopFrameError(s,'map.transition',e);coopFail(s,'Ошибка перехода: '+e.message);return;}}csvSendParts(s);}return;}
- if(s.slot===0){if(now-s.lastStateSend>=1000/CSV_STATE_RATE){s.lastStateSend=now;csvState(s);}}else coopSend(s,{t:'sv.input',epoch:s.epoch,input:csvLocalInput()});
+ if(s.slot===0){if(now-s.lastStateSend>=1000/CSV_STATE_RATE-8){s.lastStateSend=now;csvState(s);}if(now-s.lastMotionSend>=1000/CSV_MOTION_RATE-5){s.lastMotionSend=now;csvMotionSend(s);}}else{const f=csvLocalInput(),hash=JSON.stringify(f);if(hash!==s.inputHash||now-s.lastInputSend>=95){if(coopSend(s,{t:'sv.input',epoch:s.epoch,input:f})){s.inputHash=hash;s.lastInputSend=now;}}}
 }
 function coopSurvReceive(s,m){
  if(!m.t.startsWith('sv.'))return false;try{
@@ -114,6 +161,7 @@ function coopSurvReceive(s,m){
  if(m.t==='sv.map.end'&&s.slot===1&&s.mapRx){const rx=s.mapRx;if(rx.parts.includes(null))throw Error('Не все части карты получены');const raw=rx.parts.join('');if(csvHash(raw)!==rx.hash||rx.hash!==m.hash)throw Error('Контрольная сумма карты не совпала');csvInstall(s,JSON.parse(raw));s.mapRx=null;csvMsg(s,'map.ready',{hash:rx.hash});return true;}
  if(m.t==='sv.map.ready'&&s.slot===0&&s.mapTx?.ended&&m.hash===s.mapTx.hash){s.mapTx=null;csvMsg(s,'go');csvRelease(s);return true;}
  if(m.t==='sv.go'&&s.slot===1&&customRun?.map&&!s.mapRx){csvRelease(s);return true;}
+ if(m.t==='sv.motion'&&s.slot===1){csvReceiveMotion(s,m);return true;}
  if(m.t==='sv.state'&&s.slot===1){csvApplyState(s,m);return true;}
  if(m.t==='sv.state.part'&&s.slot===1&&!s.loading&&Number.isInteger(m.seq)&&m.seq>s.lastSeq&&Number.isInteger(m.n)&&m.n>0&&m.n<=18&&Number.isInteger(m.i)&&m.i>=0&&m.i<m.n&&typeof m.data==='string'&&m.data.length<=CSV_CHUNK){if(!s.stateRx||s.stateRx.seq<m.seq)s.stateRx={seq:m.seq,parts:Array(m.n).fill(null)};const q=s.stateRx;if(q.seq!==m.seq||q.parts.length!==m.n)return true;q.parts[m.i]=m.data;if(!q.parts.includes(null)){csvApplyState(s,JSON.parse(q.parts.join('')));s.stateRx=null;}return true;}
  if(m.t==='sv.input'&&s.slot===0&&!s.loading){const f=m.input;s.svLastInput={ctrl:coopControls(f?.ctrl),fire:f?.fire===true,auto:f?.auto===true,slot:['left','right','roof','window','trunkWeapon'].includes(f?.slot)?f.slot:'left'};const guest=csvHumans()[1];if(guest){guest.lightsOff=f?.lightsOff===true;guest.highBeam=f?.highBeam===true;}s.svInputAt=coopNow();return true;}
@@ -122,7 +170,7 @@ function coopSurvReceive(s,m){
  }catch(e){coopFrameError(s,'survival.packet',e);coopFail(s,'Ошибка синхронизации выживания: '+e.message);}return true;
 }
 function coopSurvTick(s,dt){if(s.loading)return;if(s.slot===0){const start=coopNow();csvTickHost(s,dt);s.physMS+=coopNow()-start;s.steps++;return;}
- const f=1-Math.exp(-dt*18),age=Math.min(.12,Math.max(0,(coopNow()-s.lastWorld)/1000));for(const c of cars){const p=s.targets.get(c.id);if(!p)continue;c.x=lerp(c.x,p.x+p.vx*age,f);c.y=lerp(c.y,p.y+p.vy*age,f);c.a+=angleDiff(p.a,c.a)*f;c.vx=lerp(c.vx,p.vx,f);c.vy=lerp(c.vy,p.vy,f);}svReveal();updateDebris(dt);updateHUD();}
+ csvRenderMotion(s);if(clock-(s.lastRevealAt??-Infinity)>.12){s.lastRevealAt=clock;svReveal();}updateDebris(dt);if(clock-(s.lastHudAt??-Infinity)>.10){s.lastHudAt=clock;updateHUD();}}
 function coopSurvCleanup(s){csvLoad.hidden=true;$('csvStatus').hidden=$('csvRevive').hidden=$('csvExit').hidden=$('csvFuel').hidden=true;customServiceOpen=false;customService.hidden=true;customRun=null;survLoot=[];survShots=[];survFx=[];matchMode='annihilation';document.body.classList.remove('survival-mode');}
 const csvOldOpen=svOpen;svOpen=function(source,loot=null){if(coopSurvActive())return csvOpen(source,loot);return csvOldOpen(source,loot);};
 const csvOldWeather=svWeather;svWeather=function(){return coopSurvActive()&&coop.slot===1&&coop.netWeather?coop.netWeather:csvOldWeather();};
