@@ -82,6 +82,7 @@ function svFactionEquip(c,f,z,i=0){
  if(iaGameRand()<.45){c.equipment.window=survItem(svPick(['pistol','sawn']));const i=c.cargo.indexOf(null);if(i>=0)c.cargo[i]=survItem(survDef(c.equipment.window).ammo);}survApplySpec(c);
 }
 function svHostile(c,v){
+ if(typeof coopSurvActive==='function'&&coopSurvActive()&&(c.coopHuman||v.coopHuman)){if(c===v||!v.alive||c.sv714Stock||v.sv714Stock||c.coopHuman&&v.coopHuman)return false;const other=c.coopHuman?v:c;return other.faction!=='wander'||!!other.provoked;}
  if(svHeroTruce(c,v)||c===v||c.sv714Stock||v.sv714Stock||!v.alive||v.tankerStopped||v.tankerEscaped||v.sv32Gone)return false;if(c.bossTank||v.bossTank||c.tanker||v.tanker)return true;if(!c.faction&&!v.faction)return c===player||v===player;
  if(c===player)return v.faction!=='wander'||v.provoked;
  if(v===player)return c.faction!=='wander'||c.provoked;
@@ -182,6 +183,7 @@ function svEnsureRackCarrier(m){
  m.zones.push({id:'wander-rack-'+match[1],faction:'wander',x:best.x-45,y:best.y-45,w:90,h:90,count:1,strength:1,vision:440,home:best,rackCarrier:true});return m;
 }
 function svPrepareMap(m){
+ if(typeof coopSurvActive==='function'&&coopSurvActive()&&m.id!==SURV_CITY&&m.id!==SURV_RANGE)return svFactionZones(m);
  if(m.sv32Hunt||m.highwayRoute)return m;if(m.desert)return svEnsureRackCarrier(svFactionZones(m));if(m.id===SURV_RANGE){sv32Canopies(m);return m;}
  // Preserve hand-made encounter zones; first settlement exits into generated territory.
  if(m.id===SURV_CITY){m=meClone(m.sv716Starter?m:survivalCreateMap(false));return m;}

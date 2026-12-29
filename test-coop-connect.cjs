@@ -23,6 +23,6 @@ B.run("coop={code:'FAIL12',slot:1,attemptAt:coopNow(),attempted:'now',events:[],
 const log=JSON.parse(B.store.get('impact-coop-logs-v1'))[0];
 assert.equal(log.started,null);assert.equal(log.phase,'ice');assert.equal(log.events[0].event,'ice.candidate');assert.equal(log.events.at(-1).event,'attempt.end');
 assert.equal(B.run("coopCandidateSummary('a=candidate:1 1 udp 123 192.168.1.3 123 typ host\\r\\na=candidate:2 1 udp 111 12.12.12.12 34 typ srflx').srflx"),1);
-assert.equal(B.run("coopParseSdp(JSON.stringify({v:3,room:'ABC123',type:'offer',sdp:'v=0\\r\\n'}),'offer').room"),'ABC123');
+assert.equal(B.run("coopParseSdp(JSON.stringify({v:4,room:'ABC123',type:'offer',sdp:'v=0\\r\\n'}),'offer').room"),'ABC123');
 assert.throws(()=>B.run("coopParseSdp(JSON.stringify({v:1,room:'ABC123',type:'offer',sdp:'v=0'}),'offer')"));
 console.log('PASS channel already open, JSON handshake with setup before hello, explicit start, authority agreement, successful/failed attempt logs, SDP candidate summary and manual version validation');
