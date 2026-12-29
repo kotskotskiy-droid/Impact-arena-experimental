@@ -1,31 +1,50 @@
 'use strict';
 // Cemetery quest and unique headlights. The grave map is not part of normal progression.
 const SV717_GRAVE='sv-grave-night',SV717_COOLDOWN='impact-night-grave-cooldown';
+const SV718_Z_SCALE=1.2,SV718_TRACK_CAP=160,SV718_BURST_CAP=24,SV718_TRAIL_LIFE=12;
 si('darkEyes','Глаза в темноте','parts',['headlights'],'Брут +30% · красные контуры скрытых врагов ночью · снять только днём · гаснут при 10% HP',{rare:true});
 function sv717Start(r){r.sv717={rolled:[],reward:false,revive:false,phase:'idle'};if(r.root===SURV_RANGE)return;try{const n=Math.max(0,Number(localStorage.getItem(SV717_COOLDOWN))||0);r.sv717.blocked=n>0;if(n)localStorage.setItem(SV717_COOLDOWN,String(n-1));}catch{}}
 function sv717Clone(v,seen=new Map()){if(!v||typeof v!=='object')return v;if(seen.has(v))return seen.get(v);if(v instanceof Set){const n=new Set();seen.set(v,n);for(const x of v)n.add(sv717Clone(x,seen));return n;}if(v instanceof Map){const n=new Map();seen.set(v,n);for(const [k,x] of v)n.set(sv717Clone(k,seen),sv717Clone(x,seen));return n;}const n=Array.isArray(v)?[]:{};seen.set(v,n);for(const k of Object.keys(v)){if(['_v34RoadIdx','v33Nav','sv29Terrain'].includes(k))continue;n[k]=sv717Clone(v[k],seen);}return n;}
 const SV717_RES=['fuel','money','tires','tireType','canister','inventory','warehouse','arsenal','parts','hour','weather','nextWeather','weatherTimer','wetness','svNightNumber','sv29Wind','sv32Flares','collected','discovered','seenCars','sv714Law','sv714Trades','hostage','forecaster'];
-function sv717Checkpoint(r){if(!r.sv717||r.map?.sv717Grave||r.sv717.suppress)return;const res={};for(const k of SV717_RES)res[k]=r[k];r.sv717.checkpoint=sv717Clone({id:r.id,map:r.map,cars,pickups,loot:survLoot,res,clock});}
+function sv717Checkpoint(r){if(!r.sv717||r.map?.sv717Grave||r.sv717.suppress||r.sv717.blocked||r.sv717.phase==='done'&&!r.sv717.revive)return;const res={};for(const k of SV717_RES)res[k]=r[k];r.sv717.checkpoint=sv717Clone({id:r.id,map:r.map,cars,pickups,loot:survLoot,res,clock});}
 function sv717Wagon(x,y,a=0){const c=makeCar(917,x,y,a,'wagon');survEquip(c);c.color='#100c14';c.storyParked=true;c.sv717Wagon=true;c.lightsOff=false;c.highBeam=true;c.spawnShield=99999;cars.push(c);return c;}
-function sv717WagonRemove(e){cars=cars.filter(c=>c!==e.wagon);e.wagon=null;}
+function sv717WagonRemove(e){if(e.wagon)cars=cars.filter(c=>c!==e.wagon);e.wagon=null;}
 function sv717ShopExit(o){const r=customRun,e=r?.sv717;if(!e||r.root===SURV_RANGE||e.blocked||e.phase!=='idle'||o?.role!=='shop'||r.hour<20+40/60||r.hour>21+55/60)return;const day=r.svNightNumber||0;if(e.rolled.includes(day))return;e.rolled.push(day);if(iaGameRand()>=.5)return;
  const pos=v33FindSpawn(player.x+110,player.y+70,VEHICLES.wagon,70);if(!pos)return;e.origin={id:r.id,shop:o.id,x:player.x,y:player.y,a:player.a};e.wagon=sv717Wagon(pos.x,pos.y,Math.atan2(player.y-pos.y,player.x-pos.x));e.phase='offer';e.t=0;}
 function sv717Offer(r){const e=r.sv717;customServiceObject={role:'nightOffer'};customServiceOpen=true;customService.hidden=false;state='custom-service';clearInput();csClear('Незнакомец');csText('Добрый вечер, мне нужна ваша помощь… а вам пригодится моя. Согласны?');$('csBack').hidden=true;csButton('Согласиться',()=>sv717Choice(r,true));csButton('Отказаться',()=>sv717Choice(r,false));}
-function sv717Choice(r,yes){const e=r.sv717;closeCustomService();$('csBack').hidden=false;e.phase=yes?'accepted':'decline';e.t=0;if(!yes){if(e.wagon)e.wagon.a+=Math.PI;return;}sv717WagonRemove(e);const m=r.map,d=mapDims(m),candidates=[];for(const road of m.roads||[])for(const p of road.p)if(p.x>100&&p.y>100&&p.x<d.w-100&&p.y<d.h-100&&Math.hypot(p.x-player.x,p.y-player.y)>350&&m.objects.every(o=>Math.hypot(p.x-o.x,p.y-o.y)>sv711ObjectRadius(o)+100))candidates.push(p);const p=candidates.sort((a,b)=>Math.hypot(b.x-player.x,b.y-player.y)-Math.hypot(a.x-player.x,a.y-player.y))[0]||v33FindSpawn(player.x+430,player.y+300,VEHICLES.wagon,250)||{x:clamp(player.x+450,120,d.w-120),y:clamp(player.y+350,120,d.h-120)};const o={id:'sv717-portal',type:'tunnel',target:SV717_GRAVE,name:'Странный тоннель',x:p.x,y:p.y,rot:0};m.objects.push(o);e.portal=o;e.origin.hour=r.hour;sv717Build(r);notify('СОБЫТИЕ: НОЧЬ МЕРТВЫХ ЖИВЦОВ');iaMiniBase=null;}
+function sv717Choice(r,yes){const e=r.sv717;closeCustomService();$('csBack').hidden=false;e.phase=yes?'accepted':'decline';e.t=0;if(!yes){if(e.wagon)e.wagon.a+=Math.PI;return;}sv717WagonRemove(e);const m=r.map,d=mapDims(m),candidates=[];for(const road of m.roads||[])for(const p of road.p)if(p.x>100&&p.y>100&&p.x<d.w-100&&p.y<d.h-100&&Math.hypot(p.x-player.x,p.y-player.y)>350&&m.objects.every(o=>Math.hypot(p.x-o.x,p.y-o.y)>sv711ObjectRadius(o)+100))candidates.push(p);const p=candidates.sort((a,b)=>Math.hypot(b.x-player.x,b.y-player.y)-Math.hypot(a.x-player.x,a.y-player.y))[0]||v33FindSpawn(player.x+430,player.y+300,VEHICLES.wagon,250)||{x:clamp(player.x+450,120,d.w-120),y:clamp(player.y+350,120,d.h-120)};const o={id:'sv717-portal',type:'tunnel',target:SV717_GRAVE,name:'Странный тоннель',x:p.x,y:p.y,rot:0};m.objects.push(o);e.portal=o;sv717Build(r);notify('СОБЫТИЕ: НОЧЬ МЕРТВЫХ ЖИВЦОВ');iaMiniBase=null;}
 function sv717Build(r){const m={id:SV717_GRAVE,name:'Ночь мертвых живцов',sw:6,sh:6,cells:Array(900).fill('grass'),objects:[],zones:[],roads:[],v34Vector:true,sv717Grave:true,physics:'normal',spawn:{x:220,y:960},graves:[],zombies:[]};
  v34Road(m,[{x:120,y:960},{x:1800,y:960}],118);v34Road(m,[{x:960,y:150},{x:960,y:1770}],105);for(const y of [440,1480])v34Road(m,[{x:260,y},{x:1660,y}],80,'dirt');for(const x of [300,1620])v34Road(m,[{x,y:440},{x,y:1480}],80,'dirt');v34Raster(m);
  m.objects.push({id:'sv717-exit',type:'tunnel',target:r.id,v34Locked:true,x:120,y:960,rot:0,name:'Выход'});m.objects.push({id:'sv717-house',type:'house1',role:'none',x:1090,y:820,rot:0,sv717Black:true});for(let y=220;y<1720;y+=100)for(let x=220;x<1720;x+=105)if(v34RoadDist(m,x,y)>40&&Math.hypot(x-1090,y-820)>100)m.graves.push({x,y,broken:false});r.generated[m.id]=m;r.zoneCache??={};r.zoneCache[m.id]=m;}
-function sv717Enter(r,source){const e=r.sv717,m=r.map;if(!m.sv717Grave)return;r.hour=0;r.weather='clear';r.nextThunder=null;r.thunder=0;m.sv717Rain=false;sv717WagonRemove(e);e.phase=e.reviveScene?'reviving':'arrival';e.t=0;e.travel=0;e.lastX=player.x;e.lastY=player.y;if(e.reviveScene){m.objects=[];m.zombies=[];m.graveReveal=true;obstacles=[];invalidateObstacleGrid();e.wagon=sv717Wagon(player.x+120,player.y+35,Math.PI);return;}e.wagon=sv717Wagon(1055,960,Math.PI);}
+function sv717Enter(r){const e=r.sv717,m=r.map;if(!m.sv717Grave)return;r.hour=0;r.weather='clear';r.nextThunder=null;r.thunder=0;m.sv717Rain=false;sv718Clear(m);sv717WagonRemove(e);e.phase=e.reviveScene?'reviving':'arrival';e.t=0;e.travel=0;e.lastX=player.x;e.lastY=player.y;if(e.reviveScene){m.objects=[];m.zombies=[];m.graveReveal=true;obstacles=[];invalidateObstacleGrid();e.wagon=sv717Wagon(player.x+120,player.y+35,Math.PI);return;}e.wagon=sv717Wagon(1055,960,Math.PI);}
 function sv717Tear(e){const slots=Object.keys(player.equipment||{}).filter(k=>player.equipment[k]&&!['wheels','tank','engine','gearbox','drive','suspension'].includes(k));if(!slots.length)return;const k=svPick(slots);e.torn??={};e.torn[k]=player.equipment[k];player.equipment[k]=null;survApplySpec(player);notify('МЕРТВЕЦЫ СОРВАЛИ: '+survDef(e.torn[k]).name);}
-function sv717Tick(r,dt){const e=r.sv717,m=r.map;if(!e||!m.sv717Grave||!player.alive)return;
+function sv717Tick(r,dt,control){const e=r.sv717,m=r.map;if(!e||!m.sv717Grave||!player.alive)return;
  if(e.phase==='arrival'){e.travel+=Math.hypot(player.x-e.lastX,player.y-e.lastY);e.lastX=player.x;e.lastY=player.y;if(!m.sv717Rain&&e.travel>=5*SV32_M){m.sv717Rain=true;r.thunder=.7;svThunder();}if(Math.hypot(player.x-960,player.y-960)<140){e.phase='brief';e.t=0;notify('Мои подопечные совсем обнаглели, поразбегались и не слушаются. Поезжай и верни их на место.',6500);}return;}
- if(e.phase==='leaveHouse'){if(Math.hypot(player.x-960,player.y-960)>260){sv717WagonRemove(e);m.objects=[];obstacles=[];invalidateObstacleGrid();m.graveReveal=true;e.phase='fight';e.t=0;e.kills=0;e.spawnAt=0;notify('ВЫХОДА НЕТ, ПОКА БЕСПОКОЙНЫЕ ДУШИ НЕ ОБРЕТУТ ПОКОЙ');}return;}
- if(e.phase!=='fight')return;e.t+=dt;for(const z of m.zombies)if(z.dead&&!z.counted){z.counted=true;e.kills++;z.deadAt=e.t;}
- m.zombies=m.zombies.filter(z=>!z.dead||e.t-z.deadAt<5);const living=m.zombies.filter(z=>!z.dead);
+ if(e.phase==='leaveHouse'){if(Math.hypot(player.x-960,player.y-960)>260){sv717WagonRemove(e);m.objects=[];obstacles=[];invalidateObstacleGrid();m.graveReveal=true;e.phase='fight';e.t=0;e.kills=0;e.spawnAt=0;sv718Clear(m);notify('ВЫХОДА НЕТ, ПОКА БЕСПОКОЙНЫЕ ДУШИ НЕ ОБРЕТУТ ПОКОЙ');}return;}
+ if(e.phase!=='fight')return;e.t+=dt;
+ // Count each killed zombie once, then release it immediately; effects are independent.
+ let n=0;for(const z of m.zombies){if(z.dead){if(!z.counted){z.counted=true;e.kills++;if(!z.sv718Burst)sv718Burst(z,false);}continue;}m.zombies[n++]=z;}m.zombies.length=n;
+ sv718FeedbackTick(m,dt);
+ const living=m.zombies;
  if(e.kills>=66&&!living.length){e.phase='thanks';e.t=0;e.wagon=sv717Wagon(clamp(player.x+125,80,W-80),clamp(player.y+40,80,H-80),Math.PI);sv714Say('Спасибо за помощь',2400);return;}
- if(e.kills<66&&living.length<10&&e.t>=e.spawnAt){const available=m.graves.filter(g=>Math.hypot(g.x-player.x,g.y-player.y)>95&&Math.abs(g.x-view.cx)<view.w/view.s*.55&&Math.abs(g.y-view.cy)<view.h/view.s*.55&&!living.some(z=>Math.hypot(z.x-g.x,z.y-g.y)<35));if(available.length){const g=svPick(available);m.zombies.push({x:g.x,y:g.y,a:0,hp:14,sv717Zombie:true,dead:false,rise:0,hits:0,nextHit:0});}e.spawnAt=e.t+.36;}
- let contact=0;for(const z of living){z.rise=Math.min(1,z.rise+dt*2);if(z.rise<1)continue;const dx=player.x-z.x,dy=player.y-z.y,d=Math.hypot(dx,dy),a=Math.atan2(dy,dx);z.a=a;const co=Math.cos(player.a),si=Math.sin(player.a),lx=dx*co+dy*si,ly=-dx*si+dy*co,touch=Math.abs(lx)<player.spec.length*.5+11&&Math.abs(ly)<player.spec.width*.5+11;
- if(touch){contact++;if(e.t>=z.nextHit){z.nextHit=e.t+.8;z.hits++;damage(player,2,null,{x:z.x,y:z.y,tankBlast:true,weapon:true,sv717Zombie:true});if(z.hits===6){z.hits=0;sv717Tear(e);}}}else{z.hits=0;z.nextHit=e.t+.8;let sx=0,sy=0;for(const q of living)if(q!==z){const ax=z.x-q.x,ay=z.y-q.y,n=Math.hypot(ax,ay);if(n>0&&n<13){sx+=ax/n;sy+=ay/n;}}z.x+=dt*(Math.cos(a)*27+sx*12);z.y+=dt*(Math.sin(a)*27+sy*12);}}
+ if(e.kills<66&&living.length<10&&e.t>=e.spawnAt){const available=m.graves.filter(g=>Math.hypot(g.x-player.x,g.y-player.y)>95&&Math.abs(g.x-view.cx)<view.w/view.s*.55&&Math.abs(g.y-view.cy)<view.h/view.s*.55&&!living.some(z=>Math.hypot(z.x-g.x,z.y-g.y)<35));if(available.length){const g=svPick(available);living.push({x:g.x,y:g.y,a:0,hp:14,sv717Zombie:true,dead:false,rise:0,hits:0,nextHit:0});}e.spawnAt=e.t+.36;}
+ let contact=0;
+ for(const z of living){
+  z.rise=Math.min(1,z.rise+dt*2);if(z.rise<1)continue;
+  if(z.grab){
+   if(sv718ShakeOff(z,player,dt,control))continue;
+   z.grab.t=Math.min(1,z.grab.t+dt*1.5);sv718GrabPose(z,player);contact++;
+   if(e.t>=z.nextHit){z.nextHit=e.t+.8;z.hits++;damage(player,2,null,{x:z.x,y:z.y,tankBlast:true,weapon:true,sv717Zombie:true});if(z.hits>=6){z.hits=0;sv717Tear(e);}}
+   continue;
+  }
+  const dx=player.x-z.x,dy=player.y-z.y,a=Math.atan2(dy,dx);z.a=a;const co=Math.cos(player.a),si=Math.sin(player.a),lx=-dx*co-dy*si,ly=dx*si-dy*co,L=player.spec.length*.5,B=player.spec.width*.5;
+  z.grabCooldown=Math.max(0,(z.grabCooldown||0)-dt);
+  if(!z.grabCooldown&&Math.abs(lx)<L+11*SV718_Z_SCALE&&Math.abs(ly)<B+11*SV718_Z_SCALE&&Math.hypot(player.vx,player.vy)<95){
+   sv718Grab(z,player,lx,ly);z.nextHit=e.t+.8;contact++;continue;
+  }
+  z.hits=0;let sx=0,sy=0;for(const q of living)if(q!==z&&!q.grab){const ax=z.x-q.x,ay=z.y-q.y,d=Math.hypot(ax,ay);if(d>0&&d<13*SV718_Z_SCALE){sx+=ax/d;sy+=ay/d;}}
+  z.x+=dt*(Math.cos(a)*27+sx*12);z.y+=dt*(Math.sin(a)*27+sy*12);
+ }
  if(contact>=5){player.vx*=Math.exp(-dt*16);player.vy*=Math.exp(-dt*16);}else if(contact){player.vx*=Math.exp(-dt*.45*contact);player.vy*=Math.exp(-dt*.45*contact);}
  for(const g of m.graves)if(!g.broken&&Math.hypot(g.x-player.x,g.y-player.y)<player.spec.length*.40)g.broken=true;
  if(e.t>=30&&!m.sv717Mud){m.sv717Mud=true;const d=mapDims(m);for(let i=0,count=0;i<500&&count<17;i++){const x=svInt(3,d.cols-4),y=svInt(3,d.rows-4),k=y*d.cols+x;if(m.cells[k]==='mud'||v34RoadSurfaceAt(m,(x+.5)*64,(y+.5)*64)==='asphalt')continue;m.cells[k]='mud';count++;}delete m.sv29Terrain;v34Repaint(m);}
@@ -33,11 +52,11 @@ function sv717Tick(r,dt){const e=r.sv717,m=r.map;if(!e||!m.sv717Grave||!player.a
 function sv717SceneTick(r,dt){const e=r.sv717;if(!e)return false;const phase=e.phase;if(!['offer','decline','brief','thanks','reviving'].includes(phase))return false;e.t+=dt;player.vx=player.vy=0;clearInput();survClearFire();
  if(phase==='offer'&&e.t>1){sv717Offer(r);return true;}if(phase==='decline'){if(e.wagon){e.wagon.x+=Math.cos(e.wagon.a)*dt*120;e.wagon.y+=Math.sin(e.wagon.a)*dt*120;}if(e.t>2){sv717WagonRemove(e);e.phase='idle';}return true;}
  if(phase==='brief'&&e.t>6){e.phase='leaveHouse';return true;}
- if(phase==='thanks'){if(e.t>=2&&!e.restored){e.restored=true;for(const [k,v] of Object.entries(e.torn||{}))player.equipment[k]=v;survApplySpec(player);if(Object.keys(e.torn||{}).length)sv714Say('Вот вещи, что вы потеряли',2200);}if(e.t>=4&&!e.promised){e.promised=true;sv714Say('Как и обещал, я вам помогу',2900);}if(e.t>=7&&!e.farewell){e.farewell=true;sv714Say('До встречи, мой друг, надеюсь она будет не скоро',3900);}if(e.t>=11)sv717Complete(r);return true;}
+ if(phase==='thanks'){sv718FeedbackTick(r.map,dt);if(e.t>=2&&!e.restored){e.restored=true;for(const [k,v] of Object.entries(e.torn||{}))player.equipment[k]=v;survApplySpec(player);if(Object.keys(e.torn||{}).length)sv714Say('Вот вещи, что вы потеряли',2200);e.torn=null;}if(e.t>=4&&!e.promised){e.promised=true;sv714Say('Как и обещал, я вам помогу',2900);}if(e.t>=7&&!e.farewell){e.farewell=true;sv714Say('До встречи, мой друг, надеюсь она будет не скоро',3900);}if(e.t>=11)sv717Complete(r);return true;}
  if(phase==='reviving'){if(e.t>=3)sv717Restore(r);return true;}return true;}
-function sv717Complete(r){const e=r.sv717,o=e.origin;e.reward=e.revive=true;e.phase='done';if(r.root!==SURV_RANGE)try{localStorage.setItem(SV717_COOLDOWN,'3');}catch{}e.suppress=true;sv717WagonRemove(e);customLoadMap(o.id,SV717_GRAVE);e.suppress=false;r.map.objects=r.map.objects.filter(x=>x.id!=='sv717-portal');const shop=r.map.objects.find(x=>x.id===o.shop);if(shop)shop.sv717Closed=true;Object.assign(player,{x:o.x,y:o.y,a:o.a,vx:0,vy:0});r.hour=6+59/60;r.cool=3;updateCamera(1,true);iaMiniBase=null;notify('И что это было? Сон? · БРУТ +10');}
+function sv717Complete(r){const e=r.sv717,o=e.origin;e.reward=e.revive=true;e.phase='done';if(r.root!==SURV_RANGE)try{localStorage.setItem(SV717_COOLDOWN,'3');}catch{}e.suppress=true;sv718Clear(r.map);sv717WagonRemove(e);customLoadMap(o.id,SV717_GRAVE);e.suppress=false;r.map.objects=r.map.objects.filter(x=>x.id!=='sv717-portal');e.portal=null;const shop=r.map.objects.find(x=>x.id===o.shop);if(shop)shop.sv717Closed=true;Object.assign(player,{x:o.x,y:o.y,a:o.a,vx:0,vy:0});r.hour=6+59/60;r.cool=3;updateCamera(1,true);iaMiniBase=null;notify('И что это было? Сон? · БРУТ +10');}
 function sv717Revive(r){const e=r.sv717;if(!e?.revive||!e.checkpoint)return false;e.revive=false;e.reviveScene=true;e.suppress=true;player.alive=true;player.hp=100;customLoadMap(SV717_GRAVE,r.id);e.suppress=false;e.phase='reviving';e.t=0;notify('Давай в следующий раз');return true;}
-function sv717Restore(r){const e=r.sv717,cp=sv717Clone(e.checkpoint);e.reviveScene=false;e.suppress=true;sv717WagonRemove(e);r.zoneCache[cp.id]=cp.map;r.maps[cp.id]={cars:cp.cars.slice(1),pickups:cp.pickups,loot:cp.loot,collected:cp.res.collected,flares:cp.res.sv32Flares};customLoadMap(cp.id,SV717_GRAVE);player=cp.cars[0];cars=cp.cars;survLoot=cp.loot;pickups=cp.pickups;for(const k of SV717_RES)r[k]=cp.res[k];clock=cp.clock;if(cp.id===e.origin?.id){r.map.objects=r.map.objects.filter(x=>x.id!=='sv717-portal');const shop=r.map.objects.find(x=>x.id===e.origin.shop);if(shop)shop.sv717Closed=true;}player.alive=true;player.spawnShield=3;e.suppress=false;e.phase='done';r.cool=3;updateCamera(1,true);iaMiniBase=null;notify('ВТОРОЙ ШАНС');}
+function sv717Restore(r){const e=r.sv717,cp=sv717Clone(e.checkpoint);e.reviveScene=false;e.suppress=true;sv718Clear(r.map);sv717WagonRemove(e);r.zoneCache[cp.id]=cp.map;r.maps[cp.id]={cars:cp.cars.slice(1),pickups:cp.pickups,loot:cp.loot,collected:cp.res.collected,flares:cp.res.sv32Flares};customLoadMap(cp.id,SV717_GRAVE);player=cp.cars[0];cars=cp.cars;survLoot=cp.loot;pickups=cp.pickups;for(const k of SV717_RES)r[k]=cp.res[k];clock=cp.clock;if(cp.id===e.origin?.id){r.map.objects=r.map.objects.filter(x=>x.id!=='sv717-portal');const shop=r.map.objects.find(x=>x.id===e.origin.shop);if(shop)shop.sv717Closed=true;}player.alive=true;player.spawnShield=3;e.checkpoint=null;e.suppress=false;e.phase='done';r.cool=3;updateCamera(1,true);iaMiniBase=null;notify('ВТОРОЙ ШАНС');}
 function sv717Map(g,s,ox,oy){const r=customRun,e=r?.sv717;if(!e)return;let p=e.phase==='accepted'&&r.id===e.origin?.id?e.portal:r.map.sv717Grave&&e.phase==='arrival'?{x:960,y:960}:null;if(!p)return;g.fillStyle='#f34b56';g.beginPath();g.arc(ox+p.x*s,oy+p.y*s,4,0,TAU);g.fill();}
 function sv717Ground(g){const m=customRun.map,e=customRun.sv717;if(!m.sv717Grave)return;g.save();if(m.graveReveal)for(const p of m.graves){if(Math.abs(p.x-view.cx)>view.w/view.s*.75||Math.abs(p.y-view.cy)>view.h/view.s*.75)continue;g.fillStyle='#342c26';g.fillRect(p.x-9,p.y-17,18,32);g.strokeStyle='#77716c';g.lineWidth=3;g.beginPath();if(p.broken){g.moveTo(p.x-9,p.y+10);g.lineTo(p.x+4,p.y+3);g.moveTo(p.x-2,p.y+3);g.lineTo(p.x+7,p.y+12);}else{g.moveTo(p.x,p.y-13);g.lineTo(p.x,p.y+10);g.moveTo(p.x-8,p.y+3);g.lineTo(p.x+8,p.y+3);}g.stroke();}
  if(e.phase==='thanks'&&e.t>4){g.translate(player.x,player.y);g.strokeStyle='#ed2738';g.lineWidth=3;g.shadowColor='#ff2029';g.shadowBlur=12;g.globalAlpha=.6+.35*Math.sin(e.t*11);g.beginPath();g.arc(0,0,78,-Math.PI/2,-Math.PI/2+TAU*clamp((e.t-4)/2,0,1));g.stroke();g.beginPath();for(let j=0;j<6;j++){const a=-Math.PI/2+j*TAU*2/5;const x=Math.cos(a)*55,y=Math.sin(a)*55;j?g.lineTo(x,y):g.moveTo(x,y);}g.stroke();g.font='15px serif';for(let j=0;j<8;j++){const a=j*TAU/8;g.fillStyle='#ff4c4c';g.fillText('ᛟᚱᚾᛇ'[j%4],Math.cos(a)*91,Math.sin(a)*91);}}g.restore();}
@@ -49,3 +68,95 @@ function sv717EyeRange(c,v){if(c.lightsOff)return Math.hypot(v.x-c.x,v.y-c.y)<=1
 function sv717EyeDraw(g,visible){if(!svNight()||!sv717Eyes(player))return;const shown=new Set(visible);for(const c of cars){if(c===player||!c.alive||shown.has(c)||!svHostile(player,c)||!sv717EyeRange(player,c))continue;g.save();g.translate(c.x,c.y);g.rotate(c.a);g.globalAlpha=.45+.35*Math.sin(clock*5);g.strokeStyle='#ff3245';g.shadowColor='#ff1e2f';g.shadowBlur=9;g.lineWidth=2;g.beginPath();const L=c.spec.length*.5,B=c.spec.width*.5;g.roundRect(-L,-B,2*L,2*B,Math.min(8,B*.5));g.stroke();g.restore();}}
 
 function sv717Range(r){closeCustomService();sv717Start(r);const e=r.sv717;e.origin={id:r.id,shop:null,x:player.x,y:player.y,a:player.a};e.phase='accepted';sv717Checkpoint(r);sv717Build(r);sv711StartLoad(SV717_GRAVE);}
+
+// Perf7.18: collision feedback and vehicle-local climbing. Never use the gameplay RNG for art.
+function sv718Clear(m){if(!m?.sv717Grave)return;return m.sv718Fx={bursts:[],tracks:[],ink:0,inkTime:0,carry:0,last:null};}
+function sv718Fx(m){return m.sv718Fx??sv718Clear(m);}
+function sv718Burst(z,runover=false){
+ const m=customRun?.map;if(!m?.sv717Grave||z.sv718Burst)return;z.sv718Burst=true;
+ const f=sv718Fx(m),dots=[];
+ for(let i=0;i<14;i++)dots.push({a:iaVfxRand()*TAU,r:10+iaVfxRand()*32,size:1.5+iaVfxRand()*3,color:i%3===0?'#92e65b':i%3===1?'#e84042':'#8d273b'});
+ if(f.bursts.length>=SV718_BURST_CAP)f.bursts.shift();f.bursts.push({x:z.x,y:z.y,t:0,dots});
+ if(runover){
+  f.ink=Math.min(210,f.ink+150);f.inkTime=6;f.carry=0;f.last={x:player.x,y:player.y};
+  // A short paired tyre imprint starts at the hit, even if the driver brakes immediately.
+  sv718TrackPair(f,player.x,player.y,player.a,player,1);
+ }
+}
+function sv718TrackPair(f,x,y,a,c,alpha){
+ const co=Math.cos(a),si=Math.sin(a),rear=c.spec.length*.30,side=c.spec.width*.34;
+ if(f.tracks.length+2>SV718_TRACK_CAP)f.tracks.splice(0,2);
+ for(const k of [-1,1])f.tracks.push({x:x-co*rear-si*side*k,y:y-si*rear+co*side*k,a,t:0,alpha,w:Math.max(4,c.spec.width*.13)});
+}
+function sv718FeedbackTick(m,dt){
+ const f=m.sv718Fx;if(!f)return;
+ let n=0;for(const b of f.bursts){b.t+=dt;if(b.t<.85)f.bursts[n++]=b;}f.bursts.length=n;
+ n=0;for(const p of f.tracks){p.t+=dt;if(p.t<SV718_TRAIL_LIFE)f.tracks[n++]=p;}f.tracks.length=n;
+ if(!f.ink||!f.last)return;f.inkTime-=dt;if(f.inkTime<=0){f.ink=0;f.last=null;f.carry=0;return;}const c=player,dx=c.x-f.last.x,dy=c.y-f.last.y,d=Math.hypot(dx,dy);
+ if(d>110){f.ink=0;f.last=null;f.carry=0;return;} // never paint across teleports
+ if(d<.01)return;
+ const step=9,dist=Math.min(d,f.ink);
+ for(let k=step-f.carry;k<=dist;k+=step)sv718TrackPair(f,f.last.x+dx*k/d,f.last.y+dy*k/d,c.a,c,clamp((f.ink-k)/100,.12,1));
+ f.carry=(f.carry+dist)%step;f.ink=Math.max(0,f.ink-d);f.last=f.ink?{x:c.x,y:c.y}:null;
+}
+function sv718DrawTracks(g,m,near=false){
+ const f=m.sv718Fx;if(!f?.tracks.length)return;g.save();g.fillStyle=near?'#e13849':'#a32635';
+ const co=Math.cos(player.a),si=Math.sin(player.a);
+ for(const p of f.tracks){
+  if(Math.abs(p.x-view.cx)>view.w/view.s*.65+20||Math.abs(p.y-view.cy)>view.h/view.s*.65+20)continue;
+  // A faint close-range layer makes the marks readable in the cemetery's pitch darkness.
+  if(near){const dx=p.x-player.x,dy=p.y-player.y;if(dx*dx+dy*dy>140*140||Math.abs(dx*co+dy*si)<player.spec.length*.5+8&&Math.abs(-dx*si+dy*co)<player.spec.width*.5+7)continue;}
+  g.save();g.translate(p.x,p.y);g.rotate(p.a);g.globalAlpha=p.alpha*(near?.32:.86)*(1-p.t/SV718_TRAIL_LIFE);g.fillRect(-5,-p.w*.5,10,p.w);g.restore();
+ }g.restore();
+}
+function sv718DrawBursts(g,m){
+ const f=m.sv718Fx;if(!f?.bursts.length)return;g.save();
+ for(const b of f.bursts){if(Math.abs(b.x-view.cx)>view.w/view.s*.65+50||Math.abs(b.y-view.cy)>view.h/view.s*.65+50)continue;
+  const k=b.t/.85,fade=1-k,r=5+35*k;g.globalAlpha=fade*.75;g.strokeStyle='#ff675b';g.lineWidth=2.5*fade;g.beginPath();g.arc(b.x,b.y,r,0,TAU);g.stroke();
+  if(k<.25){g.globalAlpha=.7*(1-k*4);g.fillStyle='#c7f97d';g.beginPath();g.arc(b.x,b.y,8+20*k,0,TAU);g.fill();}
+  for(const p of b.dots){const d=p.r*(1-Math.pow(1-k,2));g.globalAlpha=fade;g.fillStyle=p.color;g.beginPath();g.arc(b.x+Math.cos(p.a)*d,b.y+Math.sin(p.a)*d,Math.max(.5,p.size*fade),0,TAU);g.fill();}
+ }g.restore();
+}
+function sv718Grab(z,c,x,y){
+ const L=c.spec.length*.5,B=c.spec.width*.5,side=Math.sign(y||1),end=Math.sign(x||1),front=Math.abs(x)/L>Math.abs(y)/B;
+ // Local anchors stay on the body while the car rotates and translates.
+ const sx=front?end*(L+7):clamp(x,-L*.8,L*.8),sy=front?clamp(y,-B*.8,B*.8):side*(B+7);
+ const occupied=customRun.map.zombies.filter(q=>q!==z&&q.grab).map(q=>q.grab.slot);
+ let slot=-1,best=Infinity,tx=0,ty=0;
+ for(let i=0;i<10;i++){if(occupied.includes(i))continue;const px=(i%5-2)*L*.34,py=(i<5?-1:1)*B*.48,d=Math.hypot(px-sx,py-sy);if(d<best){slot=i;best=d;tx=px;ty=py;}}
+ z.grab={sx,sy,tx,ty,slot,t:0,shake:0};z.hits=0;sv718GrabPose(z,c);
+}
+function sv718GrabPose(z,c){
+ const a=z.grab;if(!a)return;const k=a.t*a.t*(3-2*a.t),x=lerp(a.sx,a.tx,k),y=lerp(a.sy,a.ty,k),co=Math.cos(c.a),si=Math.sin(c.a);
+ z.x=c.x+x*co-y*si;z.y=c.y+x*si+y*co;z.a=c.a+Math.atan2(-y,-x);
+}
+function sv718ShakeOff(z,c,dt,control){
+ const a=z.grab,speed=Math.hypot(c.vx,c.vy),steer=Math.abs(control?.steer??((control?.right?1:0)-(control?.left?1:0)));
+ const shaken=(speed>115||speed>42&&Math.abs(c.yawRate||0)>1.2||control?.handbrake&&steer>.5);
+ a.shake=Math.max(0,a.shake+dt*(shaken?1:-1.4));if(a.shake<.65)return false;
+ const co=Math.cos(c.a),si=Math.sin(c.a),side=Math.sign(a.sy||1),x=clamp(a.tx,-c.spec.length*.5,c.spec.length*.5),y=side*(c.spec.width*.5+19);
+ z.x=c.x+x*co-y*si;z.y=c.y+x*si+y*co;z.grab=null;z.grabCooldown=1.5;z.hits=0;return true;
+}
+// Segment-vs-expanded-body in car coordinates; catches fast crossings between ticks.
+function sv718Runover(z,c,dt){
+ if(z.dead||z.grab||z.rise<1||!c.alive)return;
+ const co=Math.cos(c.a),si=Math.sin(c.a),rx=z.x-c.x,ry=z.y-c.y,x=rx*co+ry*si,y=-rx*si+ry*co,vx=c.vx*co+c.vy*si,vy=-c.vx*si+c.vy*co,L=c.spec.length*.5+5*SV718_Z_SCALE,B=c.spec.width*.5+5*SV718_Z_SCALE;
+ let t0=0,t1=1,normal=0;
+ for(const [p,v,half] of [[x+vx*dt,-vx*dt,L],[y+vy*dt,-vy*dt,B]]){
+  if(Math.abs(v)<1e-7){if(Math.abs(p)>half)return;continue;}let lo=(-half-p)/v,hi=(half-p)/v;if(lo>hi)[lo,hi]=[hi,lo];if(lo>t0){t0=lo;normal=Math.abs(v)/Math.max(dt,1e-7);}t1=Math.min(t1,hi);if(t0>t1)return;
+ }
+ const speed=Math.max(normal,Math.hypot(vx,vy)*.65);if(speed<24)return;
+ // On impact, stagger first; a sufficiently fast hit is lethal.
+ if((z.hitAt??-10)>clock-.35)return;z.hitAt=clock;sv25HitPerson(z,speed*.56,true);
+ c.vx*=.96;c.vy*=.96;
+ if(!z.dead){const side=Math.sign(y||1),push=B+8;z.x=c.x+co*clamp(x,-L,L)-si*side*push;z.y=c.y+si*clamp(x,-L,L)+co*side*push;z.grabCooldown=.7;}
+}
+function sv718DrawZombie(g,z){
+ const walk=z.grab?Math.sin(clock*10+z.x*.09):Math.sin(clock*8+z.x*.1),grip=!!z.grab;
+ g.save();g.globalAlpha*=z.rise??1;g.scale(SV718_Z_SCALE,SV718_Z_SCALE);
+ // Top-down torso, moving legs, outstretched arms; the same transform works on the roof.
+ g.fillStyle='#414b39';g.fillRect(-7,-3+walk,3,2.8);g.fillRect(-7,1-walk,3,2.8);
+ g.fillStyle='#737e60';g.fillRect(-5,-4,10,8);g.fillStyle='#9caa83';g.fillRect(0,-6-(grip?1:0),9+(grip?3:0),2.5);g.fillRect(0,4+(grip?1:0),9+(grip?3:0),2.5);g.beginPath();g.arc(4,0,3,0,TAU);g.fill();
+ if(grip){g.fillStyle='#c4d49c';g.fillRect(10,-7,2,2);g.fillRect(10,5,2,2);}
+ g.restore();
+}

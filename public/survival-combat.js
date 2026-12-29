@@ -64,7 +64,7 @@ function survSegment(c,x,y,a,len){
   for(const [q,u,r] of [[px,ux,L],[py,uy,B]]){if(Math.abs(u)<1e-7){if(Math.abs(q)>r)t1=-1;}else{let lo=(-r-q)/u,hi=(r-q)/u;if(lo>hi)[lo,hi]=[hi,lo];t0=Math.max(t0,lo);t1=Math.min(t1,hi);}}
   if(t0<=t1&&t0<far){far=t0;hit=v;wall=false;}
  }
- for(const p of v34People()){if(p.dead||p.inCar)continue;const rx=p.x-x,ry=p.y-y,t=rx*dx+ry*dy;if(t>=0&&t<far&&Math.abs(rx*dy-ry*dx)<7){far=t;hit=null;wall=false;person=p;}}
+ for(const p of v34People()){if(p.dead||p.inCar)continue;const rx=p.x-x,ry=p.y-y,t=rx*dx+ry*dy;if(t>=0&&t<far&&Math.abs(rx*dy-ry*dx)<7*(p.sv717Zombie?SV718_Z_SCALE:1)){far=t;hit=null;wall=false;person=p;}}
  let exposedDriver=false;if(c!==player&&customRun?.sv29Push){const gap=player.spec.length*.5+12,rx=player.x-Math.cos(player.a)*gap-x,ry=player.y-Math.sin(player.a)*gap-y,t=rx*dx+ry*dy;if(t>=0&&t<far&&Math.abs(rx*dy-ry*dx)<7){far=t;hit=null;wall=false;person=null;exposedDriver=true;}}
  return {hit,wall,wallObject,person,exposedDriver,x:x+dx*far,y:y+dy*far,distance:far};
 }

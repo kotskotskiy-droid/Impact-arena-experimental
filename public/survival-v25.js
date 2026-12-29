@@ -121,7 +121,7 @@ function sv25Shell(c,a,target){const aim=target?Math.atan2(target.y-c.y,target.x
 function sv25ShellTick(p,dt){const q=survSegment(p.c,p.x,p.y,p.a,p.v*dt);p.x=q.x;p.y=q.y;p.life-=dt;if(q.hit||q.wall||q.person||p.life<=0){p.life=0;sv25Blast(p.x,p.y,p.c);if(q.wall)sv25PropHit(q.wallObject,60);}}
 function sv25Blast(x,y,owner){survFx.push({type:'flash',x,y,r:200,life:.26,max:.26});spark(x,y,55,'#ff9345',260);for(let i=0;i<10;i++)smoke(x+(-25+iaVfxRand()*50),y+(-25+iaVfxRand()*50));for(const c of cars){if(c===owner||!c.alive)continue;const d=Math.hypot(c.x-x,c.y-y)/12;if(d<=10)damage(c,60*(d<=5?1:1-(d-5)/5),owner,{x,y,weapon:true,tankBlast:true});if(d>=10&&d<=20)c.stunnedUntil=clock+1;}if(Math.hypot(player.x-x,player.y-y)<240)shake=9;}
 function sv25PropHit(o,n){if(!o||o.role!=='fuel'||o.destroyed)return;o.integrity=(o.integrity??100)-n;if(o.integrity<=0&&!o.explodeAt)o.explodeAt=clock+1.6;}
-function sv25HitPerson(p,n){p.hp-=n;if(p.hp<=0){p.dead=true;const c=cars.find(v=>v.id===p.car);if(c){c.alive=false;c.hp=0;}spark(p.x,p.y,3,'#c8946b',15);}}
+function sv25HitPerson(p,n,runover=false){if(p.dead)return;p.hp-=n;if(p.hp<=0){p.dead=true;if(p.sv717Zombie){sv718Burst(p,runover);p.grab=null;return;}const c=cars.find(v=>v.id===p.car);if(c){c.alive=false;c.hp=0;}spark(p.x,p.y,3,'#c8946b',15);}}
 function sv25TankerControl(c,dt){
  if(c.tankerStopped)return {gas:0,brake:0,steer:0};
  const m=customRun.map;

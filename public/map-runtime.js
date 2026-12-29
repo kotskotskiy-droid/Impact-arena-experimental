@@ -48,7 +48,7 @@ function customLoadMap(id,source,first=false){
    const keys=Object.keys(VEHICLES).filter(k=>VEHICLES[k].bodyClass!=='special'||settings.botSpecial),key=z.faction==='highway'?m.encounter.pair[i]:z.faction?svFactionKey(z.faction,keys,z,i):keys[(seq*7)%keys.length],c=makeCar(seq,bx,by,Math.atan2(player.y-by,player.x-bx),key);c.color=palette[seq%palette.length];c.zoneId=z.id;c.zone=z;c.enemyStrength=z.strength;c.spec={...c.spec,armor:c.spec.armor*z.strength};c.driftMode=m.physics==='drift';c.alert=false;c.customGrip=1;c.ai.homeX=bx;c.ai.homeY=by;if(r.survival){survEquip(c,z.id!=='rammer');if(z.id==='scrab'){c.equipment.left=survItem('rifle');c.cargo[0]=survItem('rifleAmmo');c.color='#b96753';}if(z.id==='rammer')c.color='#e4b14e';if(z.faction==='highway')svEquipHighway(c,z);else if(z.faction){svFactionEquip(c,z.faction,z,i);if(z.ambush)c.v33Ambush=true;}}cars.push(c);seq++;
   }}
  }
- if(r.survival&&!m.sv717Grave){svAssignLawSeekers();sv25Enter(m,saved);sv27Enter(m,saved,source);if(typeof sv29Enter==='function')sv29Enter(r);sv32Enter(r,m,saved,source,first);v33Enter(r,m,saved);sv714LawEnter(r);sv714TradeEnter(r,m,saved);if(m.highwayRoute&&!m.tankerEvent)notify(m.encounter.flee?'БИТВА НА ШОССЕ · ДОГОНИ БАНДУ':'БИТВА НА ШОССЕ · ТЕБЯ ПРЕСЛЕДУЮТ');else if(m.zones.some(z=>z.ambush))notify('ЗАСАДА!');}if(r.survival&&m.sv717Grave)sv717Enter(r,source);updateCamera(1,true);if(r.survival){sv79SnowTick(r,0);svReveal();if(!first)sv717Checkpoint(r);}updateHUD();return true;
+ if(r.survival&&!m.sv717Grave){svAssignLawSeekers();sv25Enter(m,saved);sv27Enter(m,saved,source);if(typeof sv29Enter==='function')sv29Enter(r);sv32Enter(r,m,saved,source,first);v33Enter(r,m,saved);sv714LawEnter(r);sv714TradeEnter(r,m,saved);if(m.highwayRoute&&!m.tankerEvent)notify(m.encounter.flee?'БИТВА НА ШОССЕ · ДОГОНИ БАНДУ':'БИТВА НА ШОССЕ · ТЕБЯ ПРЕСЛЕДУЮТ');else if(m.zones.some(z=>z.ambush))notify('ЗАСАДА!');}if(r.survival&&m.sv717Grave)sv717Enter(r);updateCamera(1,true);if(r.survival){sv79SnowTick(r,0);svReveal();if(!first)sv717Checkpoint(r);}updateHUD();return true;
 }
 function customSurface(c){
  const m=customRun.map;if(m.builtin)return 1;const {cols,rows}=mapDims(m),x=clamp(Math.floor(c.x/MAP_CELL),0,cols-1),y=clamp(Math.floor(c.y/MAP_CELL),0,rows-1);
@@ -102,7 +102,7 @@ function tickCustomMap(dt){
   let sub=iaPerfPhaseStart();svFearTunnelTick();sv25Tick(dt);iaPerfUpdateEnd(17,sub);
   sub=iaPerfPhaseStart();v34DriverTick(dt);iaPerfUpdateEnd(18,sub);
   sub=iaPerfPhaseStart();if(iaOptCombat){v34BeginPass();try{survCombatTick(dt,control);}finally{v34EndPass();}}else survCombatTick(dt,control);iaPerfUpdateEnd(19,sub);
-  sub=iaPerfPhaseStart();if(!r.map.sv717Grave){sv27Tick(dt);sv714LawTick(r);sv714TradeTick(r);v34Cash();v34HighwayTick(r,dt);}svHeroTick(r,dt);sv717Tick(r,dt);iaPerfUpdateEnd(20,sub);
+  sub=iaPerfPhaseStart();if(!r.map.sv717Grave){sv27Tick(dt);sv714LawTick(r);sv714TradeTick(r);v34Cash();v34HighwayTick(r,dt);}svHeroTick(r,dt);sv717Tick(r,dt,control);iaPerfUpdateEnd(20,sub);
  }iaPerfUpdateEnd(6,iaUp);iaUp=iaPerfPhaseStart();
  for(const q of pickups)if(Math.hypot(p.x-q.x,p.y-q.y)<42&&customPickup(q))q.life=0;if(!iaOptAllocs||pickups.some(q=>!(q.life>0)))pickups=pickups.filter(q=>q.life>0);iaPerfUpdateEnd(11,iaUp);iaUp=iaPerfPhaseStart();updateDebris(dt);iaPerfUpdateEnd(7,iaUp);iaUp=iaPerfPhaseStart();
  if(r.parts.includes('Армор'))p.armorUntil=clock+.2;
