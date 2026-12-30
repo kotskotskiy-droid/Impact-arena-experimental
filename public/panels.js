@@ -9,9 +9,16 @@ function detachable(c,kind){
 function panelImpact(c,n,point){
  if(n<2.1)return;
  const face=impactFace(c,point),p=c.panels||(c.panels=freshPanels()),key=face==='front'?'hood':face==='rear'?'rear':face;
- let old=p[key]||0;p[key]=Math.min(6,old+1);if(typeof iaPanelImpact!=='function'||!iaPanelImpact(c,n,point,face,p))registerDoorImpact(c,point,face);
- if(key==='hood'){if(typeof iaPanelModel==='function'&&iaPanelModel(c.spec)){if(!p.hoodDetached&&p.hood>=5&&c.hp<=15){p.hoodDetached=true;detachable(c,key);}}else if(old<5&&p[key]>=5)detachable(c,key);}
- if(key==='rear'&&old<2&&p[key]>=2&&c.equipment?.trunkFrame&&typeof svTrunkImpact==='function')svTrunkImpact(c);if(key==='rear'&&old<3&&p[key]>=3)detachable(c,key);if(key==='rear'&&old<2&&p[key]>=2&&c.spec.shape==='econoline')dropCrate(c);
+ let old=p[key]||0;
+ const revised=typeof iaPanelImpact==='function'&&iaPanelImpact(c,n,point,face,p);
+ if(!revised){p[key]=Math.min(6,old+1);registerDoorImpact(c,point,face);}
+ if(key==='hood'){
+  if(revised){if(!p.hoodDetached&&p.hood>=5){p.hoodDetached=true;detachable(c,key);}}
+  else if(old<5&&p[key]>=5)detachable(c,key);
+ }
+ if(key==='rear'&&old<2&&p[key]>=2&&c.equipment?.trunkFrame&&typeof svTrunkImpact==='function')svTrunkImpact(c);
+ if(key==='rear'&&old<3&&p[key]>=3)detachable(c,key);
+ if(key==='rear'&&old<2&&p[key]>=2&&c.spec.shape==='econoline')dropCrate(c);
 }
 function moveParts(dt){for(let p of looseParts){p.x+=p.vx*dt;p.y+=p.vy*dt;p.a+=p.spin*dt;p.vx*=Math.exp(-4*dt);p.vy*=Math.exp(-4*dt);p.spin*=Math.exp(-3*dt);p.x=clamp(p.x,M+7,W-M-7);p.y=clamp(p.y,M+7,H-M-7);}}
 function panelPoly(g,points,fill,stroke='#111b21',width=.8){g.beginPath();points.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fillStyle=fill;g.fill();g.strokeStyle=stroke;g.lineWidth=width;g.stroke();}
