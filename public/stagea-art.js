@@ -8,7 +8,7 @@ const iaStageaTrace={
 Object.assign(modelShapes.stagea,{outline:iaStageaTrace.outline,cabin:iaStageaTrace.cabin,roof:iaStageaTrace.roof,mirrors:iaStageaTrace.mirrors});
 function iaStageaPaint(g,s,color,hp,alive,flash,shadow,marks=[],bodyOnly=false){
  const L=s.length/2,B=s.width/2,c=alive?color:'#55595c';
- const p=(x,y)=>[x*L,y*B];
+ const p=(x,y)=>dentPoint(x*L,y*B,marks);
  const M=(...a)=>g.moveTo(...p(...a)),Q=(x,y,a,b)=>g.quadraticCurveTo(...p(x,y),...p(a,b)),T=(...a)=>g.lineTo(...p(...a));
  const path=(fn,fill,stroke='#23292d',sw=.55)=>{g.beginPath();fn();g.closePath();if(fill){g.fillStyle=fill;g.fill();}if(stroke){g.strokeStyle=stroke;g.lineWidth=sw;g.stroke();}};
  const line=(points,col,w=.45)=>{g.beginPath();points.forEach((a,i)=>i?T(...a):M(...a));g.strokeStyle=col;g.lineWidth=w;g.lineCap='round';g.stroke();};
@@ -34,9 +34,9 @@ function iaStageaPaint(g,s,color,hp,alive,flash,shadow,marks=[],bodyOnly=false){
  path(()=>{M(.44,-.78);Q(.65,-.87,.91,-.70);Q(.96,-.54,.963,0);Q(.96,.54,.91,.70);Q(.65,.87,.44,.78);Q(.36,0,.44,-.78);},metal,'#263039a8',.55);
  for(const side of [-1,1]){
   line([[.47,side*.70],[.73,side*.62],[.89,side*.51]],side<0?'#f3f5eb80':'#232d3359',.58);
-  path(()=>{M(.90,side*.51);Q(.96,side*.54,.985,side*.66);T(.93,side*.80);T(.79,side*.88);Q(.77,side*.75,.90,side*.51);},'#88979b','#26343b',.55);
-  path(()=>{M(.907,side*.57);T(.956,side*.66);T(.905,side*.76);T(.817,side*.82);},'#c7d0d0','#657278',.35);
-  line([[.89,side*.66],[.86,side*.75]],'#f3f0dc',.66);
+  path(()=>{M(.937,side*.51);T(.975,side*.53);Q(.975,side*.71,.935,side*.80);T(.85,side*.89);Q(.825,side*.78,.865,side*.52);},'#88979b','#26343b',.55);
+  path(()=>{M(.908,side*.55);T(.950,side*.56);Q(.949,side*.71,.912,side*.80);T(.865,side*.84);T(.865,side*.57);},'#c7d0d0','#657278',.35);
+  for(const y of [.60,.69,.78])line([[.876,side*y],[.925,side*y]],'#ecede4',.44);
  }
  path(()=>{M(.975,-.46);Q(1,0,.975,.46);T(.938,.42);Q(.95,0,.938,-.42);},'#1d2226','#333d42',.46);
  // Large wagon greenhouse. The pillars match the supplied side profile.
@@ -87,8 +87,9 @@ function iaStageaFascia(g,c,d,front){
   poly([[-.42,z0+1.4,1],[.42,z0+1.4,1],[.38,z0+4,.5],[-.38,z0+4,.5]],'#161d20');
   poly([[-.48,z1-4,.3],[.48,z1-4,.3],[.48,z1-1,.2],[-.48,z1-1,.2]],'#171d20');
   for(const side of [-1,1]){
-   poly([[side*.51,z1-4,.2],[side*.94,z1-4,.2],[side*.90,z1-1,.1],[side*.51,z1-1,.1]],c.alive&&!c.lightsOff?'#e0e7e8':'#9ba4a6','#424f54');
-   poly([[side*.67,z0+1.5,1],[side*.94,z0+1.5,1],[side*.92,z0+3.5,.8],[side*.67,z0+3.5,.8]],'#20282c');
+   poly([[side*.51,z1-3.7,.2],[side*.94,z1-3.6,.2],[side*.90,z1-1,.1],[side*.51,z1-.9,.1]],c.alive&&!c.lightsOff?'#e0e7e8':'#b1babc','#424f54');
+   for(const y of [.63,.79])poly([[side*y,z1-3.1,.16],[side*(y+.09),z1-3.1,.16],[side*(y+.09),z1-1.45,.1],[side*y,z1-1.45,.1]],'#dce2df','#89969a',.23);
+   poly([[side*.67,z0+1.7,1],[side*.92,z0+1.7,1],[side*.90,z0+2.8,.8],[side*.67,z0+2.8,.8]],'#9baaaa','#29363b',.36);
   }
  }else{
   for(const side of [-1,1])poly([[side*.30,z1-3.5,.3],[side*.96,z1-3.5,.3],[side*.96,z1-.6,.1],[side*.30,z1-.6,.1]],'#572e2d');
@@ -101,7 +102,7 @@ function iaStageaLamps(g,c,now,d){
  const at=(x,y)=>project(...dentPoint(x*L,y*B,c.marks||[]),belt);
  const face=(pts,color)=>{g.beginPath();pts.map(([x,y])=>at(x,y)).forEach((p,i)=>i?g.lineTo(...p):g.moveTo(...p));g.closePath();g.fillStyle=color;g.fill();};
  for(const side of [-1,1]){
-  if(c.alive&&!c.lightsOff)face([[.916,side*.58],[.956,side*.66],[.903,side*.75],[.865,side*.74]],'#e7ece3');
+  if(c.alive&&!c.lightsOff)face([[.875,side*.56],[.946,side*.56],[.92,side*.75],[.875,side*.81]],'#e7ece3');
   if(hazard||c.alive&&brake>.05)face([[-.986,side*.34],[-.986,side*.83],[-.949,side*.83],[-.949,side*.34]],hazard?'#f0a148':brake>.5?'#ff8b71':'#d44b3d');
   if(reverse)face([[-.979,side*.14],[-.979,side*.28],[-.944,side*.28],[-.944,side*.14]],'#e2e5cc');
  }
