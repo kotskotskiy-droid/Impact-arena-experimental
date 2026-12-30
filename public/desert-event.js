@@ -25,7 +25,7 @@ function iaDesertEventTick(r,dt){
   const dx=p.x-d.lastX,dir=Math.sign(p.vx),on=p.x>lo&&p.x<hi&&Math.abs(p.y-y)<hw-p.spec.width/2&&Math.abs(p.vx)>3/SPEED_KMH&&Math.abs(p.vy)<Math.abs(p.vx)*.35;
   if(on&&dir&&(!d.dir||d.dir===dir)&&dx*dir>=0)d.distance+=Math.min(Math.abs(dx),Math.abs(p.vx)*dt*2+2);else d.distance=0;d.dir=dir;d.lastX=p.x;
   if(!d.repeat&&(d.distance<50*SV32_M||!on))return;
-  const travel=d.repeat?(Math.cos(p.a)>=0?1:-1):dir;d.dir=travel;d.x=travel>0?hi:lo;
+  const travel=d.repeat?(Math.cos(p.a)>=0?1:-1):dir;d.dir=travel;d.x=travel>0?hi:lo;if(d.repeat){const dist=Math.max(69/SPEED_KMH*2.9,view.w/(2*view.s)+100);d.x=clamp(p.x+travel*dist,lo,hi);}
   if(d.repeat){const lanes=road.lanes||4,w=road.width/lanes,idx=clamp(Math.floor((p.y-y+hw)/w),0,lanes-1),next=idx===0?1:idx===lanes-1?idx-1:idx+(p.y<y?-1:1);d.y=y-hw+(next+.5)*w;}else d.y=y+clamp(p.y-y,-hw+35,hw-35);d.end=travel>0?lo:hi;
   const a=travel>0?Math.PI:0,speed=69/SPEED_KMH,co=Math.cos(a);
   const t=makeCar(9101,d.x,d.y,a,'pickup');t.spec={...t.spec,model:'Цистерна',length:100,width:52,mass:8,armor:2,engine:'truck',drive:'RWD',height:1.6,wheelbase:.66};t.hp=t.maxHp=100;t.color='#9babae';t.truck=true;t.iaDesertChase=true;t.cabType='cabover';t.trailerType='tank';t.lightsOff=false;t.vx=co*speed;t.vy=0;t.spawnShield=0;iaTankerAlign(t);
@@ -36,7 +36,7 @@ function iaDesertEventTick(r,dt){
  const remain=(d.end-t.x)*dir,turn=clamp((460-remain)/320,0,1),base=dir>0?0:Math.PI,targetY=d.repeat?d.y:y+(d.y-y)*(1-turn)+Math.sin(turn*Math.PI)*55;
  const desired=base+clamp((targetY-t.y)*dir/170,-.23,.23);const yaw=clamp(angleDiff(desired,t.a)/Math.max(dt,.001),-.7,.7);t.a+=yaw*dt;chassisState(t);suspensionStep(t,0,clamp(yaw*.55,-.35,.35),{spring:24,damping:7.6},dt);t.vx=Math.cos(t.a)*speed;t.vy=Math.sin(t.a)*speed;t.x+=t.vx*dt;t.y+=t.vy*dt;updateHighwayTrailer(t,dt);const v=t.trailer,ta=v.a;
  const rearX=v.x-Math.cos(ta)*v.spec.length/2,rearY=v.y-Math.sin(ta)*v.spec.length/2;
- const gap=((rearX-b.x)*Math.cos(ta)+(rearY-b.y)*Math.sin(ta)-b.spec.length/2)/SV32_M;if(gap<=4.2)d.followBrake=true;else if(gap>=5.7)d.followBrake=false;const gx=rearX-Math.cos(ta)*(5*SV32_M+b.spec.length/2),gy=rearY-Math.sin(ta)*(5*SV32_M+b.spec.length/2);d.steeringQueue.push({t:d.t,x:gx,y:gy});while(d.steeringQueue.length>1&&d.steeringQueue[1].t<=d.t-.1)d.steeringQueue.shift();
+ const gap=((rearX-b.x)*Math.cos(ta)+(rearY-b.y)*Math.sin(ta)-b.spec.length/2-speed*dt)/SV32_M;if(gap<=4.2)d.followBrake=true;else if(gap>=5.7)d.followBrake=false;const gx=rearX-Math.cos(ta)*(5*SV32_M+b.spec.length/2),gy=rearY-Math.sin(ta)*(5*SV32_M+b.spec.length/2);d.steeringQueue.push({t:d.t,x:gx,y:gy});while(d.steeringQueue.length>1&&d.steeringQueue[1].t<=d.t-.1)d.steeringQueue.shift();
  const target=d.steeringQueue[0],dx=target.x-b.x,dy=target.y-b.y,along=dx*Math.cos(ta)+dy*Math.sin(ta),heading=ta+clamp(Math.atan2(-Math.sin(ta)*dx+Math.cos(ta)*dy,Math.max(70,along+110)),-.55,.55);
  b.a+=clamp(angleDiff(heading,b.a),-dt*1.5,dt*1.5);const bs=d.followBrake?speed*.91:speed*1.09;b.vx=lerp(b.vx,Math.cos(b.a)*bs,1-Math.exp(-dt*25));b.vy=lerp(b.vy,Math.sin(b.a)*bs,1-Math.exp(-dt*25));b.x+=b.vx*dt;b.y+=b.vy*dt;
  if(!d.repeat&&!d.warned&&(t.x-p.x)*d.dir>0&&Math.abs(t.x-p.x)<Math.max(1,Math.abs(p.vx)+speed)*1.5+20){d.warned=true;d.warning={x:t.x+dir*speed*1.5,y:t.y,t:0};}
