@@ -10,7 +10,7 @@ function panelImpact(c,n,point){
  if(n<2.1)return;
  const face=impactFace(c,point),p=c.panels||(c.panels=freshPanels()),key=face==='front'?'hood':face==='rear'?'rear':face;
  let old=p[key]||0;p[key]=Math.min(6,old+1);if(typeof iaPanelImpact!=='function'||!iaPanelImpact(c,n,point,face,p))registerDoorImpact(c,point,face);
- if(key==='hood'&&old<5&&p[key]>=5)detachable(c,key);
+ if(key==='hood'){if(typeof iaPanelModel==='function'&&iaPanelModel(c.spec)){if(!p.hoodDetached&&p.hood>=5&&c.hp<=15){p.hoodDetached=true;detachable(c,key);}}else if(old<5&&p[key]>=5)detachable(c,key);}
  if(key==='rear'&&old<2&&p[key]>=2&&c.equipment?.trunkFrame&&typeof svTrunkImpact==='function')svTrunkImpact(c);if(key==='rear'&&old<3&&p[key]>=3)detachable(c,key);if(key==='rear'&&old<2&&p[key]>=2&&c.spec.shape==='econoline')dropCrate(c);
 }
 function moveParts(dt){for(let p of looseParts){p.x+=p.vx*dt;p.y+=p.vy*dt;p.a+=p.spin*dt;p.vx*=Math.exp(-4*dt);p.vy*=Math.exp(-4*dt);p.spin*=Math.exp(-3*dt);p.x=clamp(p.x,M+7,W-M-7);p.y=clamp(p.y,M+7,H-M-7);}}
@@ -21,10 +21,11 @@ function drawArticulatedPanels(g,c,now){
  const p=c.panels;if(!p)return;
  const L=c.spec.length/2,B=c.spec.width/2,m=modelShapes[c.spec.shape],body=c.spec.bodyClass,[lo,hi]=m.cabin.map(v=>v*L),v=Math.hypot(c.vx,c.vy),flutter=Math.sin(now*.009+c.id*1.9)*(.12+Math.min(.22,v/500));
  const col=c.alive?c.color:tint(c.color,'black',.55);
- if(p.hood>=3){
+ const revised=typeof iaPanelModel==='function'&&iaPanelModel(c.spec);
+ if(revised?p.hoodDetached:p.hood>=3){
    const x=Math.min(hi+2,L-7),end=L-3.8,hw=B*.77,span=end-x;
    drawEngineBay(g,c,x,end,hw);
-   if(p.hood<5){let frac=.34+flutter*.5;g.save();g.translate(x+span*frac*.5,0);bentPanel(g,span*frac,hw*2,col);g.restore();}
+   if(!revised&&p.hood<5){let frac=.34+flutter*.5;g.save();g.translate(x+span*frac*.5,0);bentPanel(g,span*frac,hw*2,col);g.restore();}
  }
  if(p.rear>=2&&!(typeof iaPanelModel==='function'&&iaPanelModel(c.spec))){
    const truck=body==='pickup',van=body==='van',end=-L+2,x=truck||van?end+5:Math.min(end+L*.53,lo-1),hw=B*.77;
