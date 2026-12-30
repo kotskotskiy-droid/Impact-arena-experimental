@@ -9,7 +9,7 @@ function detachable(c,kind){
 function panelImpact(c,n,point){
  if(n<2.1)return;
  const face=impactFace(c,point),p=c.panels||(c.panels=freshPanels()),key=face==='front'?'hood':face==='rear'?'rear':face;
- let old=p[key]||0;p[key]=Math.min(6,old+1);registerDoorImpact(c,point,face);
+ let old=p[key]||0;p[key]=Math.min(6,old+1);if(typeof iaPanelImpact!=='function'||!iaPanelImpact(c,n,point,face,p))registerDoorImpact(c,point,face);
  if(key==='hood'&&old<5&&p[key]>=5)detachable(c,key);
  if(key==='rear'&&old<2&&p[key]>=2&&c.equipment?.trunkFrame&&typeof svTrunkImpact==='function')svTrunkImpact(c);if(key==='rear'&&old<3&&p[key]>=3)detachable(c,key);if(key==='rear'&&old<2&&p[key]>=2&&c.spec.shape==='econoline')dropCrate(c);
 }
@@ -26,7 +26,7 @@ function drawArticulatedPanels(g,c,now){
    drawEngineBay(g,c,x,end,hw);
    if(p.hood<5){let frac=.34+flutter*.5;g.save();g.translate(x+span*frac*.5,0);bentPanel(g,span*frac,hw*2,col);g.restore();}
  }
- if(p.rear>=2){
+ if(p.rear>=2&&!(typeof iaPanelModel==='function'&&iaPanelModel(c.spec))){
    const truck=body==='pickup',van=body==='van',end=-L+2,x=truck||van?end+5:Math.min(end+L*.53,lo-1),hw=B*.77;
    panelPoly(g,[[end,-hw],[x,-hw],[x,hw],[end,hw]],'#0d1519','#05090d',1.1);
    if(truck){g.fillStyle='#63727a';g.fillRect(end+2,-hw,2,hw*2);}
