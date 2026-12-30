@@ -30,7 +30,7 @@ function iaGpuSetScale(scale){
  // Only the physical backing resolution changes. CSS viewport, camera and sim are untouched.
  iaApplyRenderResolution();
 }
-function iaGpuKey(){return [customRun?.id||arenaKey,customRun?.weather||'',view.w,view.h,iaRenderDpr(),settings.cameraZoom,settings.qualityShadows,settings.qualityReflections,settings.qualityShaders,settings.gameSpeed].join('|');}
+function iaGpuKey(){return [customRun?.id||arenaKey,customRun?.weather||'',view.w,view.h,iaRenderDpr(),settings.cameraZoom,settings.qualityShadows,settings.qualityReflections,settings.qualityShaders,settings.solarCycle!==false,settings.gameSpeed].join('|');}
 function iaGpuCreate(now){
  const diag=iaPerfRun.gpuDiagnostic,scale=iaGpuLevels[diag.nextPhase];
  iaGpuSetScale(scale);

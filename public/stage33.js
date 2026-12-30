@@ -3,7 +3,7 @@
 const V33_PHYS=[['steerAnglePct','Максимальный угол выворота',50,150,5],['steerResponsePct','Скорость поворота руля',50,200,5],['steerEquipmentPct','Доля прибавки от «Выворота»',0,100,5],['steerReturnPct','Возврат руля к центру',25,200,5]];
 const V33_GFX=['Shadows','Reflections','Shaders'];
 function v33Quality(n){return clamp(Number(settings['quality'+n]??(settings['gfx'+n]===false?0:3)),0,3);}
-function v33ApplySettings(){for(const [key] of V33_PHYS)if($(key)){$(key).value=settings[key]??100;$('val-'+key).textContent=$(key).value+'%';}for(const n of V33_GFX){const key='quality'+n;if($(key))$(key).value=v33Quality(n);settings['gfx'+n]=v33Quality(n)>0;}if(typeof state!=='undefined'&&state==='menu'&&menuScreen==='home')$('note').textContent='Выбрано: '+VEHICLES[settings.vehicle].model+' · v'+iaPerfBuild;}
+function v33ApplySettings(){for(const [key] of V33_PHYS)if($(key)){$(key).value=settings[key]??100;$('val-'+key).textContent=$(key).value+'%';}for(const n of V33_GFX){const key='quality'+n;if($(key))$(key).value=v33Quality(n);settings['gfx'+n]=v33Quality(n)>0;}if($('solarCycle'))$('solarCycle').value=settings.solarCycle!==false?'on':'off';if(typeof state!=='undefined'&&state==='menu'&&menuScreen==='home')$('note').textContent='Выбрано: '+VEHICLES[settings.vehicle].model+' · v'+iaPerfBuild;}
 function v33Bind(action,i){
  const compatible=(a,b)=>['fire','boost'].includes(a)&&['fire','boost'].includes(b),base={gas:[7,0],brake:[6,1],boost:[5,2],handbrake:[4,3]},keys=Object.keys(settings.binds),list=k=>settings.binds[k]===null?(base[k]||[]):[settings.binds[k]];
  const conflicts=keys.filter(k=>k!==action&&!compatible(k,action)&&list(k).includes(i)),old=list(action)[0],next={...settings.binds};
@@ -24,6 +24,7 @@ function v33SettingsUI(){
  for(const [id,name] of [['interact','Взаимодействие / добыча'],['lights','Фары вкл / выкл'],['beam','Ближний / дальний'],['fire','Огонь (выживание)'],['cargo','Багажник'],['weaponPrev','Оружие: предыдущее'],['weaponNext','Оружие: следующее']]){const b=document.createElement('button');b.dataset.bind=id;b.type='button';b.append(name,document.createElement('b'));b.onclick=()=>{binding=binding===id?null:id;applySettings();};$('bindings').append(b);}
  for(const id of ['renderScale','renderPreset'])gfx.append($(id).closest('.field'));gfx.append($('full'),$('fullStatus'));
  for(const n of V33_GFX){const old=$('gfx'+n);if(old)old.closest('label').hidden=true;const label={Shadows:'Тени',Reflections:'Отражения',Shaders:'Шейдеры / свет и материалы'}[n];const el=sv25Field(gfx,label,'quality'+n,'select',[[0,'Выкл.'],[1,'Низкие'],[2,'Средние'],[3,'Высокие']]);el.onchange=()=>{settings['quality'+n]=+el.value;settings['gfx'+n]=+el.value>0;persistSettings();applySettings();};}
+ const solar=sv25Field(gfx,'Цикл теней дня (тест)','solarCycle','select',[['on','Вкл.'],['off','Выкл.']]);solar.onchange=()=>{settings.solarCycle=solar.value==='on';persistSettings();applySettings();};
  sv29Graphics.hidden=true;for(const e of [...$('settings-camera').children])if(e.classList.contains('setting-section')&&e.textContent==='ГРАФИКА')e.hidden=true;
  hud.append($('serviceScale').closest('.field'));for(const id of ['hudLayoutOpen','editorOpen']){if(id==='hudLayoutOpen')hud.append($(id));}
  if(hudSection){let el=hudSection;while(el){const next=el.nextElementSibling;hud.append(el);el=next;}}
@@ -46,11 +47,37 @@ function v33MoonNight(r=customRun){return !!r?.survival&&r.svNightNumber>0&&r.sv
 function v33Sun(){const h=customRun?.hour??12;if(settings.survNight)return 0;return v33Smooth((h-4.7)/2.3)*v33Smooth((21-h)/2.7);}
 function v33Darkness(){return customRun?.survival?1-v33Sun():0;}
 function v33Twilight(){const h=customRun?.hour??12;return settings.survNight?0:Math.max(0,1-Math.abs(h-6)/1.8,1-Math.abs(h-19.5)/1.8);}
+// Experimental visual-only sun. North is -Y; east is +X, independent
+// of the camera and car heading. Existing night/AI/time rules stay intact.
+function iaSolarEnabled(){return settings.solarCycle!==false&&matchMode==='custom'&&!!customRun?.survival&&!customRun.map?.sv717Grave;}
+function iaSolarState(hour,weights={clear:1},forcedNight=false){
+ const h=((Number(hour)||0)%24+24)%24,dawn=5.5,noon=12,dusk=20;
+ const p=h<=noon?clamp((h-dawn)/(noon-dawn),0,1)*.5:.5+clamp((h-noon)/(dusk-noon),0,1)*.5;
+ const angle=p*Math.PI,alt=Math.sin(angle),sunX=Math.cos(angle),sunY=Math.sin(angle);
+ const direct=clamp((weights.clear||0)+(weights.heat||0)*.9+(weights.snow||0)*.45+(weights.rain||0)*.14+(weights.storm||0)*.05+(weights.fog||0)*.12+(weights.blizzard||0)*.04,0,1);
+ const strength=forcedNight?0:v33Smooth((h-dawn)/.65)*v33Smooth((dusk-h)/.8)*direct;
+ const length=clamp(.33+2.5*(1-alt)**1.45,.33,2.83);
+ const warm=forcedNight?0:Math.max(v33Smooth((h-5.4)/.4)*Math.max(0,1-Math.abs(h-6.1)/1.25),Math.max(0,1-Math.abs(h-19.3)/1.5))*direct;
+ const morning=forcedNight?0:v33Smooth((h-4.6)/.7)*v33Smooth((6.15-h)/.65);
+ const blue=forcedNight?0:v33Smooth((h-19.65)/.85)*v33Smooth((21.5-h)/1.2);
+ return {sunX,sunY,dx:-sunX*length,dy:-sunY*length,strength,warm,morning,blue,direct,length};
+}
+let iaSolarFrame=null;
+function iaSolarLight(){return iaSolarFrame||iaSolarState(customRun?.hour,v33WeatherWeights(),settings.survNight);}
+function iaSolarAtmosphere(g){
+ const light=iaSolarLight(),rot=view.rotation||0,co=Math.cos(rot),si=Math.sin(rot),x=light.sunX*co-light.sunY*si,y=light.sunX*si+light.sunY*co;
+ if(light.morning>.001){g.fillStyle='rgba(222,233,244,'+(light.morning*.15)+')';g.fillRect(0,0,view.w,view.h);}
+ if(light.blue>.001){g.fillStyle='rgba(80,113,195,'+(light.blue*.19)+')';g.fillRect(0,0,view.w,view.h);}
+ if(light.warm>.001){
+  const w=view.w,h=view.h,span=Math.abs(x)*w/2+Math.abs(y)*h/2||1,grad=g.createLinearGradient(w/2+x*span,h/2+y*span,w/2-x*span,h/2-y*span);
+  grad.addColorStop(0,'rgba(255,133,63,'+(light.warm*.30)+')');grad.addColorStop(.55,'rgba(244,151,87,'+(light.warm*.12)+')');grad.addColorStop(1,'rgba(96,109,159,'+(light.warm*.075)+')');g.fillStyle=grad;g.fillRect(0,0,w,h);
+ }
+}
 function v33Atmosphere(g,now){
  const r=customRun,weights=v33WeatherWeights(),dark=v33Darkness(),flash=clamp((r.thunder||0)*2.6,0,1),q=svDarkG,scale=Math.min(1,850/view.w,650/view.h),ww=Math.ceil(view.w*scale),hh=Math.ceil(view.h*scale);
  if(svDarkCanvas.width!==ww||svDarkCanvas.height!==hh){svDarkCanvas.width=ww;svDarkCanvas.height=hh;}q.setTransform(scale,0,0,scale,0,0);
  sv32NightMask(q,g,scale,dark>.01,flash);if(dark>.01&&v33MoonNight(r)){g.fillStyle='rgba(76,116,190,'+(.04*dark)+')';g.fillRect(0,0,view.w,view.h);}
- const twilight=v33Twilight();if(twilight>.01){const glow=g.createLinearGradient(0,0,view.w,view.h);glow.addColorStop(0,'rgba(255,159,83,'+(.19*twilight)+')');glow.addColorStop(1,'rgba(79,101,182,'+(.15*twilight)+')');g.fillStyle=glow;g.fillRect(0,0,view.w,view.h);}
+ const twilight=v33Twilight();if(iaSolarEnabled())iaSolarAtmosphere(g);else if(twilight>.01){const glow=g.createLinearGradient(0,0,view.w,view.h);glow.addColorStop(0,'rgba(255,159,83,'+(.19*twilight)+')');glow.addColorStop(1,'rgba(79,101,182,'+(.15*twilight)+')');g.fillStyle=glow;g.fillRect(0,0,view.w,view.h);}
  if(weights.fog>.001){g.fillStyle='rgba(160,176,183,'+weights.fog*(.34-.12*dark)+')';g.fillRect(0,0,view.w,view.h);}
  const rain=(weights.rain||0)+(weights.storm||0),snow=svWeather()==='blizzard'?0:weights.snow||0,storm=weights.storm||0,t=now/1000,wind=r.sv29Wind,wa=(wind?.a||0)+(view.rotation||0),wx=(wind?.strength||0)*.30*Math.cos(wa),wy=Math.max(.20,.63+(wind?.strength||0)*.30*Math.sin(wa));
  if(iaOptWeather){
@@ -73,7 +100,7 @@ function v33PickupFrame(g,c,d,x,z){const p=d.project(x,0,z);g.save();g.transform
  // The bounded LRU is external to cars/maps, so cached canvases never enter saved/online state.
 const iaShadowLRU=new Map(),iaShadowIds=new WeakMap();let iaShadowNextId=1,iaShadowBytes=0,iaShadowCreates=0,iaShadowPrevRotation=NaN,iaShadowCameraStable=true;
 const iaShadowMaxBytes=12*1024*1024,iaShadowMaxCreates=12;
-function iaShadowFrameBegin(){iaShadowCreates=0;const rotation=view.rotation||0;iaShadowCameraStable=Number.isFinite(iaShadowPrevRotation)&&Math.round(rotation*10000)===Math.round(iaShadowPrevRotation*10000);iaShadowPrevRotation=rotation;}
+function iaShadowFrameBegin(){iaSolarFrame=iaSolarEnabled()?iaSolarState(customRun.hour,v33WeatherWeights(),settings.survNight):null;iaShadowCreates=0;const rotation=view.rotation||0;iaShadowCameraStable=Number.isFinite(iaShadowPrevRotation)&&Math.round(rotation*10000)===Math.round(iaShadowPrevRotation*10000);iaShadowPrevRotation=rotation;}
 function iaShadowAngle(g){const t=g.getTransform();return Math.round(Math.atan2(t.b,t.a)*10000)/10000;}
 function iaShadowScale(){
  const scale=view.s*view.dpr;
@@ -101,8 +128,54 @@ function iaCarShadowPath(c){
  iaCarShadowPaths.set(c,{shape:s.shape,l:s.length,w:s.width,version:v,marks:c.marks,path});return path;
 }
 function iaCarShadowPaint(g,c,q){if(q>=2){g.shadowColor='#07101788';g.shadowBlur=q===3?9:4;}g.fillStyle=q===1?'#07101753':'#07101787';if(iaOptShadows&&typeof Path2D==='function')g.fill(iaCarShadowPath(c));else{bodyContour(g,c.spec,c.marks);g.fill();}}
+// Append the swept silhouette of an oriented footprint to one shared path.
+function iaSolarBox(g,x,y,a,rx,ry,height,sun){
+ if(!(rx>0&&ry>0&&height>0))return;
+ const co=Math.cos(a),si=Math.sin(a),dx=sun.dx*height,dy=sun.dy*height,ux=dx*co+dy*si,uy=-dx*si+dy*co,sx=ux<0?-1:1,sy=uy<0?-1:1,tx=Math.abs(ux),ty=Math.abs(uy);
+ const pts=[[-rx,-ry],[rx,-ry],[rx+tx,-ry+ty],[rx+tx,ry+ty],[-rx+tx,ry+ty],[-rx,ry]];
+ if(sx*sy<0)pts.reverse();
+ for(let i=0;i<pts.length;i++){const u=pts[i][0]*sx,v=pts[i][1]*sy,px=x+u*co-v*si,py=y+u*si+v*co;i?g.lineTo(px,py):g.moveTo(px,py);}g.closePath();
+}
+function iaSolarDisc(g,x,y,rx,ry,a=0){g.moveTo(x+Math.cos(a)*rx,y+Math.sin(a)*rx);g.ellipse(x,y,rx,ry,a,0,TAU);g.closePath();}
+function iaSolarInView(x,y,r,h,sun){const span=Math.hypot(view.w,view.h)/(2*view.s)+r+8;return Math.abs(x-view.cx)<=span+Math.abs(sun.dx)*h&&Math.abs(y-view.cy)<=span+Math.abs(sun.dy)*h;}
+function iaSolarMapShadows(g,sun,q){
+ if(sun.strength<=.001)return;
+ g.save();g.beginPath();
+ for(const o of customRun.map.objects){
+  const k=o.type,r=MAP_OBJECTS[k]?.[1]||20,a=(o.rot||0)*Math.PI/180;
+  if(['repair','boost','armor','ball','goal','spawn','tunnel'].includes(k))continue;
+  const b=mapBuilding(k)?sv25Shape(o):null,scale=mapBuilding(k)?sv713BuildingScale(o):1;
+  let rx=b?.w||r*.79*scale,ry=b?.h||r*.62*scale,h=mapBuilding(k)?(k.startsWith('flat')?70:k.startsWith('house')?52:42)*Math.min(2.5,scale):k==='tree'?58:k==='bush'?9:k==='watchtower'?68:k==='statue'?52:/truck|cabover/i.test(k)?44:k==='column'?32:k==='sign'?20:k==='cone'?8:k==='stump'?5:k==='cactus'?23:k==='dryBush'?6:14;
+  let x=o.x,y=o.y;
+  if(b){rx+=6;ry+=b.kind==='garage'?21:7;const ext=b.kind==='garage'?18:3;x-=Math.sin(a)*ext;y+=Math.cos(a)*ext;if(o.destroyed)h*=.24;}
+  else if(!mapBuilding(k)){
+   rx=r;ry=/truck|cabover/i.test(k)?26:k==='dumpster'?r*.62:k==='bench'?r*.48:k==='statue'||k==='watchtower'?r*.8:r*.6;
+   if(k==='bush'||k==='tree')rx=ry=r;
+  }
+  if(!iaSolarInView(x,y,Math.hypot(rx,ry),h,sun))continue;
+  if(k==='tree'){
+   // Trunk joins the displaced crown shadow; no fake giant circular trunk.
+   const dx=sun.dx*h,dy=sun.dy*h,angle=Math.atan2(dy,dx);
+   iaSolarBox(g,x,y,angle,3,r*.16,h,sun);
+   iaSolarDisc(g,x+dx,y+dy,r*.97,r*.88,angle);
+  }else if(['bush','stump','cone','cactus','dryBush','column'].includes(k)){
+   const dx=sun.dx*h,dy=sun.dy*h,angle=Math.atan2(dy,dx),len=Math.hypot(dx,dy);
+   iaSolarDisc(g,x+dx*.5,y+dy*.5,rx+len*.5,k==='bush'?ry*.9:rx*.75,angle);
+  }else iaSolarBox(g,x,y,a,rx,ry,h,sun);
+ }
+ // Unattached arena obstacles are not duplicated by the map-object path.
+ for(const o of obstacles){if(o.custom||o.noCollision)continue;const rx=o.hx||o.r,ry=o.hy||o.r;if(iaSolarInView(o.x,o.y,Math.hypot(rx,ry),20,sun))iaSolarBox(g,o.x,o.y,o.a||0,rx,ry,20,sun);}
+ g.fillStyle='rgba(15,23,33,'+((.22+.045*q)*sun.strength)+')';g.fill();g.restore();
+}
+function iaSolarCarShadows(g,list){
+ if(!iaSolarEnabled())return;const q=v33Quality('Shadows'),sun=iaSolarLight();if(!q||sun.strength<=.001)return;
+ g.save();g.beginPath();
+ for(const c of list){if(c.sv32Gone||c.tankerEscaped)continue;const s=c.spec,r=s.length*.48,b=s.width*.48,h=c.truck||c.tanker?40:c.bossTank?33:Math.min(45,20*s.height+5);
+  if(iaSolarInView(c.x,c.y,Math.hypot(r,b),h,sun))iaSolarBox(g,c.x,c.y,c.a,r,b,h,sun);}
+ g.fillStyle='rgba(15,23,33,'+((.25+.04*q)*sun.strength)+')';g.fill();g.restore();
+}
 function v33CarShadow(g,c){
- const q=v33Quality('Shadows');if(!q)return;g.save();g.translate(2.5,4);
+ const q=v33Quality('Shadows');if(!q)return;if(iaSolarEnabled()){g.save();g.fillStyle='rgba(10,16,23,.13)';if(typeof Path2D==='function')g.fill(iaCarShadowPath(c));else{bodyContour(g,c.spec,c.marks);g.fill();}g.restore();return;}g.save();g.translate(2.5,4);
  let sp=null;
  if(iaOptShadows&&g.globalAlpha===1&&g.globalCompositeOperation==='source-over'){
   const s=c.spec;let damage='clean';if(c.marks?.length){let id=iaShadowIds.get(c);if(!id){id=iaShadowNextId++;iaShadowIds.set(c,id);}damage=id+':'+(c.damageVersion||0)+':'+c.marks.length;}
@@ -129,12 +202,12 @@ function iaObstacleShadow(g,o,sun,q,scale){
 }
 function v33BodyFinish(g,c,d){const q=v33Quality('Shaders'),r=v33Quality('Reflections');if(!q&&!r)return;const sun=customRun?.survival?v33Sun():.9,wet=customRun?.survival?(customRun.wetness||0):0;
  const {rlo,rhi,B,project,roof}=d;g.save();g.beginPath();for(const [i,x,y] of [[0,rlo,-B*.65],[1,rhi,-B*.65],[2,rhi,B*.65],[3,rlo,B*.65]]){const p=project(x,y,roof);i?g.lineTo(...p):g.moveTo(...p);}g.closePath();g.clip();
- if(q){const p=project(0,-B,roof),t=project(0,B,roof);const grad=g.createLinearGradient(...p,...t);grad.addColorStop(0,'rgba(244,225,192,'+(.07*q*sun)+')');grad.addColorStop(.4,'rgba(245,250,255,'+(.025*q)+')');grad.addColorStop(1,'rgba(5,18,33,'+(.045*q)+')');g.fillStyle=grad;g.fillRect(-d.L*1.5,-B*2,d.L*3,B*4);}
+ if(q){let p=project(0,-B,roof),t=project(0,B,roof),direct=sun;if(iaSolarEnabled()){const l=iaSolarLight();direct=l.strength;const co=Math.cos(c.a),si=Math.sin(c.a),x=l.sunX*co+l.sunY*si,y=-l.sunX*si+l.sunY*co,mid=(rlo+rhi)/2,span=Math.abs(x)*(rhi-rlo)/2+Math.abs(y)*B*.65;p=project(mid+x*span,y*span,roof);t=project(mid-x*span,-y*span,roof);}const grad=g.createLinearGradient(...p,...t);grad.addColorStop(0,'rgba(244,225,192,'+(.07*q*direct)+')');grad.addColorStop(.4,'rgba(245,250,255,'+(.025*q)+')');grad.addColorStop(1,'rgba(5,18,33,'+(.045*q)+')');g.fillStyle=grad;g.fillRect(-d.L*1.5,-B*2,d.L*3,B*4);}
  if(r>=1){const p=project(rlo,0,roof),t=project(rhi,0,roof),shine=g.createLinearGradient(...p,...t);shine.addColorStop(0,'#d9efff00');shine.addColorStop(.35,'rgba(215,243,255,'+(.04*r+.12*wet)+')');shine.addColorStop(.49,'#e4f6ff00');shine.addColorStop(1,'#e4f6ff00');g.fillStyle=shine;g.fillRect(-d.L*1.5,-B*2,d.L*3,B*4);}g.restore();}
 function v33WorldEffects(g,now){const q=v33Quality('Shadows'),ref=v33Quality('Reflections'),shader=v33Quality('Shaders'),sun=customRun?.survival?v33Sun():.9,span=Math.hypot(view.w,view.h)/view.s*.67;
- if(q&&customRun?.survival&&matchMode==='custom'){g.save();const scale=iaOptShadows&&iaShadowCameraStable&&g.globalAlpha===1&&g.globalCompositeOperation==='source-over'?iaShadowScale():0;for(const o of obstacles){if(o.noCollision||Math.hypot(o.x-view.cx,o.y-view.cy)>span+o.r)continue;iaObstacleShadow(g,o,sun,q,scale);}g.restore();}
+ if(q&&iaSolarEnabled()){g.save();g.beginPath();g.rect(M,M,W-M*2,H-M*2);g.clip();iaSolarMapShadows(g,iaSolarLight(),q);g.restore();}else if(q&&customRun?.survival&&matchMode==='custom'){g.save();const scale=iaOptShadows&&iaShadowCameraStable&&g.globalAlpha===1&&g.globalCompositeOperation==='source-over'?iaShadowScale():0;for(const o of obstacles){if(o.noCollision||Math.hypot(o.x-view.cx,o.y-view.cy)>span+o.r)continue;iaObstacleShadow(g,o,sun,q,scale);}g.restore();}
  if(ref&&customRun?.survival&&matchMode==='custom'&&(customRun.wetness||0)>.05){g.save();v34SightClip(g);const wet=customRun.wetness;for(const l of sv32Lights()){if(Math.hypot(l.x-view.cx,l.y-view.cy)>span+l.r||!['asphalt','concrete','water'].includes(svSurfaceType(customRun.map,l.x,l.y)))continue;g.save();v34BeamClip(g,l);g.translate(l.x,l.y);g.rotate(l.a);g.globalCompositeOperation='screen';const len=l.r*(.40+ref*.10),w=18+ref*10;g.globalAlpha=wet*ref*.10*l.alpha;g.drawImage(sv32BeamTexture(l.arc,l.color),0,-w,len,w*2);g.restore();}g.restore();}
- if(shader>=2&&matchMode==='custom'&&customRun?.survival){let tw=v33Twilight();if(tw>.05){g.save();g.fillStyle='rgba(239,164,104,'+(.025*shader*tw)+')';g.fillRect(view.cx-span,view.cy-span,span*2,span*2);g.restore();}}
+ if(shader>=2&&matchMode==='custom'&&customRun?.survival&&!iaSolarEnabled()){let tw=v33Twilight();if(tw>.05){g.save();g.fillStyle='rgba(239,164,104,'+(.025*shader*tw)+')';g.fillRect(view.cx-span,view.cy-span,span*2,span*2);g.restore();}}
 }
 function v33StatusIcon(g,c,y){g.save();g.globalAlpha=.4;g.lineWidth=1.6;if(c.v33BlindUntil>clock){g.strokeStyle='#fff';g.beginPath();g.ellipse(0,y,7,3.5,0,0,TAU);g.stroke();g.beginPath();g.arc(0,y,1.8,0,TAU);g.fillStyle='#fff';g.fill();}else{g.fillStyle='#efac37';g.strokeStyle='#ed442c';g.beginPath();g.moveTo(0,y-7);g.lineTo(-7,y+5);g.lineTo(7,y+5);g.closePath();g.fill();g.stroke();g.fillStyle='#2c2020';g.fillRect(-.8,y-3,1.6,5);g.fillRect(-.8,y+3,1.6,1.6);}g.restore();}
 // Navigation mesh: inflate real collision footprints, not the tree canopy or imaginary circles.
