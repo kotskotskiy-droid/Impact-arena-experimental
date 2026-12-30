@@ -126,7 +126,7 @@ function drawCustomMinimap(g,s,ox,oy,cachedBase=false){
 }
 function csButton(label,action,parent=$('csBody')){const b=document.createElement('button');b.textContent=label;b.onclick=action;parent.appendChild(b);return b;}
 function csText(text,parent=$('csBody')){const p=document.createElement('p');p.textContent=text;parent.appendChild(p);}
-function csClear(title){$('csClose').hidden=!['fuel','meteo','events','dealer'].includes(customServiceObject?.role);customService.classList.remove('sv-inventory');$('csTitle').textContent=title;$('csStats').textContent=customStats();$('csBody').replaceChildren();}
+function csClear(title){$('csClose').hidden=!['fuel','meteo','events','dealer','specStation'].includes(customServiceObject?.role);customService.classList.remove('sv-inventory');$('csTitle').textContent=title;$('csStats').textContent=customStats();$('csBody').replaceChildren();}
 function closeCustomService(){if(!customServiceOpen)return;const closed=customServiceObject;$('v34ItemInfo')?.remove();customServiceOpen=false;customService.hidden=true;customService.classList.remove('sv-inventory');customServiceObject=null;state='playing';clearInput();prev=performance.now();accum=0;gameAudioStart();if(customRun?.survival)sv717ShopExit(closed);}
 function openCustomService(o){customServiceObject=o;customServiceOpen=true;customService.hidden=false;state='custom-service';player.vx=player.vy=0;clearInput();gameAudioQuiet();showCustomService();}
 function csPercent(label,fn){

@@ -21,3 +21,28 @@ body.hw-follow #toast{overflow-wrap:anywhere;text-align:center}
 #mapEditor .me-zoom{left:auto;right:8px;bottom:auto;top:8px;flex-direction:column;align-items:stretch}
 #mapEditor .me-zoom button{min-width:40px;min-height:38px;display:grid;place-items:center}
 #mapEditor .me-zoom #meFit{font-size:10px;max-width:52px;line-height:1.1;padding:4px}
+#cassettePlayer{display:block;width:43px;padding:0;background:none;border:0;box-shadow:none}
+#cassetteToggle{display:grid;place-items:center;width:43px;height:34px;border:1px solid #7694a2;border-radius:7px;background:#10202aee;cursor:pointer;padding:0}
+#cassettePanel{position:absolute;top:0;left:calc(100% + 4px);width:155px;padding:4px;background:#10202af2;border:1px solid #476575;border-radius:7px}
+#cassettePlayer.cassette-left #cassettePanel{left:auto;right:calc(100% + 4px)}
+#cassettePanel .cassette-buttons{grid-template-columns:repeat(4,minmax(0,1fr));margin-top:3px}
+#raceVolumePanel{position:absolute;top:calc(100% + 4px);right:0;display:flex;flex-direction:column;align-items:center;padding:6px;background:#10202af2;border:1px solid #476575;border-radius:7px}
+#raceVolumePanel input{writing-mode:vertical-lr;direction:rtl;width:28px;height:112px;touch-action:none;accent-color:#61dfff}
+#raceVolumePanel output{font:11px system-ui;color:#d6f5ff}
+#cassettePlayer.cassette-up #raceVolumePanel{top:auto;bottom:calc(100% + 4px)}
+#cassettePlayer[hidden],#cassettePanel[hidden],#raceVolumePanel[hidden]{display:none!important}
+.ia-spec-row{display:flex;align-items:center;gap:8px;min-height:36px;padding:5px;border:1px solid #4b606d;border-radius:5px;margin:3px;color:#e3f0f4;background:#162831}
+.ia-spec-row canvas{width:52px;height:38px;object-fit:contain}
+.ia-spec-row strong,.ia-spec-row small{display:block}
+.ia-spec-row small{color:#c6d8df;font-size:.8em}
+.ia-spec-incompatible{border-color:#ff5e62;animation:iaSpecRed 1.1s ease-in-out 3}
+.ia-spec-capacity{border-color:#ffd55b;animation:iaSpecYellow 1.1s ease-in-out 3}
+@keyframes iaSpecRed{50%{background:#872c36;border-color:#ffaaaa}}
+@keyframes iaSpecYellow{50%{background:#74601c;border-color:#fff2ac}}
+
+/* The survival stylesheet previously shrank the old cassette; keep the new touch targets full-size. */
+body #cassettePlayer{width:43px;padding:0}
+body #cassettePlayer .cassette-icon{transform:none;margin-bottom:0}
+body #cassettePlayer #cassetteName{font-size:10px}
+body #cassettePlayer .cassette-buttons{gap:3px}
+body #cassettePlayer .cassette-buttons button{height:32px;font-size:13px;border-radius:6px}

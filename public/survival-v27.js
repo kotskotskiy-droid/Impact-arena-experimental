@@ -124,7 +124,7 @@ function sv27HostagePrepare(m){
   }
  }return false;
 }
-function sv27HelpVoice(){try{if('speechSynthesis'in window){const u=new SpeechSynthesisUtterance('Помогите!');u.lang='ru-RU';u.pitch=1.3;u.rate=1.12;u.volume=.65;speechSynthesis.speak(u);}}catch{}}
+function sv27HelpVoice(){try{if('speechSynthesis'in window){const u=new SpeechSynthesisUtterance('Помогите!');u.lang='ru-RU';u.pitch=1.3;u.rate=1.12;u.volume=.65*settings.effectsVolume/100;speechSynthesis.speak(u);}}catch{}}
 function sv27Tick(dt){
  const r=customRun,m=r.map,p=player;sv27AutoRepair();const e=m.hostage;if(e){const c=cars.find(v=>v.id===e.carId),dist=Math.hypot(p.x-e.x,p.y-e.y);
   if(e.state==='waiting'&&dist<300){if(!e.cried){e.cried=true;notify('ИЗ ДОМА: «ПОМОГИТЕ!»');sv27HelpVoice();}if(dist<175){e.state='running';e.person={x:e.x,y:e.y,car:e.carId,hp:14,dead:false,inCar:false};notify('ЛАВ · ОХРАННИК ВЫБЕГАЕТ');}}
@@ -189,7 +189,7 @@ function sv27Minimap(g,s,ox,oy){
  if(m.hostage?.state==='choice'){g.fillStyle='#f5d46c';g.fillRect(ox+m.hostage.x*s-3,oy+m.hostage.y*s-3,6,6);}
  if(r.history?.completed.length>=3)for(const o of m.objects.filter(o=>o.type==='tunnel'&&svExplored(o.x,o.y))){const b=sv27Billboard(o);g.strokeStyle='#b1e8d3';g.strokeRect(ox+b.x*s-3,oy+b.y*s-3,6,6);}
 }
-function sv714Say(line,time=2500){notify(line,time);try{if(settings.soundEnabled&&'speechSynthesis'in window){const u=new SpeechSynthesisUtterance(line);u.lang='ru-RU';u.rate=.95;speechSynthesis.speak(u);}}catch{}}
+function sv714Say(line,time=2500){notify(line,time);try{if(settings.soundEnabled&&'speechSynthesis'in window){const u=new SpeechSynthesisUtterance(line);u.lang='ru-RU';u.rate=.95;u.volume=settings.effectsVolume/100;speechSynthesis.speak(u);}}catch{}}
 function sv714LawTick(r){
  const e=r.sv714Law;if(!e||e.state==='done')return;
  if(e.state==='pending'&&clock>=e.at&&!r.map.v34Highway&&!r.map.sv32Hunt){

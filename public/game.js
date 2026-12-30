@@ -185,6 +185,7 @@ function damage(c,n,attacker,impact){
 }
 function aiControl(c,dt){return matchMode==='bomb'?bombAI(c,dt):sportsMode()?tacticalSportAI(c,dt):tacticalBattleAI(c,dt);}
 function drive(c,controls,dt){
+ c.iaBrakeDemand=Number(controls.brake)||0;
   if(!(matchMode==='custom'&&customRun?.survival)&&typeof sv32Rev==='function')sv32Rev(c,controls,dt);
   c.cool=Math.max(0,c.cool-dt);c.flash=Math.max(0,c.flash-dt);
   const steer=controls.steer??((controls.right?1:0)-(controls.left?1:0));
