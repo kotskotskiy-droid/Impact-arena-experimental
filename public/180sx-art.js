@@ -26,6 +26,12 @@ function ia180sxPaint(g,s,color,hp,alive,flash,shadow,marks=[],bodyOnly=false){
   path(()=>{M(.17,side*.91);Q(.10,side*1.07,.16,side*1.17);Q(.23,side*1.20,.29,side*1.07);T(.29,side*.91);},metal,'#23292d',.58);
   line([[.17,side*1.10],[.245,side*1.11]],'#89979d',.65);
  }
+ g.save();g.beginPath();const cut=[[-.975,-.855],[.925,-.80],[.925,.80],[-.975,.855]].map(([x,y])=>dentPoint(x*L,y*B,marks));
+ // Extend the middle section sideways so the full shoulder is preserved,
+ // while the cutlines themselves move with the shared body dents.
+ const [r0,f0,f1,r1]=cut;g.moveTo(...r0);g.lineTo(...f0);g.lineTo(f0[0],-B*1.6);g.lineTo(r0[0],-B*1.6);g.lineTo(...r0);g.closePath();
+ g.moveTo(...r0);g.lineTo(...f0);g.lineTo(...f1);g.lineTo(...r1);g.closePath();
+ g.moveTo(...r1);g.lineTo(...f1);g.lineTo(f1[0],B*1.6);g.lineTo(r1[0],B*1.6);g.closePath();g.clip();
  bodyContour(g,s,marks);g.fillStyle=flash?'#fff':paint;g.fill();g.strokeStyle='#11171a';g.lineWidth=.85;g.stroke();
  g.save();bodyContour(g,s,marks);g.clip();
  // Flared shoulders, bodykit skirts and sculpted bumpers.
@@ -41,8 +47,7 @@ function ia180sxPaint(g,s,color,hp,alive,flash,shadow,marks=[],bodyOnly=false){
   line([[.748,side*.39],[.90,side*.39]],'#c9ced085',.38);
   line([[.39,side*.53],[.69,side*.45]],side<0?'#f3f6f58b':'#242c335e',.55);
  }
- path(()=>{M(.91,-.76);Q(.99,-.53,.994,0);Q(.99,.53,.91,.76);T(.94,.70);Q(.98,0,.94,-.70);},tint(c,'black',.26),null);
- for(const side of [-1,1])line([[.927,side*.73],[.958,side*.64]],'#85604b',.62);
+
  // Hatch and wing. Both remain on the native belt plane like the base car's trunk.
  path(()=>{M(-.95,-.72);Q(-.86,-.83,-.77,-.78);T(-.74,.78);Q(-.87,.83,-.95,.72);},metal,'#263039',.5);
  // Single fastback greenhouse: four separately defined panes and body-colour roof.
@@ -78,18 +83,24 @@ function ia180sxPaint(g,s,color,hp,alive,flash,shadow,marks=[],bodyOnly=false){
  // to the original dentPoint-deformed contour, never covered by the new paint.
  drawDamage(g,marks);drawGlassCracks(g,s,marks);
  g.restore();if(marks.length){bodyContour(g,s,marks);g.lineWidth=.52;g.strokeStyle='#242a30';g.stroke();}
+ g.restore();
+ if(!bodyOnly)ia180sxBumperTop(g,{spec:s,color,alive,marks},null);
 }
 // Model-specific visible fascia, projected on the same sprung geometry as
 // the original endFace. A front beam is still emitted by sv32Emitters but
 // the concealed pop-up lamp never draws a floating white dot.
 function ia180sxFascia(g,c,d,front){
+ const part=ia180sxBumperParts[front?'front':'rear'];
  const {L,B,belt,rocker,widthAt,project}=d,sign=front?1:-1,x=sign*L;
  const p=(y,z,depth=0)=>{const [px,py]=dentPoint(x-sign*depth,y*widthAt(x-sign*depth),c.marks||[]);return project(px,py,z);};
  const col=c.alive?c.color:'#55595c';
  const poly=(pts,fill,stroke='#1c2429',sw=.42)=>{g.beginPath();pts.forEach(([y,z,k],i)=>i?g.lineTo(...p(y,z,k||0)):g.moveTo(...p(y,z,k||0)));g.closePath();g.fillStyle=fill;g.fill();if(stroke){g.strokeStyle=stroke;g.lineWidth=sw;g.stroke();}};
- const z0=rocker+.35,z1=belt-.35;
+ const z0=rocker+.35,z1=belt-.35; // Attached; no independent health/detach logic yet.
  const grd=g.createLinearGradient(...p(0,z0,1.5),...p(0,z1));grd.addColorStop(0,tint(col,'black',.51));grd.addColorStop(.3,tint(col,'black',.12));grd.addColorStop(.75,col);grd.addColorStop(1,tint(col,'white',.22));
- poly([[-.98,z0,2],[.98,z0,2],[1,z1,0],[-1,z1,0]],grd);
+ const seamZ=belt-part.fasciaDrop;
+ // Upper fascia remains attached to the shell; lower bumper is independently drawn.
+ poly([[-1,seamZ,.3],[1,seamZ,.3],[1,z1,0],[-1,z1,0]],grd);
+ poly([[-.98,z0,2],[.98,z0,2],[1,seamZ,.3],[-1,seamZ,.3]],grd);
  if(front){
   // URAS-style wide central opening flanked by two smaller inlets.
   poly([[-.54,z0+1.2,1.1],[.54,z0+1.2,1.1],[.42,z0+4.2,.75],[-.42,z0+4.2,.75]],'#101517');
@@ -113,12 +124,83 @@ function ia180sxBrakeLamps(g,c,now,d){
  // rear clusters and deform with the same local marks.
  for(const side of [-1,1]){
   const at=(x,y,z=belt)=>{const p=dentPoint(x*L,y*B,c.marks||[]);return project(...p,z);};
-  const points=[at(-.976,side*.47),at(-.976,side*.78),at(-.918,side*.78),at(-.918,side*.47)];
+  const points=[at(-.972,side*.47),at(-.972,side*.78),at(-.918,side*.78),at(-.918,side*.47)];
   if(hazard||brake>.05){g.save();g.beginPath();points.forEach((p,i)=>i?g.lineTo(...p):g.moveTo(...p));g.closePath();g.clip();
   const a=at(-.97,side*.64),b=at(-.916,side*.64),grad=g.createLinearGradient(...a,...b);
   grad.addColorStop(0,hazard?'#f59a36':'#ff4a35');grad.addColorStop(.47,hazard?'#ffd068':'#ff9a70');grad.addColorStop(1,hazard?'#ac5428':'#921c20');
   g.globalAlpha=hazard?.9:.55+.45*brake;g.fillStyle=grad;g.fillRect(-L*1.4,-B*3,L*2.8,B*6);g.restore();}
   if(hazard){const pts=[at(.927,side*.73),at(.958,side*.64),at(.97,side*.64),at(.939,side*.73)];g.beginPath();pts.forEach((p,i)=>i?g.lineTo(...p):g.moveTo(...p));g.closePath();g.fillStyle='#ffaa43';g.fill();}
-  if(reverse){const pts=[at(-.975,side*.22),at(-.975,side*.39),at(-.936,side*.39),at(-.936,side*.22)];g.beginPath();pts.forEach((p,i)=>i?g.lineTo(...p):g.moveTo(...p));g.closePath();g.fillStyle='#e2e5cc';g.fill();}
+  if(reverse){const pts=[at(-.972,side*.22),at(-.972,side*.39),at(-.936,side*.39),at(-.936,side*.22)];g.beginPath();pts.forEach((p,i)=>i?g.lineTo(...p):g.moveTo(...p));g.closePath();g.fillStyle='#e2e5cc';g.fill();}
+ }
+}
+
+// Two independently rendered, fixed visual parts. Their local cutlines are
+// stable IDs for a later bumper-damage feature; no new HP or collision state.
+const ia180sxBumperParts=Object.freeze({
+ front:{id:'180sx.frontBumper',seam:.925,fasciaDrop:4.2,points:[[.925,-.80],[.975,-.70],[1,-.51],[1,.51],[.975,.70],[.925,.80]]},
+ rear:{id:'180sx.rearBumper',seam:-.975,fasciaDrop:4.2,points:[[-.975,-.855],[-.986,-.84],[-1,-.70],[-1,.70],[-.986,.84],[-.975,.855]]}
+});
+function ia180sxBumperTop(g,c,d){
+ const L=c.spec.length/2,B=c.spec.width/2,col=c.alive?c.color:'#55595c';
+ g.save();if(d)g.transform(d.cp,-d.sp*d.sr,0,d.cr,-d.sp*(d.belt-d.lift),-d.cp*d.sr*(d.belt-d.lift));
+ for(const part of Object.values(ia180sxBumperParts)){
+  const points=part.points.map(([x,y])=>dentPoint(x*L,y*B,c.marks||[]));
+  g.save();g.beginPath();points.forEach((p,i)=>i?g.lineTo(...p):g.moveTo(...p));g.closePath();
+  const grad=g.createLinearGradient(0,-B,0,B);grad.addColorStop(0,tint(col,'black',.4));grad.addColorStop(.18,tint(col,'white',.27));grad.addColorStop(.50,col);grad.addColorStop(.90,tint(col,'black',.25));grad.addColorStop(1,tint(col,'black',.45));
+  g.fillStyle=grad;g.fill();g.strokeStyle='#20262b';g.lineWidth=.46;g.stroke();g.clip();
+  const x=part.seam*L;g.strokeStyle='#dbe2e355';g.lineWidth=.55;g.beginPath();g.moveTo(x,-B*.85);g.lineTo(x,B*.85);g.stroke();
+  if(part.id.includes('front'))for(const side of [-1,1]){g.strokeStyle='#85604b';g.lineWidth=.6;g.beginPath();g.moveTo(.94*L,side*.72*B);g.lineTo(.963*L,side*.64*B);g.stroke();}
+  // Reuse existing body impact artwork while the parts are attached.
+  drawDamage(g,c.marks||[]);g.restore();
+ }
+ g.restore();
+}
+
+// Pop-ups: the lens is an actual upright front face of the raised wedge.
+// The top is painted metal; side triangles are opaque, never emissive.
+const ia180sxPopState=new WeakMap();
+function ia180sxPopLift(c,now=performance.now()){
+ const want=c.alive&&!c.lightsOff?1:0;let a=ia180sxPopState.get(c);
+ if(!a){a={value:want,time:now};ia180sxPopState.set(c,a);return a.value;}
+ const dt=Math.max(0,Math.min(100,now-a.time));a.time=now;
+ a.value=clamp(a.value+Math.sign(want-a.value)*dt/240,0,1);
+ if(Math.abs(want-a.value)<.015)a.value=want;
+ return a.value;
+}
+function ia180sxPopGeometry(c,d,side,lift=ia180sxPopLift(c)){
+ const {L,B,belt}=d,hinge=.735*L,closed=.916*L,span=closed-hinge,angle=lift*.63;
+ const front=hinge+span*Math.cos(angle),z=belt+span*Math.sin(angle),inner=side*.36*B,outer=side*.72*B;
+ const point=(x,y,z)=>{const p=dentPoint(x,y,c.marks||[]);return [p[0],p[1],z];};
+ return {hinge,closed,front,z,belt,inner,outer,
+  A:point(hinge,inner,belt),B:point(hinge,outer,belt),C:point(front,outer,z),D:point(front,inner,z),
+  E:point(front,inner,belt),F:point(front,outer,belt),
+  recess:[point(hinge,inner,belt),point(hinge,outer,belt),point(closed,outer,belt),point(closed,inner,belt)]};
+}
+function ia180sxLampOrigin(c,d,side){
+ const q=ia180sxPopGeometry(c,d,side);const p=dentPoint(q.front,(q.inner+q.outer)/2,c.marks||[]);
+ return d.project(...p,(q.z+q.belt)/2);
+}
+function ia180sxDrawPopups(g,c,d,now){
+ const lift=ia180sxPopLift(c,now);if(lift<.015)return;
+ const col=c.alive?c.color:'#55595c';
+ const project=p=>d.project(...p);
+ const face=(pts,fill,stroke='#252d30',w=.42)=>{g.beginPath();pts.map(project).forEach((p,i)=>i?g.lineTo(...p):g.moveTo(...p));g.closePath();g.fillStyle=fill;g.fill();if(stroke){g.strokeStyle=stroke;g.lineWidth=w;g.stroke();}};
+ const area=pts=>{const p=pts.map(project);return p.reduce((v,a,i)=>{const b=p[(i+1)%p.length];return v+a[0]*b[1]-a[1]*b[0];},0)/2;};
+ for(const side of [-1,1]){
+  const q=ia180sxPopGeometry(c,d,side,lift),{A,B,C,D,E,F}=q;
+  face(q.recess,'#10161a','#343a3d',.4);
+  // The exposed side face depends on suspension roll.
+  const i=[A,D,E],o=[B,F,C];
+  if(Math.abs(area(i))>.04&&area(i)*side<0)face(i,tint(col,'black',.44));
+  if(Math.abs(area(o))>.04&&area(o)*side<0)face(o,tint(col,'black',.27));
+  // Front face only appears if the front-facing plane is visible.
+  if(d.pitch>.008&&Math.abs(area([E,F,C,D]))>.05){
+   face([E,F,C,D],'#242b2e');const mid=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
+   const lowerA=mid(E,D,.16),lowerB=mid(F,C,.16),upperA=mid(E,D,.88),upperB=mid(F,C,.88);
+   const lens=[mid(lowerA,lowerB,.09),mid(lowerA,lowerB,.91),mid(upperA,upperB,.91),mid(upperA,upperB,.09)];
+   face(lens,c.alive&&!c.lightsOff?'#e5edf0':'#89989e','#3d4a50',.3);
+  }
+  const a=project(A),b=project(C),grad=g.createLinearGradient(...a,...b);grad.addColorStop(0,tint(col,'white',.20));grad.addColorStop(1,tint(col,'black',.09));
+  face([A,B,C,D],grad,'#222a30',.46);
  }
 }
