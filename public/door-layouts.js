@@ -7,7 +7,7 @@ const doorLayouts={
  focus:[[.245,.027],[.021,-.184]],laurel:[[.125,-.055],[-.060,-.224]],caprice:[[.168,-.006],[-.012,-.188]],
  '850':[[.130,-.052],[-.060,-.234]],stagea:[[.118,-.055],[-.062,-.238]],squire:[[.147,-.031],[-.037,-.205]],
  tahoe:[[.116,-.040],[-.047,-.212]],prado:[[.139,-.040],[-.046,-.224]],discovery:[[.113,-.053],[-.059,-.223]],
- hilux:[[.203,-.033]],f250:[[.177,-.027]],granada:[[.124,-.052]],
+ hilux:[[.24,.018],[.010,-.174]],f250:[[.177,-.027]],granada:[[.124,-.052]],
  econoline:[[.250,.065],[.049,-.064,'cargo','right'],[-.069,-.190,'rearhinge','right']],
  vanette:[[.423,.235],[.218,-.034,'slide','right']],
  sprinter:[[.246,.077],[.049,-.157,'slide','right']],
@@ -25,6 +25,7 @@ function registerDoorImpact(c,point,face){
  if(best&&dist<.039){c.doorHits||={};c.doorHits[best.id]=Math.min(6,(c.doorHits[best.id]||0)+1);}
 }
 function doorLevel(c,d,side){
+ if(typeof iaPanelModel==='function'&&iaPanelModel(c.spec))return c.panels?.zones?.[d.id]??c.doorHits?.[d.id]??0;
  if(c.doorHits&&!c.remote)return c.doorHits[d.id]||0;
  // Old online clients transmit only side-panel counters.
  const count=c.panels?.[side===-1?'left':'right']||0;return d.index===0?count:count>=3?count-1:0;
