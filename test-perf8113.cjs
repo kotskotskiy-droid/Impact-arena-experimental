@@ -1,0 +1,12 @@
+const {make}=require('./test-runtime.cjs'),assert=require('node:assert/strict');
+const {run:r}=make('all',__dirname+'/public');
+r("startCustomTest(SURV_RANGE,true,false);settings.survWeather='clear';customRun.svRangeWeather='clear';customRun.v33WeatherWeights={clear:1};sv820SetTime(customRun,6.5);updateCamera(1,true);render(performance.now())");
+assert.ok(r('iaSolarMaskReady&&iaSolarBounds.length>0'));
+const union=r(`(()=>{const cv=document.createElement('canvas');cv.width=120;cv.height=120;const g=cv.getContext('2d');g.beginPath();iaSolarBox(g,40,45,0,12,9,5,{dx:1,dy:0});iaSolarBox(g,55,45,0,12,9,5,{dx:1,dy:0});g.fillStyle='#0f1721';g.fill();const a=g.getImageData(40,45,1,1).data[3],b=g.getImageData(50,45,1,1).data[3];return [a,b]})()`);
+assert.deepEqual(Array.from(union),[255,255]);
+const shade=r(`(()=>{const saved=[iaSolarMaskReady,iaSolarMaskTransform,iaSolarOpacity];iaSolarMaskReady=true;iaSolarMaskTransform={a:1,b:0,c:0,d:1,e:0,f:0};iaSolarOpacity=.4;iaSolarBounds.push([0,0,1000,1000]);const gg=iaSolarObjects.getContext('2d');gg.setTransform(1,0,0,1,0,0);gg.clearRect(0,0,iaSolarObjects.width,iaSolarObjects.height);gg.fillStyle='#0f1721';gg.fillRect(0,0,50,100);
+const cv=document.createElement('canvas');cv.width=100;cv.height=100;const g=cv.getContext('2d');g.translate(50,50);g.fillStyle='#fff';g.fillRect(-20,-20,40,40);iaSolarShadeLayer(g,{x:50,y:50,a:0,spec:{length:40,width:40}});return [g.getImageData(40,50,1,1).data[0],g.getImageData(60,50,1,1).data[0],g.getImageData(10,10,1,1).data[3]]})()`);
+assert.ok(shade[0]<200&&shade[1]===255&&shade[2]===0,shade);
+const beam=r(`(()=>{const cv=document.createElement('canvas');cv.width=240;cv.height=100;const g=cv.getContext('2d');g.fillStyle='#0f1721';g.fillRect(0,0,240,100);const sight=v34SightClip,clip=v34BeamClip;v34SightClip=()=>{};v34BeamClip=()=>true;try{iaSolarEraseLights(g,[{x:20,y:50,a:0,arc:.34,r:180,alpha:1}],'ground');return [g.getImageData(45,50,1,1).data[3],g.getImageData(45,5,1,1).data[3]];}finally{v34SightClip=sight;v34BeamClip=clip;}})()`);
+assert.ok(beam[0]<80&&beam[1]===255,beam);
+console.log('PASS opaque overlap, object shadow on car pixels only, transform alignment');

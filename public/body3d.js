@@ -70,10 +70,13 @@ function drawSprungCar(g,c,sprite,now){
    const aa=(dx*vy-ex*uy)/det,bb=(dy*vy-ey*uy)/det,cc=(ex*ux-dx*vx)/det,dd=(ey*ux-dy*vx)/det;
    g.save();g.transform(aa,bb,cc,dd,A[0]-aa*P[0]-cc*P[1],A[1]-bb*P[0]-dd*P[1]);
    if(tri.length===3){g.beginPath();for(let n=0;n<3;n++){const q=ps[tri[n]];n?g.lineTo(...q):g.moveTo(...q);}g.closePath();g.clip();}
+   // Render a matching, source-space undercoat inside this very same patch.
+   // It cannot extend beyond the projected panel or expose a second bumper.
+   g.save();g.beginPath();g.rect(a,y0,b-a,y1-y0);g.clip();g.fillStyle=col;if(typeof Path2D==='function')g.fill(iaCarShadowPath(c));else{bodyContour(g,s,c.marks);g.fill();}g.restore();
    g.drawImage(sprite.image,(a-left)*scaleX,(y0+half)*scaleY,(b-a)*scaleX,(y1-y0)*scaleY,a,y0,b-a,y1-y0);g.restore();
   }
  }
- if(tilt<.009)g.drawImage(sprite.image,left,-half,sprite.w,sprite.h);
+ if(tilt<.009){g.save();g.fillStyle=col;if(typeof Path2D==='function')g.fill(iaCarShadowPath(c));else{bodyContour(g,s,c.marks);g.fill();}g.restore();g.drawImage(sprite.image,left,-half,sprite.w,sprite.h);}
  else {
   patch(left,lo,-half,half,belt,belt,belt,belt);patch(hi,right,-half,half,belt,belt,belt,belt);
   patch(lo,hi,-half,-gb,belt,belt,belt,belt);patch(lo,hi,gb,half,belt,belt,belt,belt);

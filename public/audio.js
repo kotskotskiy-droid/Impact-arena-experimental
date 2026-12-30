@@ -14,7 +14,7 @@ function gameAudioStart(audition=false){
    const limiter=audioCtx.createDynamicsCompressor();limiter.threshold.value=-11;limiter.ratio.value=5;
    audioMaster.connect(limiter);audioVehicleBus.connect(limiter);audioPreviewBus.connect(limiter);limiter.connect(audioCtx.destination);
   }catch{return;}
-  audioLoading=Promise.allSettled([...engineFiles,...skidFiles,'exhaust','pickupRepair','pickupBoost','exHoleLoop','exSportLoop','exQuietLoop','springCreak','exPop'].map(async key=>{
+  audioLoading=Promise.allSettled([...engineFiles,...skidFiles,'exhaust','pickupRepair','pickupBoost','exHoleSteady','exSportLoop','exQuietLoop','springCreak','exPop'].map(async key=>{
    const res=await fetch('./audio/'+key+'.ogg');if(!res.ok)throw Error('Audio '+key);
    audioBuffers[key]=await audioCtx.decodeAudioData(await res.arrayBuffer());
   }));
@@ -83,7 +83,7 @@ function gameAudioUpdate(){
   let v=audioVoices.get(c.id),ex=exhaustVoices.get(c.id);
   if(v&&v.key!==key){disposeVoice(v);audioVoices.delete(c.id);v=null;}
   if(!v&&c.alive&&!c.testDummy&&att>.002){v=createVoice(key);if(v)audioVoices.set(c.id,v);}
-  const exhaustId=c.equipment?.exhaust?.id,exKey=({exHole:'exHoleLoop',exEx:'exSportLoop',exSilence:'exQuietLoop'})[exhaustId]||'exhaust';
+  const exhaustId=c.equipment?.exhaust?.id,exKey=({exHole:'exHoleSteady',exEx:'exSportLoop',exSilence:'exQuietLoop'})[exhaustId]||'exhaust';
   if(ex&&ex.key!==exKey){disposeVoice(ex);exhaustVoices.delete(c.id);ex=null;}
   if(!ex&&c.alive&&!c.testDummy&&att>.02&&(c===player||dist<250)){ex=createVoice(exKey);if(ex)exhaustVoices.set(c.id,ex);}
   const speed=Math.hypot(c.vx,c.vy),gas=c.throttle||0,forward=Math.abs(c.vx*Math.cos(c.a)+c.vy*Math.sin(c.a)),kmh=forward*SPEED_KMH;
@@ -98,8 +98,8 @@ function gameAudioUpdate(){
   }
   if(ex){
    const tone=key==='truck'?.65:key==='tahoe'?.77:key==='hilux'?.86:key==='focus'?1.14:key==='volvo'?1.0:.96;
-   smoothAudio(ex.source.playbackRate,tone*(.72+rpm*1.4),.10);
-   smoothAudio(ex.gain.gain,c.alive?att*(.12+gas*.37+rpm*.11+(c.boosting?.09:0))*(key==='truck'?.48:1)*Math.min(1.8,noise)*(exhaustId==='exHole'?1.50:exhaustId==='exEx'?1.30:exhaustId==='exSilence'?.30:1):0,.09);
+   smoothAudio(ex.source.playbackRate,tone*(.72+rpm*1.4),exhaustId==='exHole'?.18:.10);
+   smoothAudio(ex.gain.gain,c.alive?att*(.12+gas*.37+rpm*.11+(c.boosting?.09:0))*(key==='truck'?.48:1)*Math.min(1.8,noise)*(exhaustId==='exHole'?1.32:exhaustId==='exEx'?1.30:exhaustId==='exSilence'?.30:1):0,.09);
    if(ex.pan)smoothAudio(ex.pan.pan,pan,.15);
   }
   iaVehicleDetail(c,exhaustId,gas,rpm,kmh,att,pan);

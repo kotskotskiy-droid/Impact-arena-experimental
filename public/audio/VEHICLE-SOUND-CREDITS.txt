@@ -1,5 +1,5 @@
 Impact Arena — field-recorded vehicle sound effects (edited into loops and one-shots).
-exHoleLoop: Joseph SARDIN, Damaged muffler (accelerations, parked car), CC0 1.0, https://bigsoundbank.com/damaged-muffler-accelerations-parked-car-s0675.html
+exHoleSteady (steady section, phase-aligned loop and bass EQ): Joseph SARDIN, Damaged muffler (accelerations, parked car), CC0 1.0, https://bigsoundbank.com/damaged-muffler-accelerations-parked-car-s0675.html
 exSportLoop: EvanBoyerman, Sports Car Accelerating/Speeding Up Medium - Exhaust, CC BY 4.0, https://freesound.org/people/EvanBoyerman/sounds/754776/ — cropped, EQ, level-adjusted, crossfaded, converted to mono Ogg. License: https://creativecommons.org/licenses/by/4.0/
 exQuietLoop: Mihacappy, skoda_tdi_idle.wav, CC0 1.0, https://freesound.org/people/Mihacappy/sounds/827862/
 springCreak: nmscher, Car_Suspension_Creak.aif, CC0 1.0, https://freesound.org/people/nmscher/sounds/86234/

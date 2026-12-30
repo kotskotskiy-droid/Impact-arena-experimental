@@ -62,7 +62,13 @@ function iaSolarState(hour,weights={clear:1},forcedNight=false){
  const blue=forcedNight?0:v33Smooth((h-19.65)/.85)*v33Smooth((21.5-h)/1.2);
  return {sunX,sunY,dx:-sunX*length,dy:-sunY*length,strength,warm,morning,blue,direct,length};
 }
-let iaSolarFrame=null;
+let iaSolarFrame=null,iaSolarMaskReady=false,iaSolarMaskTransform=null,iaSolarOpacity=0;
+const iaSolarObjects=document.createElement('canvas'),iaSolarUnion=document.createElement('canvas'),iaSolarBounds=[];
+function iaSolarAddBounds(x,y,r,h,sun){const dx=sun.dx*h,dy=sun.dy*h;iaSolarBounds.push([x-r+Math.min(0,dx),y-r+Math.min(0,dy),x+r+Math.max(0,dx),y+r+Math.max(0,dy)]);}
+function iaSolarMayShade(c){if(!iaSolarMaskReady)return false;const r=Math.hypot(c.spec.length,c.spec.width)*.5+8;return iaSolarBounds.some(b=>c.x+r>=b[0]&&c.x-r<=b[2]&&c.y+r>=b[1]&&c.y-r<=b[3]);}
+function iaSolarPolygon(g,pts){let area=0;for(let i=0;i<pts.length;i++){const a=pts[i],b=pts[(i+1)%pts.length];area+=a[0]*b[1]-a[1]*b[0];}if(area<0)pts=pts.slice().reverse();for(let i=0;i<pts.length;i++)i?g.lineTo(...pts[i]):g.moveTo(...pts[i]);g.closePath();}
+function iaSolarSweep(g,base,top){iaSolarPolygon(g,base);iaSolarPolygon(g,top);for(let i=0;i<base.length;i++){const j=(i+1)%base.length;iaSolarPolygon(g,[base[i],base[j],top[j],top[i]]);}}
+
 function iaSolarLight(){return iaSolarFrame||iaSolarState(customRun?.hour,v33WeatherWeights(),settings.survNight);}
 function iaSolarAtmosphere(g){
  const light=iaSolarLight(),rot=view.rotation||0,co=Math.cos(rot),si=Math.sin(rot),x=light.sunX*co-light.sunY*si,y=light.sunX*si+light.sunY*co;
@@ -100,7 +106,7 @@ function v33PickupFrame(g,c,d,x,z){const p=d.project(x,0,z);g.save();g.transform
  // The bounded LRU is external to cars/maps, so cached canvases never enter saved/online state.
 const iaShadowLRU=new Map(),iaShadowIds=new WeakMap();let iaShadowNextId=1,iaShadowBytes=0,iaShadowCreates=0,iaShadowPrevRotation=NaN,iaShadowCameraStable=true;
 const iaShadowMaxBytes=12*1024*1024,iaShadowMaxCreates=12;
-function iaShadowFrameBegin(){iaSolarFrame=iaSolarEnabled()?iaSolarState(customRun.hour,v33WeatherWeights(),settings.survNight):null;iaShadowCreates=0;const rotation=view.rotation||0;iaShadowCameraStable=Number.isFinite(iaShadowPrevRotation)&&Math.round(rotation*10000)===Math.round(iaShadowPrevRotation*10000);iaShadowPrevRotation=rotation;}
+function iaShadowFrameBegin(){iaSolarMaskReady=false;iaSolarFrame=iaSolarEnabled()?iaSolarState(customRun.hour,v33WeatherWeights(),settings.survNight):null;iaShadowCreates=0;const rotation=view.rotation||0;iaShadowCameraStable=Number.isFinite(iaShadowPrevRotation)&&Math.round(rotation*10000)===Math.round(iaShadowPrevRotation*10000);iaShadowPrevRotation=rotation;}
 function iaShadowAngle(g){const t=g.getTransform();return Math.round(Math.atan2(t.b,t.a)*10000)/10000;}
 function iaShadowScale(){
  const scale=view.s*view.dpr;
@@ -131,14 +137,13 @@ function iaCarShadowPaint(g,c,q){if(q>=2){g.shadowColor='#07101788';g.shadowBlur
 // Append the swept silhouette of an oriented footprint to one shared path.
 function iaSolarBox(g,x,y,a,rx,ry,height,sun){
  if(!(rx>0&&ry>0&&height>0))return;
- const co=Math.cos(a),si=Math.sin(a),dx=sun.dx*height,dy=sun.dy*height,ux=dx*co+dy*si,uy=-dx*si+dy*co,sx=ux<0?-1:1,sy=uy<0?-1:1,tx=Math.abs(ux),ty=Math.abs(uy);
- const pts=[[-rx,-ry],[rx,-ry],[rx+tx,-ry+ty],[rx+tx,ry+ty],[-rx+tx,ry+ty],[-rx,ry]];
- if(sx*sy<0)pts.reverse();
- for(let i=0;i<pts.length;i++){const u=pts[i][0]*sx,v=pts[i][1]*sy,px=x+u*co-v*si,py=y+u*si+v*co;i?g.lineTo(px,py):g.moveTo(px,py);}g.closePath();
+ const co=Math.cos(a),si=Math.sin(a),dx=sun.dx*height,dy=sun.dy*height;
+ const base=[[-rx,-ry],[rx,-ry],[rx,ry],[-rx,ry]].map(([u,v])=>[x+u*co-v*si,y+u*si+v*co]);
+ iaSolarSweep(g,base,base.map(([u,v])=>[u+dx,v+dy]));
 }
 function iaSolarDisc(g,x,y,rx,ry,a=0){g.moveTo(x+Math.cos(a)*rx,y+Math.sin(a)*rx);g.ellipse(x,y,rx,ry,a,0,TAU);g.closePath();}
 function iaSolarInView(x,y,r,h,sun){const span=Math.hypot(view.w,view.h)/(2*view.s)+r+8;return Math.abs(x-view.cx)<=span+Math.abs(sun.dx)*h&&Math.abs(y-view.cy)<=span+Math.abs(sun.dy)*h;}
-function iaSolarMapShadows(g,sun,q){
+function iaSolarMapShadows(g,sun,q,opaque=false){
  if(sun.strength<=.001)return;
  g.save();g.beginPath();
  for(const o of customRun.map.objects){
@@ -153,6 +158,7 @@ function iaSolarMapShadows(g,sun,q){
    if(k==='bush'||k==='tree')rx=ry=r;
   }
   if(!iaSolarInView(x,y,Math.hypot(rx,ry),h,sun))continue;
+  if(opaque)iaSolarAddBounds(x,y,Math.hypot(rx,ry),h,sun);
   if(k==='tree'){
    // Trunk joins the displaced crown shadow; no fake giant circular trunk.
    const dx=sun.dx*h,dy=sun.dy*h,angle=Math.atan2(dy,dx);
@@ -164,18 +170,51 @@ function iaSolarMapShadows(g,sun,q){
   }else iaSolarBox(g,x,y,a,rx,ry,h,sun);
  }
  // Unattached arena obstacles are not duplicated by the map-object path.
- for(const o of obstacles){if(o.custom||o.noCollision)continue;const rx=o.hx||o.r,ry=o.hy||o.r;if(iaSolarInView(o.x,o.y,Math.hypot(rx,ry),20,sun))iaSolarBox(g,o.x,o.y,o.a||0,rx,ry,20,sun);}
- g.fillStyle='rgba(15,23,33,'+((.22+.045*q)*sun.strength)+')';g.fill();g.restore();
+ for(const o of obstacles){if(o.custom||o.noCollision)continue;const rx=o.hx||o.r,ry=o.hy||o.r;if(iaSolarInView(o.x,o.y,Math.hypot(rx,ry),20,sun)){if(opaque)iaSolarAddBounds(o.x,o.y,Math.hypot(rx,ry),20,sun);iaSolarBox(g,o.x,o.y,o.a||0,rx,ry,20,sun);}}
+ g.fillStyle=opaque?'#0f1721':'rgba(15,23,33,'+((.22+.045*q)*sun.strength)+')';g.fill();g.restore();
 }
-function iaSolarCarShadows(g,list){
+function iaSolarCarShadows(g,list,opaque=false){
  if(!iaSolarEnabled())return;const q=v33Quality('Shadows'),sun=iaSolarLight();if(!q||sun.strength<=.001)return;
  g.save();g.beginPath();
- for(const c of list){if(c.sv32Gone||c.tankerEscaped)continue;const s=c.spec,r=s.length*.48,b=s.width*.48,h=c.truck||c.tanker?40:c.bossTank?33:Math.min(45,20*s.height+5);
-  if(iaSolarInView(c.x,c.y,Math.hypot(r,b),h,sun))iaSolarBox(g,c.x,c.y,c.a,r,b,h,sun);}
- g.fillStyle='rgba(15,23,33,'+((.25+.04*q)*sun.strength)+')';g.fill();g.restore();
+ for(const c of list){if(c.sv32Gone||c.tankerEscaped)continue;const s=c.spec,r=s.length*.5,b=s.width*.5,h=c.truck||c.tanker?40:c.bossTank?33:Math.min(45,20*s.height+5);
+  if(!iaSolarInView(c.x,c.y,Math.hypot(r,b),h,sun))continue;
+  if(c.truck||c.tanker||c.bossTank||!modelShapes[s.shape]){iaSolarBox(g,c.x,c.y,c.a,r,b,h,sun);continue;}
+  const d=sprungGeometry(c),co=Math.cos(c.a),si=Math.sin(c.a),world=(x,y,z)=>{const p=z?d.project(x,y,z):[x,y];return [c.x+p[0]*co-p[1]*si+sun.dx*z,c.y+p[0]*si+p[1]*co+sun.dy*z];};
+  const outline=d.m.outline.map(([x,y])=>dentPoint(x*d.L,y*d.B,c.marks||[]));
+  iaSolarSweep(g,outline.map(([x,y])=>world(x,y,0)),outline.map(([x,y])=>world(x,y,d.belt)));
+  const rb=d.B*(iaBlueprintRoofWidth[s.shape]??(s.bodyClass==='van'?.86:s.bodyClass==='suv'||s.bodyClass==='wagon'?.73:.65));
+  const gb=Math.min(d.B*.94,rb+2),cab=[[d.lo,-gb],[d.hi,-gb],[d.hi,gb],[d.lo,gb]],roof=[[d.rlo,-rb],[d.rhi,-rb],[d.rhi,rb],[d.rlo,rb]];
+  iaSolarSweep(g,cab.map(([x,y])=>world(x,y,d.belt)),roof.map(([x,y])=>world(x,y,d.roof)));
+  const wh=iaWheelGeometry(c);for(const x of [wh.front,wh.rear])for(const side of [-1,1]){const y=side*wh.track;iaSolarPolygon(g,[[x-wh.len/2,y-wh.w/2],[x+wh.len/2,y-wh.w/2],[x+wh.len/2,y+wh.w/2],[x-wh.len/2,y+wh.w/2]].map(p=>world(...p,0)));}
+ }
+ g.fillStyle=opaque?'#0f1721':'rgba(15,23,33,'+((.25+.04*q)*sun.strength)+')';g.fill();g.restore();
+}
+// Opaque union first; a single alpha composite prevents double-dark overlaps.
+function iaSolarEraseLights(g,lights,mode){
+ g.save();v34SightClip(g);g.globalCompositeOperation='destination-out';
+ for(const l of lights){g.save();if(v34BeamClip(g,l,mode)){g.translate(l.x,l.y);g.rotate(l.a);g.globalAlpha=clamp(l.alpha,0,1);const w=Math.tan(l.arc)*l.r*2,tex=l.search?sv712SearchTexture('#000000'):sv32BeamTexture(l.arc,'#000000');g.drawImage(tex,0,-w/2,l.r,w);g.drawImage(tex,0,-w/2,l.r,w);}g.restore();}
+ g.restore();
+}
+function iaSolarPrepare(g,list){
+ iaSolarMaskReady=false;iaSolarBounds.length=0;if(!iaSolarEnabled())return;
+ const q=v33Quality('Shadows'),sun=iaSolarLight();if(!q||sun.strength<=.001)return;
+ const scale=Math.min(1,1000/view.w,650/view.h),w=Math.max(1,Math.ceil(view.w*scale)),h=Math.max(1,Math.ceil(view.h*scale)),f=scale/view.dpr,t=g.getTransform(),m=iaSolarMaskTransform={a:t.a*f,b:t.b*f,c:t.c*f,d:t.d*f,e:t.e*f,f:t.f*f};
+ function mask(cv){if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;}const k=cv.getContext('2d');k.setTransform(1,0,0,1,0,0);k.globalAlpha=1;k.globalCompositeOperation='source-over';k.clearRect(0,0,w,h);return k;}
+ const o=mask(iaSolarObjects),u=mask(iaSolarUnion);
+ o.setTransform(m.a,m.b,m.c,m.d,m.e,m.f);iaSolarMapShadows(o,sun,q,true);
+ u.drawImage(iaSolarObjects,0,0);u.setTransform(m.a,m.b,m.c,m.d,m.e,m.f);iaSolarCarShadows(u,list,true);
+ const lights=sv32Lights().filter(l=>(l.kind==='head'||l.kind==='bar'||l.kind==='search'||l.search)&&v34DiskMayTouchView(l.x,l.y,l.r*1.05));
+ v34BeginPass();try{iaSolarEraseLights(u,lights,'ground');iaSolarEraseLights(o,lights,'full');}finally{v34EndPass();}
+ iaSolarOpacity=(.25+.04*q)*sun.strength;iaSolarMaskReady=true;
+ g.save();g.setTransform(view.dpr,0,0,view.dpr,0,0);g.globalAlpha=iaSolarOpacity;g.drawImage(iaSolarUnion,0,0,view.w,view.h);g.restore();
+}
+function iaSolarShadeLayer(g,c){
+ if(!iaSolarMayShade(c))return;const t=iaSolarMaskTransform,co=Math.cos(c.a),si=Math.sin(c.a),a=t.a*co+t.c*si,b=t.b*co+t.d*si,cc=-t.a*si+t.c*co,d=-t.b*si+t.d*co,e=t.a*c.x+t.c*c.y+t.e,f=t.b*c.x+t.d*c.y+t.f,det=a*d-b*cc;
+ if(Math.abs(det)<1e-8)return;
+ g.save();g.globalCompositeOperation='source-atop';g.globalAlpha=iaSolarOpacity;g.transform(d/det,-b/det,-cc/det,a/det,(cc*f-d*e)/det,(b*e-a*f)/det);g.drawImage(iaSolarObjects,0,0);g.restore();
 }
 function v33CarShadow(g,c){
- const q=v33Quality('Shadows');if(!q)return;if(iaSolarEnabled()){g.save();g.fillStyle='rgba(10,16,23,.13)';if(typeof Path2D==='function')g.fill(iaCarShadowPath(c));else{bodyContour(g,c.spec,c.marks);g.fill();}g.restore();return;}g.save();g.translate(2.5,4);
+ const q=v33Quality('Shadows');if(!q)return;if(iaSolarEnabled()){if(iaSolarMaskReady)return;g.save();g.fillStyle='rgba(10,16,23,.13)';if(typeof Path2D==='function')g.fill(iaCarShadowPath(c));else{bodyContour(g,c.spec,c.marks);g.fill();}g.restore();return;}g.save();g.translate(2.5,4);
  let sp=null;
  if(iaOptShadows&&g.globalAlpha===1&&g.globalCompositeOperation==='source-over'){
   const s=c.spec;let damage='clean';if(c.marks?.length){let id=iaShadowIds.get(c);if(!id){id=iaShadowNextId++;iaShadowIds.set(c,id);}damage=id+':'+(c.damageVersion||0)+':'+c.marks.length;}
@@ -205,7 +244,7 @@ function v33BodyFinish(g,c,d){const q=v33Quality('Shaders'),r=v33Quality('Reflec
  if(q){let p=project(0,-B,roof),t=project(0,B,roof),direct=sun;if(iaSolarEnabled()){const l=iaSolarLight();direct=l.strength;const co=Math.cos(c.a),si=Math.sin(c.a),x=l.sunX*co+l.sunY*si,y=-l.sunX*si+l.sunY*co,mid=(rlo+rhi)/2,span=Math.abs(x)*(rhi-rlo)/2+Math.abs(y)*B*.65;p=project(mid+x*span,y*span,roof);t=project(mid-x*span,-y*span,roof);}const grad=g.createLinearGradient(...p,...t);grad.addColorStop(0,'rgba(244,225,192,'+(.07*q*direct)+')');grad.addColorStop(.4,'rgba(245,250,255,'+(.025*q)+')');grad.addColorStop(1,'rgba(5,18,33,'+(.045*q)+')');g.fillStyle=grad;g.fillRect(-d.L*1.5,-B*2,d.L*3,B*4);}
  if(r>=1){const p=project(rlo,0,roof),t=project(rhi,0,roof),shine=g.createLinearGradient(...p,...t);shine.addColorStop(0,'#d9efff00');shine.addColorStop(.35,'rgba(215,243,255,'+(.04*r+.12*wet)+')');shine.addColorStop(.49,'#e4f6ff00');shine.addColorStop(1,'#e4f6ff00');g.fillStyle=shine;g.fillRect(-d.L*1.5,-B*2,d.L*3,B*4);}g.restore();}
 function v33WorldEffects(g,now){const q=v33Quality('Shadows'),ref=v33Quality('Reflections'),shader=v33Quality('Shaders'),sun=customRun?.survival?v33Sun():.9,span=Math.hypot(view.w,view.h)/view.s*.67;
- if(q&&iaSolarEnabled()){g.save();g.beginPath();g.rect(M,M,W-M*2,H-M*2);g.clip();iaSolarMapShadows(g,iaSolarLight(),q);g.restore();}else if(q&&customRun?.survival&&matchMode==='custom'){g.save();const scale=iaOptShadows&&iaShadowCameraStable&&g.globalAlpha===1&&g.globalCompositeOperation==='source-over'?iaShadowScale():0;for(const o of obstacles){if(o.noCollision||Math.hypot(o.x-view.cx,o.y-view.cy)>span+o.r)continue;iaObstacleShadow(g,o,sun,q,scale);}g.restore();}
+ if(q&&!iaSolarEnabled()&&customRun?.survival&&matchMode==='custom'){g.save();const scale=iaOptShadows&&iaShadowCameraStable&&g.globalAlpha===1&&g.globalCompositeOperation==='source-over'?iaShadowScale():0;for(const o of obstacles){if(o.noCollision||Math.hypot(o.x-view.cx,o.y-view.cy)>span+o.r)continue;iaObstacleShadow(g,o,sun,q,scale);}g.restore();}
  if(ref&&customRun?.survival&&matchMode==='custom'&&(customRun.wetness||0)>.05){g.save();v34SightClip(g);const wet=customRun.wetness;for(const l of sv32Lights()){if(Math.hypot(l.x-view.cx,l.y-view.cy)>span+l.r||!['asphalt','concrete','water'].includes(svSurfaceType(customRun.map,l.x,l.y)))continue;g.save();v34BeamClip(g,l);g.translate(l.x,l.y);g.rotate(l.a);g.globalCompositeOperation='screen';const len=l.r*(.40+ref*.10),w=18+ref*10;g.globalAlpha=wet*ref*.10*l.alpha;g.drawImage(sv32BeamTexture(l.arc,l.color),0,-w,len,w*2);g.restore();}g.restore();}
  if(shader>=2&&matchMode==='custom'&&customRun?.survival&&!iaSolarEnabled()){let tw=v33Twilight();if(tw>.05){g.save();g.fillStyle='rgba(239,164,104,'+(.025*shader*tw)+')';g.fillRect(view.cx-span,view.cy-span,span*2,span*2);g.restore();}}
 }

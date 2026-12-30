@@ -430,19 +430,28 @@ function generateGround(){
 }
 generateGround();
 function drawObstacle(o){if(o.kind){drawArenaObject(o);return;}
-  if(settings.gfxShadows!==false)circle(o.x+5,o.y+7,o.r+4,'#0a111988');circle(o.x,o.y,o.r+2,'#111820','#65717c',2);circle(o.x,o.y,o.r-3,'#2e373e','#0a1015',3);circle(o.x,o.y,o.r-13,'#16212a','#61727b',3);
+  if(settings.gfxShadows!==false&&!iaSolarMaskReady)circle(o.x+5,o.y+7,o.r+4,'#0a111988');circle(o.x,o.y,o.r+2,'#111820','#65717c',2);circle(o.x,o.y,o.r-3,'#2e373e','#0a1015',3);circle(o.x,o.y,o.r-13,'#16212a','#61727b',3);
   for(let i=0;i<8;i++){let a=i*TAU/8;line(o.x+Math.cos(a)*(o.r-9),o.y+Math.sin(a)*(o.r-9),o.x+Math.cos(a)*(o.r-3),o.y+Math.sin(a)*(o.r-3),'#66727c',3);}
   circle(o.x,o.y,7,'#b38a47','#d8bd77',2);
 }
 function drawPickup(p){let r=17+Math.sin(performance.now()/180)*2,col=p.kind==='repair'?'#51f4a2':p.kind==='armor'?'#a5b6d2':'#ffca62';ctx.save();ctx.translate(p.x,p.y);ctx.globalAlpha=.24;circle(0,0,r+10,col);ctx.globalAlpha=1;rect(-16,-16,32,32,6,'#122923',col,2);if(p.kind==='repair'){rect(-3,-10,6,20,1,col);rect(-10,-3,20,6,1,col);}else if(p.kind==='armor'){ctx.fillStyle=col;ctx.beginPath();ctx.moveTo(-10,-10);ctx.lineTo(10,-10);ctx.lineTo(8,5);ctx.lineTo(0,12);ctx.lineTo(-8,5);ctx.closePath();ctx.fill();}else{ctx.fillStyle=col;ctx.beginPath();ctx.moveTo(3,-12);ctx.lineTo(-7,1);ctx.lineTo(-1,1);ctx.lineTo(-4,12);ctx.lineTo(9,-3);ctx.lineTo(2,-3);ctx.closePath();ctx.fill();}ctx.restore();}
 function getCarSprite(c){
  const key=[c.spec.shape,c.spec.length,c.spec.width,c.color,c.alive,c.damageVersion,c.barDetached].join('|');
- if(c.sprite?.key===key&&c.sprite.image?.width>0&&typeof c.sprite.image.getContext==='function')return c.sprite;
+ if(c.sprite?.key===key&&c.sprite.image?.width>0&&!c.sprite.lost){
+  const sp=c.sprite,now=performance.now();
+  if(sp.bitmap)return {...sp,image:sp.bitmap};
+  if(now-(sp.checked||0)<1200||c!==player)return sp;
+  sp.checked=now;try{const g=sp.image.getContext('2d');if(!g.isContextLost?.()&&g.getImageData(sp.image.width>>1,sp.image.height>>1,1,1).data[3]>0)return sp;}catch{}
+ }
+ c.sprite?.bitmap?.close?.();
  const padding=9,w=c.spec.length+padding*2,h=c.spec.width+padding*2,scale=2.6;
  const image=document.createElement('canvas');image.width=Math.ceil(w*scale);image.height=Math.ceil(h*scale);
- const g=image.getContext('2d');g.translate(image.width/2,image.height/2);g.scale(scale,scale);
+ const g=image.getContext('2d',{willReadFrequently:true});g.translate(image.width/2,image.height/2);g.scale(scale,scale);
  paintVehicle(g,c.spec,c.color,c.hp,c.alive,false,false,false,c.marks,true);
- return c.sprite={key,image,w:image.width/scale,h:image.height/scale};
+ const sp=c.sprite={key,image,w:image.width/scale,h:image.height/scale,checked:performance.now(),lost:false};
+ image.addEventListener?.('contextlost',()=>{sp.lost=true;});image.addEventListener?.('contextrestored',()=>{sp.lost=true;});
+ if(c===player&&typeof createImageBitmap==='function')createImageBitmap(image).then(b=>{if(c.sprite===sp&&!sp.lost)sp.bitmap=b;else b.close();}).catch(()=>{});
+ return sp;
 }
 function iaWheelGeometry(c){
  const B=c.spec.width/2,L=c.spec.length/2,suv=c.spec.bodyClass==='suv',truck=c.spec.bodyClass==='pickup'&&c.spec.shape!=='granada',van=c.spec.bodyClass==='van',focus=c.spec.shape==='focus';
@@ -496,13 +505,14 @@ function iaDrawCarBody(g,c){
   drawSprungCar(g,c,sprite,performance.now());if(c.alive&&c.vx*Math.cos(c.a)+c.vy*Math.sin(c.a)<-3){const d=sprungGeometry(c);g.fillStyle='#fff8db';for(const y of [-d.B*.53,d.B*.53]){const p=d.project(-d.L+1,y,d.belt);g.fillRect(p[0]-1.5,p[1]-2,3,4);}}drawVehicleExtras(g,c);
   if(c.boosting){let L=c.spec.length/2;g.fillStyle='#72eaff';g.beginPath();g.moveTo(-L,-5);g.lineTo(-L-17-iaVfxRand()*12,0);g.lineTo(-L,5);g.fill();}
 }
-function iaDrawPlayerNightBody(c,l=iaPlayerLayer){
+const iaSolarCarLayer={canvas:document.createElement('canvas'),transform:null,w:0,h:0};
+function iaDrawPlayerNightBody(c,l=iaPlayerLayer,reveal=true){
  const img=l.canvas,s=clamp(Math.ceil(view.s*view.dpr*2)/2,1,4);
  const w=Math.ceil((c.spec.length+110)*s),h=Math.ceil((c.spec.width+110)*s);
  if(img.width!==w||img.height!==h){img.width=w;img.height=h;}
- const g=img.getContext('2d');g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,w,h);g.setTransform(s,0,0,s,w/2,h/2);
- iaDrawCarBody(g,c);
- l.w=w/s;l.h=h/s;l.transform=ctx.getTransform();
+ const g=img.getContext('2d');if(!g||g.isContextLost?.()){l.canvas=document.createElement('canvas');l.transform=null;iaDrawCarBody(ctx,c);return;}g.globalAlpha=1;g.globalCompositeOperation='source-over';g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,w,h);g.setTransform(s,0,0,s,w/2,h/2);
+ iaDrawCarBody(g,c);iaSolarShadeLayer(g,c);
+ l.w=w/s;l.h=h/s;l.transform=reveal?ctx.getTransform():null;
  ctx.drawImage(img,-l.w/2,-l.h/2,l.w,l.h);
 }
 function iaRevealPlayerBody(q,scale){
@@ -524,7 +534,7 @@ function drawCar(c){
   ctx.save();ctx.translate(c.x,c.y);ctx.rotate(c.a);
   if(c.spawnShield>0&&c!==player&&!c.sv717Wagon){ctx.beginPath();ctx.ellipse(0,0,c.spec.length/2+13,c.spec.width/2+13,0,0,TAU);ctx.strokeStyle='#89ecffb0';ctx.lineWidth=3;ctx.setLineDash([4,4]);ctx.stroke();ctx.setLineDash([]);}
   v33CarShadow(ctx,c);
-  if((c===player||c.sv717Wagon||typeof csvIsPartner==='function'&&csvIsPartner(c))&&matchMode==='custom'&&customRun?.survival&&v33Darkness()>.01)iaDrawPlayerNightBody(c,c===player?iaPlayerLayer:c.sv717Wagon?iaStoryLayer:iaMateLayer);else iaDrawCarBody(ctx,c);
+  if((c===player||c.sv717Wagon||typeof csvIsPartner==='function'&&csvIsPartner(c))&&matchMode==='custom'&&customRun?.survival&&v33Darkness()>.01)iaDrawPlayerNightBody(c,c===player?iaPlayerLayer:c.sv717Wagon?iaStoryLayer:iaMateLayer);else if(iaSolarMayShade(c))iaDrawPlayerNightBody(c,iaSolarCarLayer,false);else iaDrawCarBody(ctx,c);
   ctx.restore();
   if(!v34NightBars()&&c.alive&&!c.traffic)iaDrawCarTag(c);
 }
@@ -623,7 +633,7 @@ function render(now){
   const skidViewR=Math.hypot(view.w,view.h)/(2*view.s)+Math.hypot(jx,jy)/view.s+2;
   for(let s of skids){const r=skidViewR+(s.track||17)+12,dx=s.x-view.cx,dy=s.y-view.cy;if(dx*dx+dy*dy>r*r)continue;ctx.save();ctx.translate(s.x,s.y);ctx.rotate(s.a);ctx.globalAlpha=Math.min(.36,s.life*.10);let tr=s.track||17;const ink=s.ground==='mud'?'#463621':'#05090d';rect(-5,-tr-2,13,4,1,ink);rect(-5,tr-2,13,4,1,ink);ctx.restore();}
   if(testMode){ctx.save();ctx.strokeStyle='#93c9d27c';ctx.lineWidth=2;ctx.setLineDash([16,10]);ctx.beginPath();ctx.moveTo(W*.12,H*.67);ctx.lineTo(W*.86,H*.67);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle='#a0c3cc80';ctx.font='800 26px system-ui';ctx.textAlign='center';ctx.fillText('СЛАЛОМ',W*.43,H*.23);ctx.fillText('РАЗГОН / ТАРАН',W*.50,H*.60);ctx.restore();}
-  iaDetail=iaPerfPhaseStart();v34PrepareFxLights();iaNightTags.length=0;const visibleCars=matchMode==='custom'&&customRun?.survival?svVisibleCars(v34NightBars()?iaNightTags:null):cars,drawCars=v34RenderCars(visibleCars);iaPerfChupaVisible(drawCars);iaPerfPhaseEnd(13,iaDetail);ctx.save();ctx.beginPath();if(matchMode==='highway'){const span=Math.hypot(view.w,view.h)/view.s;ctx.rect(view.cx-span,view.cy-span,span*2,span*2);}else ctx.rect(M,M,W-M*2,H-M*2);ctx.clip();iaPhase=iaPerfPhaseStart();iaSolarCarShadows(ctx,drawCars);if(matchMode==='custom'&&customRun?.survival){sv32EventDraw(ctx);sv32GroundLights(ctx);}else visibleCars.forEach(c=>drawHeadlights(ctx,c,now));iaPerfPhaseEnd(1,iaPhase);ctx.restore();iaDetail=iaPerfPhaseStart();if(matchMode==='custom'&&typeof customRun!=='undefined'&&customRun)drawCustomMap(ctx);if(matchMode==='custom'&&customRun?.survival){sv716SceneGround(ctx);sv717Ground(ctx);}if(iaOptAllocs){for(const o of obstacles)if(!o.custom)drawObstacle(o);for(const p of pickups)drawPickup(p);}else{obstacles.filter(o=>!o.custom).forEach(drawObstacle);pickups.forEach(drawPickup);}drawParts(ctx);iaPerfPhaseEnd(11,iaDetail);iaPhase=iaPerfPhaseStart();if(iaOptAllocs){for(const c of drawCars)if(!c.alive)drawCar(c);for(const c of drawCars)if(c.alive)drawCar(c);}else{drawCars.filter(c=>!c.alive).forEach(drawCar);drawCars.filter(c=>c.alive).forEach(drawCar);}iaPerfPhaseEnd(2,iaPhase);if(matchMode==='custom'&&customRun?.survival){sv25Overlay(ctx);sv27DrawWorld(ctx);if(typeof sv29DrawWorld==='function')sv29DrawWorld(ctx);sv32DrawWorld(ctx);v34DrawPeople(ctx);v34DrawCanopies(ctx);iaDetail=iaPerfPhaseStart();v34SurfaceLights(ctx);iaPerfPhaseEnd(12,iaDetail);}if(matchMode==='custom'&&customRun?.survival)svGhosts(ctx,drawCars);if(matchMode==='custom'&&customRun?.survival)sv711DrawDust(ctx);drawSport();drawBomb(now);if(matchMode==='custom'&&typeof drawSurvivalWorld==='function')drawSurvivalWorld(ctx);
+  iaDetail=iaPerfPhaseStart();v34PrepareFxLights();iaNightTags.length=0;const visibleCars=matchMode==='custom'&&customRun?.survival?svVisibleCars(v34NightBars()?iaNightTags:null):cars,drawCars=v34RenderCars(visibleCars);iaPerfChupaVisible(drawCars);iaPerfPhaseEnd(13,iaDetail);ctx.save();ctx.beginPath();if(matchMode==='highway'){const span=Math.hypot(view.w,view.h)/view.s;ctx.rect(view.cx-span,view.cy-span,span*2,span*2);}else ctx.rect(M,M,W-M*2,H-M*2);ctx.clip();iaPhase=iaPerfPhaseStart();iaSolarPrepare(ctx,drawCars);if(matchMode==='custom'&&customRun?.survival){sv32EventDraw(ctx);sv32GroundLights(ctx);}else visibleCars.forEach(c=>drawHeadlights(ctx,c,now));iaPerfPhaseEnd(1,iaPhase);ctx.restore();iaDetail=iaPerfPhaseStart();if(matchMode==='custom'&&typeof customRun!=='undefined'&&customRun)drawCustomMap(ctx);if(matchMode==='custom'&&customRun?.survival){sv716SceneGround(ctx);sv717Ground(ctx);}if(iaOptAllocs){for(const o of obstacles)if(!o.custom)drawObstacle(o);for(const p of pickups)drawPickup(p);}else{obstacles.filter(o=>!o.custom).forEach(drawObstacle);pickups.forEach(drawPickup);}drawParts(ctx);iaPerfPhaseEnd(11,iaDetail);iaPhase=iaPerfPhaseStart();if(iaOptAllocs){for(const c of drawCars)if(!c.alive)drawCar(c);for(const c of drawCars)if(c.alive)drawCar(c);}else{drawCars.filter(c=>!c.alive).forEach(drawCar);drawCars.filter(c=>c.alive).forEach(drawCar);}iaPerfPhaseEnd(2,iaPhase);if(matchMode==='custom'&&customRun?.survival){sv25Overlay(ctx);sv27DrawWorld(ctx);if(typeof sv29DrawWorld==='function')sv29DrawWorld(ctx);sv32DrawWorld(ctx);v34DrawPeople(ctx);v34DrawCanopies(ctx);iaDetail=iaPerfPhaseStart();v34SurfaceLights(ctx);iaPerfPhaseEnd(12,iaDetail);}if(matchMode==='custom'&&customRun?.survival)svGhosts(ctx,drawCars);if(matchMode==='custom'&&customRun?.survival)sv711DrawDust(ctx);drawSport();drawBomb(now);if(matchMode==='custom'&&typeof drawSurvivalWorld==='function')drawSurvivalWorld(ctx);
   for(let p of particles){
     if(p.ground==='splash'){const r=p.size*(1+(1-p.life/p.max)*1.3);if(!iaParticleInView(p.x,p.y,r,skidViewR))continue;ctx.globalAlpha=clamp(p.life/p.max,0,1)*.8;circle(p.x,p.y,r,p.color);}
     else if(p.ground==='dust'){const r=p.size*(1+(1-p.life/p.max)*2.2);if(!iaParticleInView(p.x,p.y,r,skidViewR))continue;ctx.globalAlpha=clamp(p.life/p.max,0,1)*.85;ctx.drawImage(iaDustCloud,p.x-r,p.y-r,2*r,2*r);}
