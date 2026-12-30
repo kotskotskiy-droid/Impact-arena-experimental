@@ -22,15 +22,15 @@ function sv32Emitters(c){
  }
  const d=sprungGeometry(c);
  if(c.alive&&!c.lightsOff&&!(c.equipment?.headlights?.id==='darkEyes'&&!sv717Eyes(c))){
-  for(const side of [-1,1]){const p=d.project(d.L-1.6,side*d.B*.62,d.belt);lamp(p[0],p[1],0,reach,c.highBeam?a*.82:a,c.sv32Chupa||c.sv717Wagon||sv717Eyes(c)?'#ff2724':'#eaf5ff',.94);}
+  for(const side of [-1,1]){const p=d.project(d.L-1.6,side*d.B*.62,d.belt);lamp(p[0],p[1],0,reach,c.highBeam?a*.82:a,c.sv32Chupa||c.sv717Wagon||sv717Eyes(c)?'#ff2724':'#eaf5ff',.94);out.at(-1).kind='head';}
  }
  if(svBarOn(c)){
   const id=svBarItem(c)?.id,extra=!!id,yellow=id==='fogBar',r=reach*(yellow&&svWeather()==='fog'?2.7:extra?2.35:1.65);
   const mount=c.equipment?.rackBar===svBarItem(c)&&extra?svMount(c,'rackBar',d):null;
-  if(!extra){const p=d.project(d.lo-4,0,d.roof+2);lamp(p[0],p[1],0,r,.48,'#e9f7ff',.88);}
-  else for(let i=0;i<3;i++){const f=i-1,p=d.project(mount?mount.x:extra&&c.spec.bodyClass!=='pickup'?d.rhi-4:d.lo-4,mount?f*20*mount.sy:f*d.B*.78,mount?mount.z:d.roof+2);lamp(p[0],p[1],f*.13,r*(1-Math.abs(f)*.14),.34,yellow?'#ffd25a':'#e9f7ff',.54);}
+  if(!extra){const p=d.project(d.lo-4,0,d.roof+2);lamp(p[0],p[1],0,r,.48,'#e9f7ff',.88);out.at(-1).kind='bar';}
+  else for(let i=0;i<3;i++){const f=i-1,p=d.project(mount?mount.x:extra&&c.spec.bodyClass!=='pickup'?d.rhi-4:d.lo-4,mount?f*20*mount.sy:f*d.B*.78,mount?mount.z:d.roof+2);lamp(p[0],p[1],f*.13,r*(1-Math.abs(f)*.14),.34,yellow?'#ffd25a':'#e9f7ff',.54);out.at(-1).kind='bar';}
  }
- if(svSearchOn(c))for(const slot of SV_SEEK_SLOTS){if(c.equipment[slot]?.id!=='searchlight'||!svHasRack(c,svRackParent(slot)))continue;const m=svSearchMount(c,slot,d),p=d.project(m.x+Math.cos(m.dir)*4,m.y+Math.sin(m.dir)*4,m.z);lamp(p[0],p[1],m.dir,460*sv29WeatherVision(),.24,'#eefaff',.94);out.at(-1).search=true;}
+ if(svSearchOn(c))for(const slot of SV_SEEK_SLOTS){if(c.equipment[slot]?.id!=='searchlight'||!svHasRack(c,svRackParent(slot)))continue;const m=svSearchMount(c,slot,d),p=d.project(m.x+Math.cos(m.dir)*4,m.y+Math.sin(m.dir)*4,m.z);lamp(p[0],p[1],m.dir,460*sv29WeatherVision(),.24,'#eefaff',.94);out.at(-1).search=true;out.at(-1).kind='search';}
  const hazard=!c.alive&&Math.floor(clock*2.5)%2===0,brake=c.brakeLights||0;
  if(c.alive&&(!c.lightsOff||brake>.05)||hazard){for(const side of [-1,1]){const p=d.project(-d.L+1,side*d.B*.73,d.belt);lamp(p[0],p[1],Math.PI,brake>.1?65:45,.68,hazard?'#ffb13b':'#ff4341',hazard?.85:.55+brake*.35);if(hazard){const f=d.project(d.L-1,side*d.B*.75,d.belt);lamp(f[0],f[1],0,48,.72,'#ffb13b',.85);}}}
  if(c.alive&&c.vx*co+c.vy*si<-3)for(const side of [-1,1]){const p=d.project(-d.L,side*d.B*.52,d.belt);lamp(p[0],p[1],Math.PI,65,.4,'#edf7ff',.72);}
@@ -46,6 +46,7 @@ function sv32Lights(){
   const list=sv32Emitters(c);
   for(let k=0;k<list.length;k++)emit.push(list[k]);
  }
+ const scene=typeof sv717SceneLight==='function'?sv717SceneLight():null;if(scene?.emitter){const l={...scene.emitter};delete l.v34Clip;delete l.v34SurfaceClip;emit.push(l);}
  sv32LightCache.stamp=clock;sv32LightCache.map=map;
  return emit;
 }

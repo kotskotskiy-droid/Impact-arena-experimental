@@ -125,7 +125,7 @@ function iaMakeVehicleFx(){
  make('exPop',.23,(t,n,p)=>.69*Math.exp(-p*10)*(n*.73+Math.sin(t*tau*(115-30*p))*.27)*Math.min(1,p*90));
  make('springCreak',.8,(t,n,p)=>{const env=.55+.45*Math.sin(t*tau*5);return .16*env*(Math.sin(tau*(190*t+9*Math.sin(t*tau*1.25)))+.3*Math.sin(t*tau*440)+.12*n);});
 }
-function iaSpringEligible(c,kmh,brake){return c.alive&&!c.testDummy&&['suv','pickup'].includes(c.spec.bodyClass)&&Number.isFinite(c.suspension)&&c.suspension<.2&&kmh>=0&&kmh<=20&&brake>=.7&&c.pitchVel<-.045;}
+function iaSpringEligible(c,kmh,brake){return c.alive&&!c.testDummy&&['suv','pickup'].includes(c.spec.bodyClass)&&Number.isFinite(c.suspension)&&c.suspension<.2&&kmh>=27&&kmh<=62&&brake>=.7&&c.pitchVel<-.045;}
 function iaPlayVehicleFx(key,level,pan){const b=audioBuffers[key];if(!b)return;const s=audioCtx.createBufferSource(),g=audioCtx.createGain();s.buffer=b;g.gain.value=level;s.connect(g);let p=null;if(audioCtx.createStereoPanner){p=audioCtx.createStereoPanner();p.pan.value=pan;g.connect(p).connect(audioVehicleBus);}else g.connect(audioVehicleBus);s.onended=()=>{s.disconnect();g.disconnect();p?.disconnect();};s.start();}
 function iaVehicleDetail(c,id,gas,rpm,kmh,att,pan){
  let q=iaVehicleAudioState.get(c);if(!q){q={gas,popAt:0};iaVehicleAudioState.set(c,q);}

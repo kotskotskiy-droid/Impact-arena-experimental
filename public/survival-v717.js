@@ -5,7 +5,7 @@ const SV718_Z_SCALE=1.2,SV718_TRACK_CAP=160,SV718_BURST_CAP=24,SV718_TRAIL_LIFE=
 si('darkEyes','Глаза в темноте','parts',['headlights'],'Брут +30% · красные контуры скрытых врагов ночью · снять только днём · гаснут при 10% HP',{rare:true});
 function sv717Start(r){r.sv717={rolled:[],reward:false,revive:false,phase:'idle'};if(r.root===SURV_RANGE)return;try{const n=Math.max(0,Number(coopStorage.getItem(SV717_COOLDOWN))||0);r.sv717.blocked=n>0;if(n)coopStorage.setItem(SV717_COOLDOWN,String(n-1));}catch{}}
 function sv717Clone(v,seen=new Map()){if(!v||typeof v!=='object')return v;if(seen.has(v))return seen.get(v);if(v instanceof Set){const n=new Set();seen.set(v,n);for(const x of v)n.add(sv717Clone(x,seen));return n;}if(v instanceof Map){const n=new Map();seen.set(v,n);for(const [k,x] of v)n.set(sv717Clone(k,seen),sv717Clone(x,seen));return n;}const n=Array.isArray(v)?[]:{};seen.set(v,n);for(const k of Object.keys(v)){if(['_v34RoadIdx','v33Nav','sv29Terrain','sprite'].includes(k))continue;n[k]=sv717Clone(v[k],seen);}return n;}
-const SV717_RES=['fuel','money','tires','tireType','canister','inventory','warehouse','arsenal','parts','hour','weather','nextWeather','weatherTimer','wetness','svNightNumber','sv29Wind','sv32Flares','collected','discovered','seenCars','sv714Law','sv714Trades','hostage','forecaster'];
+const SV717_RES=['fuel','money','tires','tireType','canister','inventory','warehouse','arsenal','parts','hour','weather','nextWeather','weatherTimer','wetness','svNightNumber','sv29Wind','sv32Flares','collected','discovered','seenCars','sv714Law','sv714Trades','hostage','forecaster','v33WeatherWeights','v33WeatherTarget','sv29StormClock','sv29Snow','thunder','nextThunder','svRangeWeather','heroOfferUsed','v33RedFlare'];
 function sv717Checkpoint(r){if(!r.sv717||r.map?.sv717Grave||r.sv717.suppress||r.sv717.blocked||r.sv717.phase==='done'&&!r.sv717.revive)return;const res={};for(const k of SV717_RES)res[k]=r[k];r.sv717.checkpoint=sv717Clone({id:r.id,map:r.map,cars,pickups,loot:survLoot,res,clock});}
 function sv717Wagon(x,y,a=0){const c=makeCar(917,x,y,a,'wagon');survEquip(c);c.color='#231e28';c.storyParked=true;c.sv717Wagon=true;c.lightsOff=false;c.highBeam=true;c.spawnShield=99999;cars.push(c);return c;}
 function sv717WagonRemove(e){if(e.wagon)cars=cars.filter(c=>c!==e.wagon);e.wagon=null;}
@@ -52,14 +52,34 @@ function sv717Tick(r,dt,control){const e=r.sv717,m=r.map;if(!e||!m.sv717Grave||!
  for(const g of m.graves)if(!g.broken&&Math.hypot(g.x-player.x,g.y-player.y)<player.spec.length*.40)g.broken=true;
  if(e.t>=30&&!m.sv717Mud){m.sv717Mud=true;const d=mapDims(m);for(let i=0,count=0;i<500&&count<17;i++){const x=svInt(3,d.cols-4),y=svInt(3,d.rows-4),k=y*d.cols+x;if(m.cells[k]==='mud'||v34RoadSurfaceAt(m,(x+.5)*64,(y+.5)*64)==='asphalt')continue;m.cells[k]='mud';count++;}delete m.sv29Terrain;v34Repaint(m);}
 }
+// Choose the light that actually exists, without changing the player's saved light switches.
+function sv717ArrivalLight(c){
+ const lamps=sv32Emitters(c),head=lamps.find(l=>l.kind==='head');if(head)return {kind:'head',a:c.a,emitter:head};
+ const bar=lamps.find(l=>l.kind==='bar'&&Math.abs(angleDiff(l.a,c.a))<.05)||lamps.find(l=>l.kind==='bar');
+ if(svHasBar(c))return {kind:'bar',a:bar?.a??c.a,emitter:bar||{x:c.x,y:c.y,a:c.a,r:svLampReach(c)*2.35,arc:.4,color:'#e9f7ff',alpha:.94,owner:c,kind:'bar'}};
+ const search=lamps.find(l=>l.kind==='search');
+ if(svHasSearchlight(c)){if(search)return {kind:'search',a:search.a,emitter:search};const slot=SV_SEEK_SLOTS.find(k=>c.equipment[k]?.id==='searchlight'&&svHasRack(c,svRackParent(k))),d=sprungGeometry(c),m=svSearchMount(c,slot,d),a=c.a+m.dir;return {kind:'search',a,emitter:{x:c.x,y:c.y,a,r:460*sv29WeatherVision(),arc:.24,color:'#eefaff',alpha:.94,owner:c,search:true,kind:'search'}};}
+ return {kind:'pool',a:c.a,emitter:null};
+}
+function sv717SceneLight(){
+ const e=customRun?.sv717;if(!customRun?.map?.sv717Grave||!['thanks','reviving'].includes(e?.phase)||!e.wagon||!e.approach)return null;return e.approach.light;
+}
+function sv717WagonPool(g,mask=false){
+ const light=sv717SceneLight(),w=customRun?.sv717?.wagon;if(!light||!w)return;
+ const l=light.emitter,dist=l?Math.hypot(w.x-l.x,w.y-l.y):0,alpha=light.kind==='pool'?1:clamp((l.r-dist)/Math.max(25,l.r*.35),0,1);
+ if(alpha<=0)return;const rad=Math.max(w.spec.length*.72,90);
+ sv32Pool(g,w.x,w.y,rad,mask?alpha*.98:alpha*.17,mask?'#000000':(l?.color||'#eaf5ff'));
+}
 // The scripted car crosses the screen edge in exactly 1.5 simulation seconds.
 function sv717Approach(e){
- const a=view.rotation||0,hw=view.w/(2*view.s),hh=view.h/(2*view.s),margin=VEHICLES.wagon.length*.55;
- const choices=[[-hw-margin,0],[hw+margin,0],[0,-hh-margin],[0,hh+margin]].map(([x,y])=>({x:view.cx+x*Math.cos(a)+y*Math.sin(a),y:view.cy-x*Math.sin(a)+y*Math.cos(a)}));
- const start=choices.sort((u,v)=>Math.hypot(v.x-player.x,v.y-player.y)-Math.hypot(u.x-player.x,u.y-player.y))[0];
- const ang=Math.atan2(player.y-start.y,player.x-start.x),dist=(player.spec.length+VEHICLES.wagon.length)*.5+18;
- const end={x:player.x-Math.cos(ang)*dist,y:player.y-Math.sin(ang)*dist};
- e.approach={start,end};e.wagon=sv717Wagon(start.x,start.y,ang);
+ const rot=view.rotation||0,hw=view.w/(2*view.s),hh=view.h/(2*view.s),margin=VEHICLES.wagon.length*.72,light=sv717ArrivalLight(player),dir=light.a,dx=Math.cos(dir),dy=Math.sin(dir),sx=dx*Math.cos(rot)-dy*Math.sin(rot),sy=dx*Math.sin(rot)+dy*Math.cos(rot);
+ const px=(player.x-view.cx)*Math.cos(rot)-(player.y-view.cy)*Math.sin(rot),py=(player.x-view.cx)*Math.sin(rot)+(player.y-view.cy)*Math.cos(rot);
+ const edgeX=Math.abs(sx)>.001?((sx>0?hw:-hw)-px)/sx:Infinity,edgeY=Math.abs(sy)>.001?((sy>0?hh:-hh)-py)/sy:Infinity;
+ const dist=(player.spec.length+VEHICLES.wagon.length)*.5+18,travel=Math.max(dist+margin,Math.min(edgeX,edgeY)+margin);
+ const start={x:player.x+dx*travel,y:player.y+dy*travel},end={x:player.x+dx*dist,y:player.y+dy*dist};
+ // The lamp may be turned off while equipped; only the shot gets its temporary illumination.
+ if(light.emitter){light.emitter={...light.emitter,a:Math.atan2(end.y-light.emitter.y,end.x-light.emitter.x),r:Math.max(light.emitter.r,Math.hypot(end.x-light.emitter.x,end.y-light.emitter.y)+100),sv717Scene:true};}
+ e.approach={start,end,light};e.wagon=sv717Wagon(start.x,start.y,dir+Math.PI);
 }
 function sv717ApproachTick(e){if(!e.wagon||!e.approach)return;const {start,end}=e.approach,k=clamp(e.t/1.5,0,1);e.wagon.x=lerp(start.x,end.x,k);e.wagon.y=lerp(start.y,end.y,k);}
 function sv717SceneTick(r,dt){const e=r.sv717;if(!e)return false;const phase=e.phase;if(!['offer','decline','brief','thanks','reviving'].includes(phase))return false;e.t+=dt;player.vx=player.vy=0;clearInput();survClearFire();
@@ -68,20 +88,39 @@ function sv717SceneTick(r,dt){const e=r.sv717;if(!e)return false;const phase=e.p
  if(phase==='thanks'){sv718FeedbackTick(r.map,dt);sv717ApproachTick(e);if(e.t>=1.5&&!e.thanked){e.thanked=true;sv714Say('Спасибо за помощь',2400);}if(e.t>=4&&!e.restored){e.restored=true;for(const [k,v] of Object.entries(e.torn||{}))player.equipment[k]=v;survApplySpec(player);if(Object.keys(e.torn||{}).length)sv714Say('Вот вещи, что вы потеряли',2200);e.torn=null;}if(e.t>=6&&!e.promised){e.promised=true;sv714Say('Как и обещал, я вам помогу',2900);}if(e.t>=9.5&&!e.farewell){e.farewell=true;sv714Say('До встречи, мой друг, надеюсь она будет не скоро',3900);}if(e.t>=14)sv717Complete(r);return true;}
  if(phase==='reviving'){sv717ApproachTick(e);if(e.t>=1.5&&!e.reviveSaid){e.reviveSaid=true;sv714Say('Давай в следующий раз',2200);}if(e.t>=4.5)sv717Restore(r);return true;}return true;}
 function sv717Complete(r){const e=r.sv717,o=e.origin;e.reward=e.revive=true;e.phase='done';if(r.root!==SURV_RANGE)try{coopStorage.setItem(SV717_COOLDOWN,'3');}catch{}e.suppress=true;sv718Clear(r.map);sv717WagonRemove(e);customLoadMap(o.id,SV717_GRAVE);e.suppress=false;r.map.objects=r.map.objects.filter(x=>x.id!=='sv717-portal');e.portal=null;const shop=r.map.objects.find(x=>x.id===o.shop);if(shop)shop.sv717Closed=true;Object.assign(player,{x:o.x,y:o.y,a:o.a,vx:0,vy:0});r.hour=6+59/60;r.cool=3;updateCamera(1,true);iaMiniBase=null;notify('И что это было? Сон? · БРУТ +10');}
-function sv717Revive(r){const e=r.sv717;if(!e?.revive||!e.checkpoint)return false;e.revive=false;e.reviveScene=true;e.suppress=true;player.alive=true;player.hp=100;customLoadMap(SV717_GRAVE,r.id);e.suppress=false;e.phase='reviving';e.t=0;e.reviveSaid=false;player.spawnShield=99999;resetDeath();state='playing';return true;}
-function sv717Restore(r){const e=r.sv717,cp=sv717Clone(e.checkpoint);e.reviveScene=false;e.suppress=true;sv718Clear(r.map);sv717WagonRemove(e);r.zoneCache[cp.id]=cp.map;r.maps[cp.id]={cars:cp.cars.slice(1),pickups:cp.pickups,loot:cp.loot,collected:cp.res.collected,flares:cp.res.sv32Flares};customLoadMap(cp.id,SV717_GRAVE);player=cp.cars[0];cars=cp.cars;survLoot=cp.loot;pickups=cp.pickups;for(const k of SV717_RES)r[k]=cp.res[k];clock=cp.clock;if(cp.id===e.origin?.id){r.map.objects=r.map.objects.filter(x=>x.id!=='sv717-portal');const shop=r.map.objects.find(x=>x.id===e.origin.shop);if(shop)shop.sv717Closed=true;}player.alive=true;player.hp=Math.max(1,player.hp);player.spawnShield=3;player.vx=player.vy=player.yawRate=0;for(const c of cars)delete c.sprite;clearInput();survClearFire();resetDeath();state='playing';customServiceOpen=false;customService.hidden=true;$('overlay').hidden=true;e.checkpoint=null;e.suppress=false;e.phase='done';r.cool=3;updateCamera(1,true);iaMiniBase=null;notify('ВТОРОЙ ШАНС');}
+function sv717Revive(r){
+ const e=r.sv717;if(!e?.revive||!e.checkpoint?.cars?.[0]||!customMapRecord(SV717_GRAVE))return false;
+ e.revive=false;e.reviveScene=true;e.suppress=true;r.transition=null;r.heroIntro=null;r.heroOffer=null;r.sv29Push=null;
+ // Use a real, intact snapshot car during the cemetery scene, not the wreck.
+ const old=player;player=sv717Clone(e.checkpoint.cars[0]);Object.assign(player,{alive:true,hp:Math.max(1,player.hp),vx:0,vy:0,yawRate:0,spawnShield:99999});cars=cars.map(c=>c===old?player:c);delete player.sprite;
+ customLoadMap(SV717_GRAVE,r.id);e.suppress=false;e.phase='reviving';e.t=0;e.reviveSaid=false;player.spawnShield=99999;resetDeath();state='playing';sv32LightCache.stamp=-1;return true;
+}
+function sv717Restore(r){
+ const e=r.sv717,cp=sv717Clone(e.checkpoint);if(!cp?.cars?.[0]||!cp.map){e.phase='done';e.reviveScene=false;e.suppress=false;return false;}
+ e.reviveScene=false;e.suppress=true;e.phase='done';sv718Clear(r.map);sv717WagonRemove(e);
+ if(cp.id===e.origin?.id){cp.map.objects=cp.map.objects.filter(x=>x.id!=='sv717-portal');const shop=cp.map.objects.find(x=>x.id===e.origin.shop);if(shop)shop.sv717Closed=true;}
+ r.zoneCache??={};r.zoneCache[cp.id]=cp.map;r.maps[cp.id]={cars:cp.cars.slice(1),pickups:cp.pickups,loot:cp.loot,collected:cp.res.collected,flares:cp.res.sv32Flares};
+ if(/^sv-(gen|highway)-/.test(cp.id))r.generated[cp.id]=cp.map;
+ clearInput();survClearFire();resetDeath();state='playing';customServiceOpen=false;customServiceObject=null;customService.hidden=true;$('overlay').hidden=true;$('csBack').hidden=false;sv711Loading.hidden=true;document.body.classList.remove('hero-intro');
+ customLoadMap(cp.id,SV717_GRAVE,false,cp);
+ e.checkpoint=null;e.suppress=false;r.cool=3;gameAudioReset();iaMiniBase=null;updateHUD();notify('ВТОРОЙ ШАНС');return true;
+}
 function sv717Map(g,s,ox,oy){const r=customRun,e=r?.sv717;if(!e)return;let p=e.phase==='accepted'&&r.id===e.origin?.id?e.portal:r.map.sv717Grave&&e.phase==='arrival'?{x:960,y:960}:null;if(!p)return;g.fillStyle='#f34b56';g.beginPath();g.arc(ox+p.x*s,oy+p.y*s,4,0,TAU);g.fill();}
 function sv717Ground(g){const m=customRun.map,e=customRun.sv717;if(!m.sv717Grave)return;g.save();if(m.graveReveal)for(const p of m.graves){if(Math.abs(p.x-view.cx)>view.w/view.s*.75||Math.abs(p.y-view.cy)>view.h/view.s*.75)continue;g.fillStyle='#342c26';g.fillRect(p.x-9,p.y-17,18,32);g.strokeStyle='#77716c';g.lineWidth=3;g.beginPath();if(p.broken){g.moveTo(p.x-9,p.y+10);g.lineTo(p.x+4,p.y+3);g.moveTo(p.x-2,p.y+3);g.lineTo(p.x+7,p.y+12);}else{g.moveTo(p.x,p.y-13);g.lineTo(p.x,p.y+10);g.moveTo(p.x-8,p.y+3);g.lineTo(p.x+8,p.y+3);}g.stroke();}
  sv717Glyph(g);g.restore();}
 function sv717Glyph(g,mask=false){
  const e=customRun?.sv717;if(!customRun?.map?.sv717Grave||e?.phase!=='thanks'||e.t<6)return;
  const t=e.t-6,R=Math.max(85,player.spec.length*.75);
- g.save();g.translate(player.x,player.y);g.strokeStyle=mask?'#fff':'#ff3945';g.lineWidth=mask?7:3.5;g.lineJoin='round';g.lineCap='round';g.shadowColor=mask?'#fff':'#ff1827';g.shadowBlur=mask?10:16;g.globalAlpha=t>3.5?.8+.2*Math.sin(t*12):1;
+ g.save();g.translate(player.x,player.y);g.strokeStyle=mask?'#fff':'#ff454d';g.lineWidth=mask?14:5;g.lineJoin='round';g.lineCap='round';g.shadowColor=mask?'#fff':'#ff1827';g.shadowBlur=mask?18:27;g.globalAlpha=t>3.5?.8+.2*Math.sin(t*12):1;
  const points=Array.from({length:6},(_,i)=>[-Math.sin(i*TAU*2/5)*R*.78,-Math.cos(i*TAU*2/5)*R*.78]);
  const progress=clamp(t/1.15,0,1)*5;g.beginPath();g.moveTo(...points[0]);for(let i=0;i<5&&i<progress;i++){const k=Math.min(1,progress-i);g.lineTo(lerp(points[i][0],points[i+1][0],k),lerp(points[i][1],points[i+1][1],k));}g.stroke();
  if(t>1.15){g.beginPath();g.arc(0,0,R,-Math.PI/2,-Math.PI/2+TAU*clamp((t-1.15)/.95,0,1));g.stroke();}
  const runes=[[[0,-8],[0,8]], [[-6,-7],[6,0],[-6,7]], [[-5,7],[-5,-7],[5,-3],[-5,0],[5,5]], [[-6,0],[0,-8],[6,0],[0,8],[-6,0]], [[-6,-7],[6,7]], [[0,-8],[0,8],[-6,2],[6,-2]], [[-6,-7],[-6,7],[6,7]], [[-6,7],[0,-8],[6,7],[0,2],[-6,7]]];
  for(let i=0;i<12&&i<(t-2.1)*10;i++){const a=i*TAU/12;g.save();g.translate(Math.cos(a)*(R+19),Math.sin(a)*(R+19));g.rotate(a+Math.PI/2);g.beginPath();runes[i%runes.length].forEach(([x,y],j)=>j?g.lineTo(x,y):g.moveTo(x,y));g.stroke();g.restore();}g.restore();
+}
+function sv717GlyphGlow(g){
+ const e=customRun?.sv717;if(!customRun?.map?.sv717Grave||e?.phase!=='thanks'||e.t<6)return;
+ g.save();g.translate(player.x,player.y);g.rotate(player.a);g.beginPath();g.rect(-250,-250,500,500);g.rect(-player.spec.length*.51,-player.spec.width*.55,player.spec.length*1.02,player.spec.width*1.10);g.clip('evenodd');g.rotate(-player.a);g.translate(-player.x,-player.y);g.globalCompositeOperation='screen';sv717Glyph(g);g.restore();
 }
 function sv717Flash(g){const e=customRun?.sv717;if(!e)return;let a=0,color='white';if(e.phase==='thanks'&&e.t>11.5){a=clamp((e.t-11.5)/1.7,0,1);color=e.t>13.4?'white':'black';}if(e.phase==='reviving'&&e.t>3.8)a=clamp((e.t-3.8)/.6,0,1);if(!a)return;g.save();g.globalAlpha=a;g.fillStyle=color;g.fillRect(0,0,view.w,view.h);g.restore();}
 function sv717Eyes(c){return c?.equipment?.headlights?.id==='darkEyes'&&!c.equipment.headlights.burned;}

@@ -25,10 +25,11 @@ function customMapRecord(id){if(id===SV717_GRAVE||id.startsWith('sv-hunt-'))retu
 function customSaveRuntime(){
  const r=customRun;if(r?.id)r.maps[r.id]={cars:cars.slice(1),pickups:pickups.map(p=>({...p})),collected:new Set(r.collected||[]),loot:r.survival?survLoot:[],flares:r.sv32Flares||[]};
 }
-function customLoadMap(id,source,first=false){
+function customLoadMap(id,source,first=false,restore=null){
  iaMiniBase=null;
- const r=customRun;let m=customMapRecord(id);if(!m)return false;if(!first&&r.survival&&!r.zoneCache?.[id])svLogClear(r);if(r.survival){r.zoneCache??={};m=r.zoneCache[id]??(r.zoneCache[id]=sv713FinalizeMap(svPrepareMap(m)));if(!m.sv717Grave){sv714TradePrepare(r,m);sv716Welcome(m,source);}}
- if(!first){if(r.survival)sv32Leave(r,id);customSaveRuntime();}r.seenCars=new Map();r.sv711Dust=[];r.heroTrail=[];r.id=id;r.map=m;if(r.survival&&!m.sv717Grave)sv25ClimateEnter(r);r.cool=2;r.serviceLock=null;const saved=r.maps[id];r.collected=saved?.collected||new Set();if(r.survival){survLoot=saved?.loot||[];survShots=[];survFx=[];}
+ const r=customRun;let m=restore?.map||customMapRecord(id);if(!m)return false;if(!first&&r.survival&&!r.zoneCache?.[id])svLogClear(r);if(r.survival){r.zoneCache??={};m=restore?(r.zoneCache[id]=m):r.zoneCache[id]??(r.zoneCache[id]=sv713FinalizeMap(svPrepareMap(m)));if(!restore&&!m.sv717Grave){sv714TradePrepare(r,m);sv716Welcome(m,source);}}
+ if(!first){if(r.survival)sv32Leave(r,id);customSaveRuntime();}r.seenCars=new Map();r.sv711Dust=[];r.heroTrail=[];r.id=id;r.map=m;if(r.survival&&!m.sv717Grave&&!restore)sv25ClimateEnter(r);r.cool=2;r.serviceLock=null;const saved=r.maps[id];r.collected=saved?.collected||new Set();if(r.survival){survLoot=saved?.loot||[];survShots=[];survFx=[];}
+ if(restore){for(const k of SV717_RES)if(Object.prototype.hasOwnProperty.call(restore.res,k))r[k]=restore.res[k];clock=restore.clock;r.v33GraceUntil=clock+3;r.sv29Push=null;r.sv29Raw=null;r.transition=null;r.heroIntro=null;r.heroOffer=null;r.serviceLock=null;sv32LightCache.stamp=-1;v34InvalidateCache();}
  rallyActive=false;sportBall=null;bombState=null;highway=null;particles=[];skids=[];looseParts=[];shake=0;trackNodes=[];hitBadges=[];pickups=[];obstacles=[];arenaKey='custom';
  if(m.builtin){activateArena(m.builtin,false);trackNodes=[];}else{
   const d=mapDims(m);W=d.w;H=d.h;const bgScale=Math.min(1,3072/Math.max(W,H));background.width=Math.round(W*bgScale);background.height=Math.round(H*bgScale);const g=background.getContext('2d');g.setTransform(bgScale,0,0,bgScale,0,0);if(r.survival&&m.v34Vector)v34DrawRoads(g,m);else for(let y=0;y<d.rows;y++)for(let x=0;x<d.cols;x++)paintMapCell(g,r.survival&&['water','mud'].includes(m.cells[y*d.cols+x])?sv29Ground(m,x,y):m.cells[y*d.cols+x],x*MAP_CELL,y*MAP_CELL);
@@ -36,6 +37,7 @@ function customLoadMap(id,source,first=false){
   obstacles=m.objects.filter(o=>!['tunnel','repair','boost','armor','ball','goal','spawn'].includes(o.type)).flatMap(sv25Obstacles);
  }
  if(typeof invalidateObstacleGrid==='function')invalidateObstacleGrid();
+ if(restore){player=restore.cars[0];cars=restore.cars;pickups=restore.pickups;survLoot=restore.loot;for(const c of cars){delete c.sprite;}Object.assign(player,{alive:true,hp:Math.max(1,player.hp),spawnShield:3,vx:0,vy:0,yawRate:0,throttle:0,rawThrottle:0,brakeLights:0,sv29Stuck:false,mudSink:0,sv29Breakdown:0,stunnedUntil:0,storyParked:false});sv32LightCache.stamp=-1;v34InvalidateCache();updateCamera(1,true);svReveal();updateHUD();return true;}
  let entry=m.objects.find(o=>o.type==='tunnel'&&o.target===source),a=entry?(entry.rot||0)*Math.PI/180:0;
  const heroPos=first&&r.survival?svHeroSpawn(r,m):null;if(heroPos)a=heroPos.a;const pos=heroPos|| (entry?{x:entry.x+Math.cos(a)*80,y:entry.y+Math.sin(a)*80}:m.spawn||{x:W*.18,y:H*.5});const x=clamp(pos.x,M+40,W-M-40),y=clamp(pos.y,M+40,H-M-40);
  if(first){player=makeCar(0,x,y,a,settings.vehicle);player.color=settings.color;if(r.survival){survEquip(player);if(id===SURV_RANGE){player.equipment.left=survItem('shotgun');player.cargo[0]=survItem('shell');}else if(r.hero)svHeroInit(r,player);else player.cargo[0]=survItem('repairkit');}}else{player.x=x;player.y=y;player.a=a;player.vx=player.vy=player.yawRate=0;player.driftCarry=0;player.powerSlide=0;player.cool=0;}
