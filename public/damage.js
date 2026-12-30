@@ -60,13 +60,15 @@ function impactMarks(c,n,point,attacker){
    if(impactFace(c,point)==='left'){face='left';y=-B+1;ny=1;angle=0;}else{face='right';y=B-1;ny=-1;angle=Math.PI;}
    x=dmgClamp(lx,-L+5,L-5);nx=0;
  }
+ const panel=typeof iaPanelHit==='function'?iaPanelHit(c,point,face):null;
  const severity=dmgClamp(n/24,.12,1);
  c.marks||=[];c.damageVersion=(c.damageVersion||0)+1;
- let match=c.marks.find(m=>m.face===face&&Math.hypot(m.x-x,m.y-y)<13);
+ let match=c.marks.find(m=>m.face===face&&(!panel||m.zone===panel.zone)&&Math.hypot(m.x-x,m.y-y)<13);
  if(match){
    match.severity=dmgClamp(match.severity+severity*.52,.1,1);
    match.x=(match.x*2+x)/3;match.y=(match.y*2+y)/3;match.hits=(match.hits||1)+1;
  }else{match={x,y,nx,ny,angle,face,severity,hits:1,seed:Math.floor(iaVfxRand()*0xffffffff)};c.marks.push(match);}
+ if(panel){match.zone=panel.zone;match.panelBounds=panel.bounds;match.secondary=panel.secondary;}
  match.paint=c.color;match.transfer=attacker?.color||match.transfer;
  match.w=22+match.severity*34;match.h=11+match.severity*25;
  match.dent=Math.max(0,(match.severity-.19)*8.7);
@@ -74,7 +76,7 @@ function impactMarks(c,n,point,attacker){
  if(c.marks.length>20){c.marks.sort((a,b)=>b.severity-a.severity);c.marks.length=20;}
 }
 function repairMarks(c,healed,oldHp){
- if(healed<=0)return; if(c.hp>=99.8)c.panels=freshPanels(); if(!c.marks?.length)return;
+ if(healed<=0)return; if(c.hp>=99.8){c.panels=freshPanels();if(typeof iaPanelModel==='function'&&iaPanelModel(c.spec))c.doorHits={};} if(!c.marks?.length)return;
  c.damageVersion=(c.damageVersion||0)+1;
  if(c.hp>=99.8){c.marks=[];return;}
  const remain=dmgClamp((100-c.hp)/Math.max(1,100-oldHp),0,1);
@@ -83,13 +85,14 @@ function repairMarks(c,healed,oldHp){
 }
 function dentPoint(px,py,marks){
  let x=px,y=py;
- for(let m of marks){if(m.dent<=.01)continue;let dist=Math.hypot(px-m.x,py-m.y),r=12+m.severity*16;if(dist>=r)continue;let f=Math.pow(1-dist/r,1.15)*m.dent;const wrinkle=.73+.27*Math.sin((px*1.31+py*.71+m.seed%17)*.77);x+=m.nx*f*wrinkle;y+=m.ny*f*wrinkle;}
+ for(let m of marks){if(m.dent<=.01)continue;if(m.panelBounds){const [a,b,c,d]=m.panelBounds;if(px<a-.6||px>c+.6||py<b-.6||py>d+.6)continue;}let dist=Math.hypot(px-m.x,py-m.y),r=12+m.severity*16;if(dist>=r)continue;let f=Math.pow(1-dist/r,1.15)*m.dent;const wrinkle=.73+.27*Math.sin((px*1.31+py*.71+m.seed%17)*.77);x+=m.nx*f*wrinkle;y+=m.ny*f*wrinkle;}
  return [x,y];
 }
 function drawDamage(g,marks){
  if(!marks?.length)return;
  for(let m of marks){
    if(!m.texture)damageTexture(m);g.save();
+   if(m.panelBounds){const [a,b,c,d]=m.panelBounds;g.beginPath();g.rect(a,b,c-a,d-b);g.clip();}
    // The metal texture lies slightly inward so it remains visible after the dent changes the outline.
    g.translate(m.x+m.nx*m.h*.27,m.y+m.ny*m.h*.27);g.rotate(m.angle);
    g.globalAlpha=dmgClamp(.63+m.severity*.37,0,1);
