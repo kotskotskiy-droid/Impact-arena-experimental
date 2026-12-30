@@ -4,7 +4,8 @@
 const iaPanelModels=Object.freeze({
  '180sx':{hood:.36,rearHinge:-.37,rearEdge:-.91,roofWidth:.60,frontSeam:.925,rearSeam:-.975},
  stagea:{hood:.44,rearHinge:-.855,rearEdge:-.96,roofWidth:.68,frontSeam:.95,rearSeam:-.99},
- hilux:{hood:.54,rearHinge:-.965,rearEdge:-1,roofWidth:.66,frontSeam:.95,rearSeam:-.97,tailgate:true}
+ hilux:{hood:.54,rearHinge:-.965,rearEdge:-1,roofWidth:.66,frontSeam:.95,rearSeam:-.97,tailgate:true},
+ f250:{hood:.53,rearHinge:-.967,rearEdge:-1,roofWidth:.68,frontSeam:.965,rearSeam:-.975,tailgate:true}
 });
 function iaPanelModel(s){return iaPanelModels[s.shape]||null;}
 function iaPanelTopology(s){
@@ -56,7 +57,7 @@ function iaSharedBumperTop(g,c,d=null){
   g.save();g.beginPath();g.rect(front?seam:-L-1,-B*1.1,front?L-seam+1:seam+L+1,B*2.2);g.clip();
   // Shape and deformations are identical to the shell; separate material draw.
   bodyContour(g,s,c.marks||[]);const gr=g.createLinearGradient(0,-B,0,B);
-  gr.addColorStop(0,tint(col,'black',.42));gr.addColorStop(.15,tint(col,'white',.26));gr.addColorStop(.52,col);gr.addColorStop(1,tint(col,'black',.45));g.fillStyle=gr;g.fill();g.strokeStyle='#1e272a';g.lineWidth=.48;g.stroke();g.clip();
+  if(s.shape==='f250'){gr.addColorStop(0,'#67777c');gr.addColorStop(.16,'#dce3e2');gr.addColorStop(.52,'#a7b4b7');gr.addColorStop(1,'#67777c');}else{gr.addColorStop(0,tint(col,'black',.42));gr.addColorStop(.15,tint(col,'white',.26));gr.addColorStop(.52,col);gr.addColorStop(1,tint(col,'black',.45));}g.fillStyle=gr;g.fill();g.strokeStyle='#1e272a';g.lineWidth=.48;g.stroke();g.clip();
   g.strokeStyle='#d4dddd60';g.lineWidth=.5;g.beginPath();g.moveTo(seam,-B);g.lineTo(seam,B);g.stroke();drawDamage(g,c.marks||[]);g.restore();
  }
  g.restore();
