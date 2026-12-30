@@ -23,7 +23,7 @@ function iaStageaPaint(g,s,color,hp,alive,flash,shadow,marks=[],bodyOnly=false){
   path(()=>{M(.23,side*.91);Q(.20,side*1.07,.26,side*1.17);Q(.32,side*1.20,.36,side*1.07);T(.36,side*.91);},metal,'#23292d',.58);
   line([[.25,side*1.10],[.33,side*1.11]],'#89979d',.65);
  }
- bodyContour(g,s,marks);g.fillStyle=flash?'#fff':paint;g.fill();g.strokeStyle='#11171a';g.lineWidth=.85;g.stroke();
+ g.save();iaBumperCut(g,s,marks);bodyContour(g,s,marks);g.fillStyle=flash?'#fff':paint;g.fill();g.strokeStyle='#11171a';g.lineWidth=.85;g.stroke();
  g.save();bodyContour(g,s,marks);g.clip();
  // Flared, almost parallel shoulders and the long square estate roof.
  for(const side of [-1,1]){
@@ -74,7 +74,7 @@ function iaStageaPaint(g,s,color,hp,alive,flash,shadow,marks=[],bodyOnly=false){
   line([[a+.035,side*.90],[a+.105,side*.90]],'#10181d',.65);
  }
  drawDamage(g,marks);drawGlassCracks(g,s,marks);g.restore();
- if(marks.length){bodyContour(g,s,marks);g.lineWidth=.52;g.strokeStyle='#242a30';g.stroke();}
+ if(marks.length){bodyContour(g,s,marks);g.lineWidth=.52;g.strokeStyle='#242a30';g.stroke();}g.restore();if(!bodyOnly)iaSharedBumperTop(g,{spec:s,color,alive,marks});
 }
 function iaStageaFascia(g,c,d,front){
  const {L,B,belt,rocker,widthAt,project}=d,sign=front?1:-1,x=sign*L;
@@ -82,7 +82,7 @@ function iaStageaFascia(g,c,d,front){
  const col=c.alive?c.color:'#55595c',z0=rocker+.35,z1=belt-.35;
  const poly=(pts,fill,stroke='#1c2429',sw=.42)=>{g.beginPath();pts.forEach(([y,z,k],i)=>i?g.lineTo(...p(y,z,k||0)):g.moveTo(...p(y,z,k||0)));g.closePath();g.fillStyle=fill;g.fill();if(stroke){g.lineWidth=sw;g.strokeStyle=stroke;g.stroke();}};
  const grd=g.createLinearGradient(...p(0,z0,1.5),...p(0,z1));grd.addColorStop(0,tint(col,'black',.46));grd.addColorStop(.3,tint(col,'black',.10));grd.addColorStop(.75,col);grd.addColorStop(1,tint(col,'white',.23));
- poly([[-.98,z0,2],[.98,z0,2],[1,z1,0],[-1,z1,0]],grd);
+ const cut=belt-4.2;poly([[-1,cut,.3],[1,cut,.3],[1,z1,0],[-1,z1,0]],grd);poly([[-.98,z0,2],[.98,z0,2],[1,cut,.3],[-1,cut,.3]],grd);
  if(front){
   poly([[-.42,z0+1.4,1],[.42,z0+1.4,1],[.38,z0+4,.5],[-.38,z0+4,.5]],'#161d20');
   poly([[-.48,z1-4,.3],[.48,z1-4,.3],[.48,z1-1,.2],[-.48,z1-1,.2]],'#171d20');
