@@ -106,13 +106,24 @@ function drawVehicleLamps(g,c,now,d=sprungGeometry(c)){
  }else if(hazard){for(let x of [-L+1.7,L-1.7])for(let sy of [-B*.73,B*.73]){const p=project(x,sy,belt);lampGlow(g,...p,10,'rgba(255,165,28,.60)','rgba(255,235,153,.95)');g.fillStyle='#ffe2a0';g.fillRect(p[0]-1.4,p[1]-1.5,2.8,3);}}
 }
 
-// Two linked wipers sweep the front glass in its own projected plane.
+// Paired conventional wipers: pivots stay on the cowl, blades sweep on the glass.
 function iaDrawWipers(g,c,d,rb){
  if(!c.alive||matchMode!=='custom'||!customRun?.survival)return;
- const w=svWeather();if(!['rain','storm','snow','blizzard'].includes(w))return;
- const {rhi,hi,project,heightAt}=d,span=hi-rhi;if(span<2)return;
- const half=rb*.88,p=(x,y)=>project(x,y,heightAt(x)+.18),cycle=(clock*(w==='storm'||w==='blizzard'?2.0:w==='snow'?.75:1.25)+c.id*.13)%1,phase=.5-.5*Math.cos(cycle*TAU);
- g.save();g.beginPath();[[rhi,-half],[hi,-half],[hi,half],[rhi,half]].forEach(([x,y],i)=>i?g.lineTo(...p(x,y)):g.moveTo(...p(x,y)));g.closePath();g.clip();g.lineCap='round';
- for(const side of [-1,1]){const x=hi-span*.08,y=side*half*.44,a=Math.PI/2+phase*1.24,tipX=x-Math.sin(a)*span*.78,tipY=y+Math.cos(a)*half*.77,tip=p(tipX,tipY),base=p(x,y);g.beginPath();g.moveTo(...base);g.lineTo(...tip);g.strokeStyle='#19252c';g.lineWidth=1.35;g.stroke();const tail=p(tipX+Math.cos(a)*span*.18,tipY+Math.sin(a)*half*.35),head=p(tipX-Math.cos(a)*span*.18,tipY-Math.sin(a)*half*.35);g.beginPath();g.moveTo(...tail);g.lineTo(...head);g.lineWidth=1.9;g.stroke();}
- g.restore();
+ const w=svWeather(),wet=['rain','storm','snow','blizzard'].includes(w);
+ const {rhi,hi,project,heightAt,B}=d,span=hi-rhi;if(span<2)return;
+ const half=Math.min(B*.83,rb*1.12),p=(x,y)=>project(x,y,heightAt(x)+.25);
+ const period={rain:2.1,storm:1.05,snow:2.8,blizzard:1.35}[w]||2;
+ const t=wet?(clock/period)%1:0,sweep=t<.78?(.5-.5*Math.cos(t/.78*TAU)):0;
+ for(const baseY of [-half*.65,half*.18]){
+  const x=hi-.35,y=baseY,angle=-.10+sweep*1.30;
+  const len=Math.min(half*.75,span*.94),ux=-Math.sin(angle),uy=Math.cos(angle);
+  const ax=x+ux*len*.68,ay=y+uy*len*.68;
+  const bladeStart=[ax-ux*len*.34,ay-uy*len*.34],bladeEnd=[ax+ux*len*.40,ay+uy*len*.40];
+  g.save();g.lineCap='round';g.beginPath();[[rhi,-half],[hi+.9,-half],[hi+.9,half],[rhi,half]].forEach(([x,y],i)=>i?g.lineTo(...p(x,y)):g.moveTo(...p(x,y)));g.closePath();g.clip();
+  const base=p(x,y),arm=p(ax,ay);
+  g.strokeStyle='#151c20';g.lineWidth=.85;g.beginPath();g.moveTo(...base);g.lineTo(...arm);g.stroke();
+  g.lineWidth=1.15;g.strokeStyle='#11191e';g.beginPath();g.moveTo(...p(...bladeStart));g.lineTo(...p(...bladeEnd));g.stroke();
+  g.strokeStyle='#73848a';g.lineWidth=.4;g.beginPath();g.moveTo(...p(...bladeStart));g.lineTo(...p(...bladeEnd));g.stroke();g.restore();
+  const b=p(x,y);g.fillStyle='#1a2429';g.beginPath();g.arc(...b,.78,0,TAU);g.fill();
+ }
 }

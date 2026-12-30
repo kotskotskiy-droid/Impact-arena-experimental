@@ -1,0 +1,16 @@
+const {make}=require('./test-runtime.cjs'),assert=require('node:assert/strict');
+const {run:r,doc}=make('all',__dirname+'/public');
+r("startCustomTest(SURV_RANGE,true,false);openCustomService(customRun.map.objects.find(o=>o.role==='specStation'))");
+assert.ok(doc.getElementById('svCarScroll').children.length>8);assert.ok(doc.getElementById('svSourceScroll').children.length>50);
+r("iaSpecChangeModel('f250');svSelected={kind:'catalog',id:'rifle'};v34Slot='left';iaSpecInstallSelected();player.cargo[4]=survItem('rifleAmmo');iaSaveRangeSpec(player);closeCustomService();startCustomTest(SURV_RANGE,true,false)");
+assert.ok(r("player.spec.model===VEHICLES.f250.model&&player.equipment.left.id==='rifle'&&player.cargo[4].id==='rifleAmmo'&&customRun.map.sw===8&&customRun.map.sh===8"));
+r("player.sv32SpareUsed=true;player.cargo.fill(null);player.sv32Puncture={side:1,front:true};player.vx=player.vy=0;sv32TireButton.onclick()");
+assert.equal(r('player.sv32Changing.duration'),10);
+r("for(let i=0;i<9;i++)sv32Vehicle(player,{gas:0,steer:0},1)");assert.ok(r('!!player.sv32Puncture'));r("sv32Vehicle(player,{gas:0,steer:0},1)");assert.ok(r('!player.sv32Puncture&&player.iaTirePatched'));
+const boarding=r(`(()=>{const c=player;c.x=1000;c.y=1000;c.a=.37;const result=[];for(const [x,y] of [[0,80],[-120,0],[120,0],[0,-80]]){let p={x:c.x+x,y:c.y+y},done=false,through=0;for(let i=0;i<800;i++){const a=c.a,dx=p.x-c.x,dy=p.y-c.y;if(Math.abs(dx*Math.cos(a)+dy*Math.sin(a))<c.spec.length/2&&Math.abs(-dx*Math.sin(a)+dy*Math.cos(a))<c.spec.width/2)through++;if(iaBoardCar(p,c,.025)){done=true;break;}}result.push([done,through]);}return result})()`);
+console.log('boarding',boarding);assert.ok(boarding.every(x=>x[0]&&!x[1]));
+const parked=r(`(()=>{const a=[];for(let i=0;i<8;i++){const o={type:'caboverTank',x:500+i,y:600,rot:30};const t=iaParkedTruckParts(o);a.push(angleDiff(t.trailer.a,t.a));if(sv25Obstacles(o).length!==2)throw Error('parts');}return a})()`);assert.ok(parked.some(a=>Math.abs(a)>.05));
+r("customRun.svRangeWeather='storm';player.x=1400;player.y=1400;player.roll=.5;render(performance.now());customRun.svRangeWeather='snow';render(performance.now());const lamp815=customRun.map.objects.find(o=>o.type==='streetlamp');player.x=lamp815.x-50;player.y=lamp815.y+50;player.lightsOff=true;sv820SetTime(customRun,0);updateCamera(1,true);render(performance.now());");
+assert.ok(r("!!lamp815&&sv32LightAt(lamp815.x+100,lamp815.y,player)"));
+r("const nail815={x:player.x,y:player.y};iaNailGlint(document.createElement('canvas').getContext('2d'),nail815);clock+=.2;iaNailGlint(document.createElement('canvas').getContext('2d'),nail815);clock+=.3;iaNailGlint(document.createElement('canvas').getContext('2d'),nail815);");assert.ok(r("nail815.glintDone"));
+console.log('PASS catalog/model and exact saved cargo, 10 second patch, 4 approach paths, articulated parked trucks, weather wipers, lamp, single nail flash');

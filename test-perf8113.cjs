@@ -1,6 +1,6 @@
 const {make}=require('./test-runtime.cjs'),assert=require('node:assert/strict');
 const {run:r}=make('all',__dirname+'/public');
-r("startCustomTest(SURV_RANGE,true,false);settings.survWeather='clear';customRun.svRangeWeather='clear';customRun.v33WeatherWeights={clear:1};sv820SetTime(customRun,6.5);updateCamera(1,true);render(performance.now())");
+r("startCustomTest(SURV_RANGE,true,false);settings.survWeather='clear';customRun.svRangeWeather='clear';customRun.v33WeatherWeights={clear:1};sv820SetTime(customRun,6.5);const pole813=customRun.map.objects.find(o=>o.type==='streetlamp');player.x=pole813.x-50;player.y=pole813.y+60;updateCamera(1,true);render(performance.now())");
 assert.ok(r('iaSolarMaskReady&&iaSolarBounds.length>0'));
 const union=r(`(()=>{const cv=document.createElement('canvas');cv.width=120;cv.height=120;const g=cv.getContext('2d');g.beginPath();iaSolarBox(g,40,45,0,12,9,5,{dx:1,dy:0});iaSolarBox(g,55,45,0,12,9,5,{dx:1,dy:0});g.fillStyle='#0f1721';g.fill();const a=g.getImageData(40,45,1,1).data[3],b=g.getImageData(50,45,1,1).data[3];return [a,b]})()`);
 assert.deepEqual(Array.from(union),[255,255]);

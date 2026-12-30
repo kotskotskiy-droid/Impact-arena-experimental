@@ -163,8 +163,7 @@ function paintVehicle(g,spec,color,hp=100,alive=true,flash=false,boosting=false,
  // Hood and door shutlines, handles and wipers.
  l(cabinHi+1,-B*.64,cabinHi+1,B*.64,'#182a32a0',.85);
  l(cabinHi-2,-glassB*.57,cabinHi-2,glassB*.57,'#0b151cc9',.85);
- l(cabinHi-3.5,-glassB*.54,cabinHi-4.6,-.2,'#15252d',.7);
- l(cabinHi-3.5,.2,cabinHi-4.6,glassB*.55,'#15252d',.7);
+
  // Model-specific lights, grilles and bumpers. No logos or reused game assets.
  let frontChrome=gradient(L-4,-B,L-1,B,[[0,'#d5e0e2'],[.4,'#64777f'],[.7,'#eff5f6'],[1,'#73838b']]);
  let tail='#f14337',tailGlow='#ff9b73',head='#fff5c8';

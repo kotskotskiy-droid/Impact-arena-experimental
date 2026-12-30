@@ -150,7 +150,7 @@ function iaSolarMapShadows(g,sun,q,opaque=false){
   const k=o.type,r=MAP_OBJECTS[k]?.[1]||20,a=(o.rot||0)*Math.PI/180;
   if(['repair','boost','armor','ball','goal','spawn','tunnel'].includes(k))continue;
   const b=mapBuilding(k)?sv25Shape(o):null,scale=mapBuilding(k)?sv713BuildingScale(o):1;
-  let rx=b?.w||r*.79*scale,ry=b?.h||r*.62*scale,h=mapBuilding(k)?(k.startsWith('flat')?70:k.startsWith('house')?52:42)*Math.min(2.5,scale):k==='tree'?58:k==='bush'?9:k==='watchtower'?68:k==='statue'?52:/truck|cabover/i.test(k)?44:k==='column'?32:k==='sign'?20:k==='cone'?8:k==='stump'?5:k==='cactus'?23:k==='dryBush'?6:14;
+  let rx=b?.w||r*.79*scale,ry=b?.h||r*.62*scale,h=mapBuilding(k)?(k.startsWith('flat')?70:k.startsWith('house')?52:42)*Math.min(2.5,scale):k==='tree'?58:k==='bush'?9:k==='watchtower'?68:k==='statue'?52:/truck|cabover/i.test(k)?44:k==='streetlamp'?65:k==='column'?32:k==='sign'?20:k==='cone'?8:k==='stump'?5:k==='cactus'?23:k==='dryBush'?6:14;
   let x=o.x,y=o.y;
   if(b){rx+=6;ry+=b.private?3:b.kind==='garage'?21:7;const ext=b.private?2:b.kind==='garage'?18:3;x-=Math.sin(a)*ext;y+=Math.cos(a)*ext;if(o.destroyed)h*=.24;}
   else if(!mapBuilding(k)){
@@ -161,7 +161,7 @@ function iaSolarMapShadows(g,sun,q,opaque=false){
   if(!iaSolarInView(x,y,Math.hypot(rx,ry),h,sun))continue;
   if(opaque)iaSolarAddBounds(x,y,Math.hypot(rx,ry),h,sun);
   if(k==='wreck'){iaSolarWreck(g,o,sun);continue;}
-  if(/truck|cabover/i.test(k)){const cab=k.startsWith('cabover')?86:112,co=Math.cos(a),si=Math.sin(a),box=(u,l,z)=>iaSolarBox(g,x+u*co,y+u*si,a,l/2,26,z,sun);box(r-cab/2,cab,37);box(-cab/2-4,2*r-cab-8,43);continue;}
+  if(/truck|cabover/i.test(k)){const t=iaParkedTruckParts(o);for(const v of [t,t.trailer])iaSolarBox(g,v.x,v.y,v.a,v.spec.length/2,v.spec.width/2,v===t?37:43,sun);continue;}
   if(k==='tree'){
    // Trunk joins the displaced crown shadow; no fake giant circular trunk.
    const dx=sun.dx*h,dy=sun.dy*h,angle=Math.atan2(dy,dx);

@@ -128,7 +128,7 @@ function sv27HelpVoice(){try{if('speechSynthesis'in window){const u=new SpeechSy
 function sv27Tick(dt){
  const r=customRun,m=r.map,p=player;sv27AutoRepair();const e=m.hostage;if(e){const c=cars.find(v=>v.id===e.carId),dist=Math.hypot(p.x-e.x,p.y-e.y);
   if(e.state==='waiting'&&dist<300){if(!e.cried){e.cried=true;notify('ИЗ ДОМА: «ПОМОГИТЕ!»');sv27HelpVoice();}if(dist<175){e.state='running';e.person={x:e.x,y:e.y,car:e.carId,hp:14,dead:false,inCar:false};notify('ЛАВ · ОХРАННИК ВЫБЕГАЕТ');}}
-  if(e.state==='running'&&c?.alive){const a=Math.atan2(c.y-e.person.y,c.x-e.person.x);e.person.x+=Math.cos(a)*75*dt;e.person.y+=Math.sin(a)*75*dt;if(Math.hypot(c.x-e.person.x,c.y-e.person.y)<12){e.state='battle';c.storyParked=false;c.alert=true;c.factionTarget=p;c.lightsOff=false;c.seenAt=clock;c.lastKnown={x:p.x,y:p.y};}}
+  if(e.state==='running'&&c?.alive){if(!e.person.dead&&iaBoardCar(e.person,c,dt)){e.state='battle';c.storyParked=false;c.alert=true;c.factionTarget=p;c.lightsOff=false;c.seenAt=clock;c.lastKnown={x:p.x,y:p.y};}}
   if(['waiting','running','battle'].includes(e.state)&&c&&!c.alive){e.state='choice';notify('ЗАЛОЖНИЦА · ПОДЪЕДЬ К ДОМУ');}
  }
  if(m.mystery?.phase==='waiting'&&Math.hypot(p.x-m.mystery.x,p.y-m.mystery.y)<180){m.mystery.phase='running';m.mystery.t=0;clearInput();p.vx=p.vy=0;notify('ПОСЁЛОК');}

@@ -36,7 +36,7 @@ function drawModelDoors(g,c,now){
    // In closed state the seam delineates the exact same opening used by the moving panel.
    g.strokeStyle='#131d246f';g.lineWidth=.62;g.beginPath();g.moveTo(x,inner);g.lineTo(x,sy);g.lineTo(tail,sy);g.lineTo(tail,inner);g.stroke();
    if(d.type==='slide'){g.strokeStyle='#202c318a';g.beginPath();g.moveTo(tail,side*B*.88);g.lineTo(Math.max(-L*.455,tail-len*.8),side*B*.88);g.stroke();}
-   if(level<2)continue;
+   const boarding=c.iaBoardDoor?.id===d.id?c.iaBoardDoor.amount:0;if(level<2&&!boarding)continue;
    const isCab=d.type==='hinge',extent=B*(isCab?.69:.72);
    panelPoly(g,[[x,side*B*.985],[tail,side*B*.985],[tail+.6,side*extent],[x-.6,side*extent]],'#141c21','#080f13',.62);
    if(isCab){g.fillStyle='#58636a';g.fillRect(tail+len*.28,side===1?B*.73:-B*.88,len*.43,B*.13);}
@@ -53,7 +53,7 @@ function drawModelDoors(g,c,now){
    }
    const rearHinge=d.type==='rearhinge',hinge=rearHinge?tail:x,dir=rearHinge?1:-1;
    // Door length comes from the closed seam, without stretching or an overhanging frame.
-   const angle=clamp(.42+(level-2)*.13+flutter,.25,1.16);
+   const angle=boarding?boarding*1.1:clamp(.42+(level-2)*.13+flutter,.25,1.16);
    g.save();g.translate(hinge,sy);g.rotate(side*dir*angle);
    const depth=B*(isCab?.30:.25),glass=B*.27;
    const tip=dir*len;

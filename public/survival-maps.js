@@ -1,13 +1,13 @@
 'use strict';
 const SURV_CITY='survival-town-01',SURV_RANGE='survival-range-01';
 function survivalCreateMap(isRange){
- const m=blankMap(isRange?'Полигон выживания':'Посёлок · карта 1',isRange?6:8,isRange?5:7),d=mapDims(m);m.id=isRange?SURV_RANGE:SURV_CITY;
+ const m=blankMap(isRange?'Полигон выживания':'Посёлок · карта 1',8,isRange?8:7),d=mapDims(m);m.id=isRange?SURV_RANGE:SURV_CITY;
  const XY=(x,y)=>({x:x*d.w,y:y*d.h}),object=(type,x,y,role='none',name='',rot=0)=>m.objects.push({id:m.id+'-o'+m.objects.length,type,...XY(x,y),rot,role,name,target:''});
  function road(pts,width,type='asphalt'){const p=pts.map(([x,y])=>XY(x,y)),hw=width/2,hw2=hw*hw;for(let i=1;i<p.length;i++){const a=p[i-1],b=p[i],dx=b.x-a.x,dy=b.y-a.y,den=dx*dx+dy*dy,y0=Math.max(0,Math.floor(((a.y<b.y?a.y:b.y)-hw)/MAP_CELL)),y1=Math.min(d.rows-1,Math.floor(((a.y>b.y?a.y:b.y)+hw)/MAP_CELL)),x0=Math.max(0,Math.floor(((a.x<b.x?a.x:b.x)-hw)/MAP_CELL)),x1=Math.min(d.cols-1,Math.floor(((a.x>b.x?a.x:b.x)+hw)/MAP_CELL));for(let y=y0;y<=y1;y++){const py=(y+.5)*MAP_CELL,vy=py-a.y,row=y*d.cols;for(let x=x0;x<=x1;x++){const px=(x+.5)*MAP_CELL,vx=px-a.x,t=clamp((vx*dx+vy*dy)/den,0,1),ex=vx-t*dx,ey=vy-t*dy;if(Math.hypot(ex,ey)<hw)m.cells[row+x]=type;}}}}
- if(isRange){m.cells.fill('asphalt');m.spawn=XY(.18,.69);
+ if(isRange){m.iaRange815=true;m.cells.fill('asphalt');m.spawn=XY(.18,.69);
   object('building',.18,.15,'fuel','АЗС');object('building',.43,.15,'shop','Магазин');object('bigGarage',.68,.15,'garage','Большой гараж');
   for(let y=9;y<14;y++)for(let x=2;x<7;x++)if(Math.hypot(x-4,y-11)<2.6)m.cells[y*d.cols+x]=x<5?'mud':'water';
-  object('column',.47,.58);object('repair',.20,.35);object('repair',.85,.85);
+  object('streetlamp',.53,.48);object('column',.47,.58);object('repair',.20,.35);object('repair',.85,.85);
   m.zones=[{id:'scrab',...XY(.53,.30),w:d.w*.43,h:d.h*.33,count:1,strength:1,vision:450},{id:'rammer',...XY(.53,.66),w:d.w*.43,h:d.h*.30,count:1,strength:1,vision:450}];
  }else{
   // Authored town: no procedural relocation of its buildings or access roads.
@@ -60,6 +60,6 @@ function survivalCreateMap(isRange){
  }
  return m;
 }
-function survivalEnsureMaps(){for(const [id,isRange] of [[SURV_CITY,false],[SURV_RANGE,true]]){let existing=userMaps.find(m=>m.id===id);if(!isRange&&existing&&!existing.sv716Starter){const at=userMaps.indexOf(existing);existing=survivalCreateMap(false);userMaps[at]=existing;}if(!existing)userMaps.push(survivalCreateMap(isRange));else existing.mode='survival';if(isRange){const m=existing||userMaps.at(-1);if(!m.objects.some(o=>o.role==='specStation')){const d=mapDims(m);m.objects.push({id:SURV_RANGE+'-spec',type:'building',x:d.w*.46,y:d.h*.85,rot:0,role:'specStation',name:'Станция спека',target:''});}if(!m.objects.some(o=>o.role==='events')){const d=mapDims(m);m.objects.push({id:SURV_RANGE+'-events',type:'building',x:d.w*.85,y:d.h*.80,rot:0,role:'events',name:'Испытания событий',target:''});}if(!m.objects.some(o=>o.role==='meteo')){const d=mapDims(m);m.objects.push({id:SURV_RANGE+'-meteo',type:'building',x:d.w*.85,y:d.h*.15,rot:0,role:'meteo',name:'Метеостанция',target:''});}}}}
+function survivalEnsureMaps(){for(const [id,isRange] of [[SURV_CITY,false],[SURV_RANGE,true]]){let existing=userMaps.find(m=>m.id===id);if(existing&&(isRange?!existing.iaRange815:!existing.sv716Starter)){const at=userMaps.indexOf(existing);existing=survivalCreateMap(isRange);userMaps[at]=existing;}if(!existing)userMaps.push(survivalCreateMap(isRange));else existing.mode='survival';if(isRange){const m=existing||userMaps.at(-1);if(!m.objects.some(o=>o.role==='specStation')){const d=mapDims(m);m.objects.push({id:SURV_RANGE+'-spec',type:'building',x:d.w*.46,y:d.h*.85,rot:0,role:'specStation',name:'Станция спека',target:''});}if(!m.objects.some(o=>o.role==='events')){const d=mapDims(m);m.objects.push({id:SURV_RANGE+'-events',type:'building',x:d.w*.85,y:d.h*.80,rot:0,role:'events',name:'Испытания событий',target:''});}if(!m.objects.some(o=>o.role==='meteo')){const d=mapDims(m);m.objects.push({id:SURV_RANGE+'-meteo',type:'building',x:d.w*.85,y:d.h*.15,rot:0,role:'meteo',name:'Метеостанция',target:''});}}}}
 survivalEnsureMaps();
 function survivalOptions(){survivalEnsureMaps();return userMaps.filter(m=>m.mode==='survival').map(m=>[m.id,m.name]);}

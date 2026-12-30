@@ -4,7 +4,7 @@ const IA_RANGE_SPEC_KEY='impact-range-spec-v1';
 let iaSpecLastRejected=[],iaSpecDirty=false;
 function iaSpecClone(item){if(!item||!SURV_ITEMS[item.id]||['trunkReserved','gordonCylinder'].includes(item.id))return null;return JSON.parse(JSON.stringify(item));}
 function iaReadRangeSpec(){try{const p=JSON.parse(coopStorage.getItem(IA_RANGE_SPEC_KEY)||'null');return p?.version===1&&p.equipment&&Array.isArray(p.cargo)?p:null;}catch{return null;}}
-function iaSaveRangeSpec(c){if(customRun?.id!==SURV_RANGE)return null;const p={version:1,model:c.spec.model,equipment:Object.fromEntries(Object.keys(SURV_SLOTS).map(k=>[k,iaSpecClone(c.equipment[k])])),cargo:c.cargo.map(iaSpecClone).filter(Boolean)};coopStorage.setItem(IA_RANGE_SPEC_KEY,JSON.stringify(p));return p;}
+function iaSaveRangeSpec(c){if(customRun?.id!==SURV_RANGE)return null;const p={version:1,model:c.spec.model,modelKey:Object.keys(VEHICLES).find(k=>VEHICLES[k].model===c.spec.model),equipment:Object.fromEntries(Object.keys(SURV_SLOTS).map(k=>[k,iaSpecClone(c.equipment[k])])),cargoExact:true,cargo:c.cargo.map(iaSpecClone)};coopStorage.setItem(IA_RANGE_SPEC_KEY,JSON.stringify(p));return p;}
 function iaApplyRangeSpec(c,p){
  if(customRun?.id!==SURV_RANGE||!p)return [];
  const rejected=[],reject=(item,reason,kind='incompatible')=>rejected.push({item,reason,kind});
@@ -21,10 +21,10 @@ function iaApplyRangeSpec(c,p){
   }
   if(svIsRack(item)){delete item.rackCargo;delete item.rackMounts;svInstallRack(c,slot,item);}else c.equipment[slot]=item;
  }
- for(const orig of p.cargo.slice(0,64)){
+ for(const [idx,orig] of p.cargo.slice(0,64).entries()){
   const item=iaSpecClone(orig);if(!item)continue;
   if(survDef(item)?.noCargo){reject(item,'Нельзя хранить в багажнике');continue;}
-  const i=c.cargo.indexOf(null);if(i<0){reject(item,'Нет свободной ячейки','capacity');continue;}c.cargo[i]=item;
+  const i=p.cargoExact&&idx<c.cargo.length&&!c.cargo[idx]?idx:c.cargo.indexOf(null);if(i<0){reject(item,'Нет свободной ячейки','capacity');continue;}c.cargo[i]=item;
  }
  c.weaponState={};survApplySpec(c);sv32LightCache.stamp=-1;customRun.fuel=Math.min(customRun.fuel,survCapacity(c));return rejected;
 }
@@ -45,7 +45,7 @@ function iaSpecResult(p,rejected=[]){
  if(!rejected.length)csText('Все детали установлены.',rs);
  for(const f of rejected)row(rs,f.reason,f.item,'ia-spec-'+f.kind);
 }
-function iaSpecStationOpen(){iaSpecDirty=false;const p=iaReadRangeSpec();iaSpecLastRejected=p?iaApplyRangeSpec(player,p):[];iaSpecEdit();}
+function iaSpecStationOpen(){iaSpecDirty=false;iaSpecLastRejected=[];iaSpecEdit();}
 
 function iaSpecInstallSelected(toCargo=false){
  if(svTargetKind!=='specStation'||customRun?.id!==SURV_RANGE||svSelected?.kind!=='catalog')return false;
@@ -60,3 +60,8 @@ function iaSpecInstallSelected(toCargo=false){
  if(!svMove(ref,target))return false;
  iaSpecDirty=true;svSelected=null;v34Slot=null;svRender();return true;
 }
+
+function iaSpecModel(p){return p?.modelKey&&VEHICLES[p.modelKey]?p.modelKey:Object.keys(VEHICLES).find(k=>VEHICLES[k].model===p?.model);}
+function iaSpecChangeModel(key,loadout=null){if(!VEHICLES[key]||customRun?.id!==SURV_RANGE)return;const c=player,p=loadout||iaSpecDraft(c);c.baseSpec={...VEHICLES[key]};c.spec={...c.baseSpec};c.suspension=suspensionSetting(key)/100;c.marks=[];c.panels=freshPanels();c.doorHits={};c.damageVersion++;c.vx=c.vy=0;c.hp=c.maxHp||100;iaSpecLastRejected=iaApplyRangeSpec(c,p);sv32LightCache.stamp=-1;iaSpecDirty=true;}
+function iaSpecApplySaved(){const p=iaReadRangeSpec();if(!p)return;const key=iaSpecModel(p);if(key)iaSpecChangeModel(key,p);else iaSpecLastRejected=iaApplyRangeSpec(player,p);iaSpecDirty=false;svRender();}
+function iaSpecDraft(c){return {version:1,model:c.spec.model,equipment:Object.fromEntries(Object.keys(SURV_SLOTS).map(k=>[k,iaSpecClone(c.equipment[k])])),cargoExact:true,cargo:c.cargo.map(iaSpecClone)};}
