@@ -64,6 +64,12 @@ const groundLightBeam=makeGroundBeam(),groundTailPool=makeGroundPool('255,25,31'
 function drawHeadlights(g,c,now=performance.now()){
  const L=c.spec.length/2,B=c.spec.width/2,brake=clamp(c.brakeLights||0,0,1),hazard=!c.alive&&Math.floor(now/450)%2===0;
  g.save();g.translate(c.x,c.y);g.rotate(c.a);g.globalCompositeOperation='screen';
+ if(c.truck){
+  const running=iaTruckRunning(c),hazard=iaTruckHazardOn(c),reach=iaTruckHighBeam(c)?315:190;
+  if(running){g.globalAlpha=.92;for(const y of [-B*.62,B*.62])g.drawImage(groundLightBeam,L-8,y-39,reach+8,78);}
+  if(hazard){g.globalAlpha=.67;for(const y of [-B*.76,B*.76])g.drawImage(groundAmberPool,L-13,y-23,58,46);}
+  g.restore();const p=c.trailer||c;if(running||hazard){g.save();g.translate(p.x,p.y);g.rotate(p.a);g.globalCompositeOperation='screen';g.globalAlpha=.62;const l=p.spec.length/2,b=p.spec.width/2;for(const y of [-b*.76,b*.76])g.drawImage(hazard?groundAmberPool:groundTailPool,-l-42,y-18,50,36);g.restore();}return;
+ }
  if(c.alive){
   const lamps=typeof svLampOrigins==='function'?svLampOrigins(c):[-B*.62,B*.62].map(y=>({x:L-2,y,reach:155,width:78}));
   if(!c.lightsOff){for(const lamp of lamps){g.globalAlpha=.92;g.drawImage(lamp.yellow?sv25YellowBeam:groundLightBeam,lamp.x-8,lamp.y-lamp.width*.5,lamp.reach+8,lamp.width);}}

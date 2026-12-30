@@ -112,22 +112,29 @@ function iaWiperPose(span,half,phase){
  const angle=.05+(max-.05)*phase,ux=-Math.sin(angle),uy=Math.cos(angle);
  return {ux,uy,radius};
 }
+function iaWiperPhase(weather,time){
+ const active={rain:1.62,storm:.855,snow:2.16,blizzard:.99}[weather];if(!active)return 0;
+ const rest=weather==='rain'?.8:active/9,period=active+rest,t=((time%period)+period)%period;
+ return t<active?.5-.5*Math.cos(t/active*TAU):0;
+}
 function iaDrawWipers(g,c,d,rb){
  if(!c.alive)return;
- const w=matchMode==='custom'&&customRun?.survival?svWeather():'clear',period={rain:1.8,storm:.95,snow:2.4,blizzard:1.1}[w];
+ const w=matchMode==='custom'&&customRun?.survival?svWeather():'clear';
  const {rhi,hi,project,heightAt,B}=d,span=hi-rhi;if(span<.65)return;
- const half=Math.min(B*.83,rb*1.21),p=(x,y)=>project(x,y,heightAt(x)+.32);
- const t=period?(clock/period)%1:0,phase=t<.90?(.5-.5*Math.cos(t/.90*TAU)):0;
- const {ux,uy,radius}=iaWiperPose(span,half,phase);
- const line=(a,b,color,width)=>{g.beginPath();g.moveTo(...a);g.lineTo(...b);g.strokeStyle=color;g.lineWidth=width;g.stroke();};
+ const half=Math.min(B*.83,rb*1.21),p=(x,y)=>project(x,y,heightAt(x)+.32),phase=iaWiperPhase(w,clock);
+ // At rest the flexible blade follows the curved cowl. At full sweep it is straight.
+ const point=(y,z,ph)=>{const {ux,uy,radius}=iaWiperPose(span,half,ph),bend=Math.min(span*.32,half*.27)*(1-ph)*Math.sin(Math.PI*z);return p(hi-.22+ux*radius*z-bend,y+uy*radius*z);};
+ const line=(y,a,b,color,width)=>{g.beginPath();for(let i=0;i<=8;i++){const xy=point(y,a+(b-a)*i/8,phase);i?g.lineTo(...xy):g.moveTo(...xy);}g.strokeStyle=color;g.lineWidth=width;g.stroke();};
  g.save();g.lineCap='round';g.lineJoin='round';
  g.beginPath();[[rhi,-half],[hi+.8,-half],[hi+.8,half],[rhi,half]].forEach(([x,y],i)=>i?g.lineTo(...p(x,y)):g.moveTo(...p(x,y)));g.closePath();g.clip();
  for(const y of [-half*.81,half*.12]){
-  const x=hi-.22,base=p(x,y),tip=z=>p(x+ux*radius*z,y+uy*radius*z);
-  // Lever and rubber blade are collinear, never a rotating T.
-  line(base,tip(.76),'#111b20',2.1);line(base,tip(.76),'#819399',.85);
-  line(tip(.30),tip(1),'#0b1419',2.65);line(tip(.30),tip(1),'#9caeaf',.72);
-  g.fillStyle='#bfccca';g.beginPath();g.arc(...base,1.25,0,TAU);g.fill();
+  // Trail of the outer blade tip, time-based (no strokes accumulated while parked).
+  for(let i=6;i>=1;i--){const older=i*.05,newer=(i-1)*.05,pa=iaWiperPhase(w,clock-older),pb=iaWiperPhase(w,clock-newer);if(Math.abs(pa-pb)<.0001)continue;
+   g.beginPath();g.moveTo(...point(y,1,pa));g.lineTo(...point(y,1,pb));g.strokeStyle='rgba(94,213,255,'+(.5*(1-newer/.3))+')';g.lineWidth=1.35;g.stroke();
+  }
+  line(y,0,.76,'#111b20',2.1);line(y,0,.76,'#819399',.85);
+  line(y,.30,1,'#0b1419',2.65);line(y,.30,1,'#9caeaf',.72);
+  const base=point(y,0,phase);g.fillStyle='#bfccca';g.beginPath();g.arc(...base,1.25,0,TAU);g.fill();
   g.fillStyle='#24343c';g.beginPath();g.arc(...base,.72,0,TAU);g.fill();
  }
  g.restore();

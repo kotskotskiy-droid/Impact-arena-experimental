@@ -39,10 +39,11 @@ function drawHighwayTruck(g,t){
   g.strokeStyle='#969b99';g.lineWidth=.65;for(let x=-L+12;x<L-4;x+=8){g.beginPath();g.moveTo(x,-B+4);g.lineTo(x,B-4);g.stroke();}
   g.strokeStyle='#60676a';g.strokeRect(-L+3,-B+3,5,B*2-6);
  }
- g.fillStyle='#dc4235';g.fillRect(-L-1,-B+3,3,8);g.fillRect(-L-1,B-11,3,8);
+ g.fillStyle=iaTruckRunning(t)?'#dc4235':'#593331';g.fillRect(-L-1,-B+3,3,8);g.fillRect(-L-1,B-11,3,8);
  g.fillStyle='#d9dce0';g.fillRect(-L-1,-5,2,10);if(v.marks?.length)drawDamage(g,v.marks);
  g.restore();
  iaDrawTruckCab(g,t);
+ iaTruckRoofShadows(g,t);
  if(t.traffic||t.tanker||t.truck)iaTruckMarkers(g,t,false);
 }
 
@@ -182,7 +183,7 @@ function iaDrawTruckCab(g,t){
  g.strokeStyle='#263137';g.lineWidth=.8;g.beginPath();g.moveTo(cabBack,-D+4);g.lineTo(cabBack,D-4);g.stroke();
  if(!hood){truckBox(g,nose-4,-D*.64,4,D*1.28,1,'#8c9a9e');for(let y=-D*.59;y<D*.59;y+=2)g.fillStyle='#414d51',g.fillRect(nose-3,y,2,.65);}
  for(const side of [-1,1]){const y=side*(D+2);g.strokeStyle='#879297';g.lineWidth=1.4;g.beginPath();g.moveTo(winX+2,side*(D-1));g.lineTo(winX-1,y+side*3);g.stroke();truckBox(g,winX-4,y+side*2-2,6,4,1,'#47575e');truckBox(g,cabBack-3,side*(D-3)-2,6,4,1,'#b8c5c6');g.fillStyle='#ffce6f';g.fillRect(cabFront-2,side*(D-6)-1,2,2);}
- truckBox(g,nose-1,-D+1,3,D*2-2,1,'#cad3d4');g.fillStyle='#fff7cb';g.fillRect(nose-1,-D+4,3,7);g.fillRect(nose-1,D-11,3,7);
+ truckBox(g,nose-1,-D+1,3,D*2-2,1,'#cad3d4');g.fillStyle=iaTruckRunning(t)?(iaTruckHighBeam(t)?'#ffffff':'#fff7cb'):'#77766a';g.fillRect(nose-1,-D+4,3,7);g.fillRect(nose-1,D-11,3,7);
  if(t.marks?.length)drawDamage(g,t.marks);g.restore();
 }
 function iaParkedTruckParts(o){
@@ -199,25 +200,69 @@ function iaTruckMarkerPoints(t){
  for(const side of [-1,1]){for(const x of [F-4,-C*.28,-C+12])add(t,x,side*(D-2));const v=t.trailer;if(v){const L=v.spec.length/2,B=v.spec.width/2,count=Math.max(3,Math.round(v.spec.length/42));for(let i=0;i<count;i++)add(v,-L+10+(2*L-20)*i/(count-1),side*(B-2));}}
  return out;
 }
+function iaTruckRunning(t){return t.alive&&!t.tankerStopped&&!t.lightsOff&&!t.tankerEscaped;}
+function iaTruckHazard(t){return !t.tankerEscaped&&(!t.alive||t.tankerStopped);}
+function iaTruckHazardOn(t){return iaTruckHazard(t)&&Math.floor(clock/.45)%2===0;}
+function iaTruckHighBeam(t){const d=clock-(t.iaTruckWarnAt??-100);return !iaTruckHazard(t)&&(d>=0&&d<1.5?(d<.5||d>=1):!!t.highBeam);}
+function iaTruckHazardPoints(t){
+ const pos=[],add=(p,x,y)=>{const co=Math.cos(p.a),si=Math.sin(p.a);pos.push([p.x+x*co-y*si,p.y+x*si+y*co]);};
+ for(const side of [-1,1]){add(t,t.spec.length/2-3,side*(t.spec.width/2-4));if(t.trailer)add(t.trailer,-t.trailer.spec.length/2+3,side*(t.trailer.spec.width/2-4));else add(t,-t.spec.length/2+3,side*(t.spec.width/2-4));}return pos;
+}
 function iaTruckMarkers(g,t,night){
- if(!t.alive||t.lightsOff||t.tankerEscaped)return;
+ const running=iaTruckRunning(t),hazard=iaTruckHazardOn(t);if(!running&&!hazard)return;
  g.save();g.globalAlpha=1;g.globalCompositeOperation='source-over';
- for(const [x,y] of iaTruckMarkerPoints(t)){
+ for(const [x,y] of hazard?iaTruckHazardPoints(t):iaTruckMarkerPoints(t)){
   if(night&&(!v34DiskMayTouchView(x,y,8)||!v34Clear(player.x,player.y,x,y,player,t)))continue;
-  if(night){g.globalCompositeOperation='screen';sv32Pool(g,x,y,6,.64,'#ffad31');g.globalCompositeOperation='source-over';}
-  g.fillStyle=night?'#ffe6a1':'#eba93e';g.beginPath();g.arc(x,y,night?1.65:1.35,0,TAU);g.fill();
+  if(night){g.globalCompositeOperation='screen';sv32Pool(g,x,y,hazard?10:5,hazard?.85:.55,'#ffad31');g.globalCompositeOperation='source-over';}
+  g.fillStyle=night?'#ffe6a1':'#eba93e';g.beginPath();g.arc(x,y,hazard?2.15:night?1.55:1.25,0,TAU);g.fill();
  }
  g.restore();
 }
-const iaTruckVisCache=new WeakMap();
-function iaTruckVisible(t){const old=iaTruckVisCache.get(t);if(old&&old.clock===clock&&old.map===customRun?.map)return old.value;const value=iaTruckVisibleCheck(t);iaTruckVisCache.set(t,{clock,map:customRun?.map,value});return value;}
-function iaTruckVisibleCheck(t){
- if(t===player)return true;if(t.tankerEscaped||t.sv32Gone)return false;
- const span=Math.hypot(view.w,view.h)/view.s*.75;
- for(const p of [t,t.trailer]){if(!p)continue;const L=p.spec.length/2,B=p.spec.width/2,co=Math.cos(p.a),si=Math.sin(p.a);
-  if(Math.hypot(p.x-view.cx,p.y-view.cy)>span+L+B)continue;
-  const steps=Math.max(2,Math.ceil(2*L/44));
-  for(let i=0;i<=steps;i++){const u=-L+2+Math.max(0,2*L-4)*i/steps;for(const v of [-B+2,0,B-2]){const x=p.x+u*co-v*si,y=p.y+u*si+v*co;if(v34Clear(player.x,player.y,x,y,player,t)&&(!t.lightsOff&&t.alive||sv32LightAt(x,y,player,t)))return true;}}
+// Render physical parts whenever in view. Darkness is applied afterwards;
+// visibility must not depend on whether a lamp happens to hit a sample point.
+function iaTruckVisible(t){if(t===player)return true;if(t.tankerEscaped||t.sv32Gone)return false;return [t,t.trailer].some(p=>p&&v34DiskMayTouchView(p.x,p.y,Math.hypot(p.spec.length,p.spec.width)/2+8));}
+function iaTruckCutIn(t,p){
+ if(!p?.alive||p===t||iaTruckHazard(t)||t.roadblock)return false;
+ const co=Math.cos(t.a),si=Math.sin(t.a),dx=p.x-t.x,dy=p.y-t.y,da=p.a-t.a,cl=Math.abs(Math.cos(da)),sl=Math.abs(Math.sin(da));
+ const x=dx*co+dy*si,y=-dx*si+dy*co,hl=(p.spec.length*cl+p.spec.width*sl)/2,hw=(p.spec.length*sl+p.spec.width*cl)/2;
+ const gap=x-hl-t.spec.length/2,metres=3.6/SPEED_KMH;
+ return x>t.spec.length/2&&gap<=2*metres&&gap>=-3*metres&&Math.abs(y)<t.spec.width/2+hw&&t.vx*co+t.vy*si>5/SPEED_KMH;
+}
+function iaTruckWarnTick(t,p){
+ const near=iaTruckCutIn(t,p),was=t.iaTruckCutIn;t.iaTruckCutIn=near;
+ if(near&&!was&&clock-(t.iaTruckWarnAt??-100)>=3.6){t.iaTruckWarnAt=clock;iaTruckHorn(t);}
+}
+function iaTruckHorn(t){
+ if(!settings.soundEnabled||!audioCtx||!audioMaster||audioCtx.state!=='running')return;
+ try{
+  const start=audioCtx.currentTime,dist=Math.hypot(t.x-player.x,t.y-player.y),vol=.19/(1+dist/450);
+  for(const [delay,duration] of [[0,1.7],[2.2,.3],[2.7,.3]]){
+   const at=start+delay,end=at+duration,amp=audioCtx.createGain(),filter=audioCtx.createBiquadFilter();filter.type='lowpass';filter.frequency.value=1150;filter.Q.value=.55;
+   amp.gain.setValueAtTime(.0001,at);amp.gain.linearRampToValueAtTime(vol,at+.008);amp.gain.setValueAtTime(vol,end-Math.min(.095,duration*.32));amp.gain.exponentialRampToValueAtTime(.0001,end);
+   filter.connect(amp).connect(audioMaster);
+   for(const [freq,level] of [[155,.58],[207,.42]]){const osc=audioCtx.createOscillator(),mix=audioCtx.createGain();osc.type='sawtooth';osc.frequency.setValueAtTime(freq,at);mix.gain.value=level;osc.connect(mix).connect(filter);osc.start(at);osc.stop(end+.01);osc.onended=()=>{osc.disconnect();mix.disconnect();if(freq===207){filter.disconnect();amp.disconnect();}};}
+  }
+ }catch(e){console.warn('truck horn',e);}
+}
+
+function iaTruckShadowShapes(t){
+ const out=[],add=(p,cx,hx,hy,h,rounded=false)=>{const co=Math.cos(p.a),si=Math.sin(p.a),x=p.x+cx*co,y=p.y+cx*si;
+  let pts;if(rounded){const r=Math.min(hx,hy),z=hx-r;pts=[];for(let i=0;i<=6;i++){const a=-Math.PI/2+i*Math.PI/6;pts.push([z+r*Math.cos(a),r*Math.sin(a)]);}for(let i=0;i<=6;i++){const a=Math.PI/2+i*Math.PI/6;pts.push([-z+r*Math.cos(a),r*Math.sin(a)]);}}else pts=[[-hx,-hy],[hx,-hy],[hx,hy],[-hx,hy]];
+  out.push({x,y,a:p.a,hx,hy,r:Math.hypot(hx,hy),height:h,vehicle:t,part:p,pts:pts.map(([u,v])=>[x+u*co-v*si,y+u*si+v*co])});};
+ const L=t.spec.length/2,B=t.spec.width/2,hood=t.cabType==='hood',F=hood?L-35:L-3,back=hood?-L*.30-15:-L*.02-15;
+ add(t,(F+back)/2,(F-back)/2,B-2,38);if(hood)add(t,(F+L-1)/2,(L-1-F)/2,B*.48,22);
+ add(t,(-L+4+back)/2,Math.max(2,(back+L-4)/2),B-5,6);
+ const v=t.trailer;if(v){const a=v.spec.length/2,b=v.spec.width/2,tank=t.trailerType==='tank';add(v,0,a-(tank?3:0),b-(tank?4:0),43,tank);}
+ return out;
+}
+
+function iaTruckRoofShadows(g,t){
+ if(matchMode!=='custom'||!iaSolarMaskReady||!customRun?.survival)return;
+ const sun=iaSolarLight();if(sun.strength<=.001)return;
+ const shapes=iaTruckShadowShapes(t),roofs=shapes.filter(p=>p.height>=20),trace=pts=>{for(let i=0;i<pts.length;i++)i?g.lineTo(...pts[i]):g.moveTo(...pts[i]);g.closePath();};
+ // A lower surface only receives the shadow from the portion above its own height.
+ for(const roof of roofs){g.save();g.beginPath();trace(roof.pts);g.clip();g.beginPath();let hit=false;
+  for(const p of roofs){if(p.part===roof.part||p.height<=roof.height)continue;const delta=p.height-roof.height,top=p.pts.map(([x,y])=>[x+sun.dx*delta,y+sun.dy*delta]);iaSolarSweep(g,p.pts,top);hit=true;}
+  if(hit){g.fillStyle='rgba(15,23,33,'+iaSolarOpacity+')';g.fill();}g.restore();
  }
- return false;
 }

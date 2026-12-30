@@ -14,10 +14,11 @@ function sv32Emitters(c){
  function lamp(x,y,dir,r,arc,color,alpha=1){out.push({x:c.x+x*co-y*si,y:c.y+x*si+y*co,a:c.a+dir,r,arc,color,alpha,owner:c});}
  if(c.tanker||c.truck){
   if(c.tankerEscaped)return out;
-  // Truck art: cab front +92, lamp centres y +/-13. No pickup roof bar.
+  const running=iaTruckRunning(c),high=iaTruckHighBeam(c),hazard=iaTruckHazardOn(c),v=c.trailer;
   for(const side of [-1,1]){
-   if(c.alive&&!c.lightsOff)lamp(c.spec.length*.494,side*c.spec.width*.30,0,reach,c.highBeam?a*.82:a,'#eaf5ff',.86);
-   const brake=c.brakeLights||0;if(c.alive&&(!c.lightsOff||brake>.05)){const v=c.trailer;if(v){const co=Math.cos(v.a),si=Math.sin(v.a),x=-v.spec.length*.494,y=side*v.spec.width*.32;out.push({x:v.x+x*co-y*si,y:v.y+x*si+y*co,a:v.a+Math.PI,r:brake>.1?65:45,arc:.68,color:'#ff4341',alpha:.55+brake*.35,owner:c});}else lamp(-c.spec.length*.494,side*c.spec.width*.32,Math.PI,brake>.1?65:45,.68,'#ff4341',.55+brake*.35);}
+   if(running){lamp(c.spec.length*.494,side*c.spec.width*.30,0,(high?315:190)*sv29WeatherVision(),high?a*.82:a,'#eaf5ff',high?1:.86);out.at(-1).kind='head';out.at(-1).truckPart=c;}
+   else if(hazard){lamp(c.spec.length*.494,side*c.spec.width*.40,0,32,.65,'#ffb13b',.56);out.at(-1).truckPart=c;}
+   const brake=c.brakeLights||0;if(running||hazard||c.alive&&!c.tankerStopped&&brake>.05){const p=v||c,co=Math.cos(p.a),si=Math.sin(p.a),x=-p.spec.length*.494,y=side*p.spec.width*.37;out.push({x:p.x+x*co-y*si,y:p.y+x*si+y*co,a:p.a+Math.PI,r:hazard?32:brake>.1?65:45,arc:.68,color:hazard?'#ffb13b':'#ff4341',alpha:hazard?.56:.55+brake*.35,owner:c,truckPart:p});}
   }return out;
  }
  const d=sprungGeometry(c);

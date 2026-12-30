@@ -99,6 +99,7 @@ function v34Clear(x,y,tx,ty,owner=null,target=null,ignoreCars=false){
  if(ignoreCars)return true;
  for(let i=0;i<cars.length;i++){
   const c=cars[i];if(c===owner||c===target||c.sv32Gone)continue;
+  if((c.truck||c.tanker)&&c.trailer){const v=c.trailer,hx=v.spec.length*.48,hy=v.spec.width*.48,r=Math.hypot(hx,hy);if(Math.hypot(v.x-x,v.y-y)<d+r&&Math.hypot(v.x-tx,v.y-ty)>r+1&&v34Ray({x:v.x,y:v.y,a:v.a,hx,hy,r},x,y,ux,uy,maxD)<maxD)return false;}
   const hx=c.spec.length*.48,hy=c.spec.width*.48,ox=c.x-x,oy=c.y-y,lim=d+hx+hy;
   if(ox*ox+oy*oy>=lim*lim)continue;
   const r=Math.hypot(hx,hy),tdx=c.x-tx,tdy=c.y-ty,tr=r+1;
@@ -303,14 +304,24 @@ function iaFlareShadowData(f){
  const r=sv32FlareRad(f),h=Math.max(1,65*(f.age<19?1-(f.age-4)/15:0)),old=iaFlareCache.get(f);
  if(old&&old.map===customRun.map&&Math.abs(old.age-f.age)<.1&&Math.hypot(old.x-f.x,old.y-f.y)<3)return old;
  const d={map:customRun.map,age:f.age,x:f.x,y:f.y,r,h,blocks:[],polys:[],mask:old?.mask,tint:old?.tint,painted:false};
- if(r>0)for(const o of v34Blockers(f.x,f.y,r)){
+ const blockers=r>0?v34Blockers(f.x,f.y,r):[],trucks=new Set(),shapes=[];
+ for(const o of blockers){const t=o.vehicle;if(t&&(t.truck||t.tanker)){if(!trucks.has(t)){trucks.add(t);shapes.push(...iaTruckShadowShapes(t));}}else shapes.push(o);}
+ function shadow(base,height,receiver=0){
+  if(height<=receiver)return [];
+  const factor=height>=h?1e8:(h-receiver)/Math.max(.01,h-height),far=base.map(([x,y])=>{const vx=x-f.x,vy=y-f.y,z=Math.max(1,Math.min(factor,(r+40)/Math.max(.01,Math.hypot(vx,vy))));return [f.x+vx*z,f.y+vy*z];}),out=[];
+  for(let i=0;i<base.length;i++){const j=(i+1)%base.length,A=base[i],B=base[j];if((B[1]-A[1])*(A[0]-f.x)-(B[0]-A[0])*(A[1]-f.y)>0)out.push([A,B,far[j],far[i]]);}
+  return out;
+ }
+ for(const o of shapes){
   const k=o.object?.type||'',rad=o.visionR||o.r||8,co=Math.cos(o.a||0),si=Math.sin(o.a||0);
-  const height=o.vehicle?(o.vehicle.tanker||o.vehicle.truck?43:22):k&&mapBuilding(k)?(k.startsWith('flat')?70:k.startsWith('house')?52:42)*(o.object?.destroyed?.24:1):k==='tree'?58:k==='bush'?9:k==='streetlamp'||k==='watchtower'?65:/truck|cabover/i.test(k)?43:k==='wreck'?13:k==='cone'?8:14;
+  const height=o.height??(o.vehicle?(o.vehicle.tanker||o.vehicle.truck?43:22):k&&mapBuilding(k)?(k.startsWith('flat')?70:k.startsWith('house')?52:42)*(o.object?.destroyed?.24:1):k==='tree'?58:k==='bush'?9:k==='streetlamp'||k==='watchtower'?65:/truck|cabover/i.test(k)?43:k==='wreck'?13:k==='cone'?8:14);
   if(Math.hypot(o.x-f.x,o.y-f.y)<2)continue;
-  const base=o.hx&&o.hy?[[-o.hx,-o.hy],[o.hx,-o.hy],[o.hx,o.hy],[-o.hx,o.hy]].map(([x,y])=>[o.x+x*co-y*si,o.y+x*si+y*co]):Array.from({length:10},(_,i)=>[o.x+rad*Math.cos(i*TAU/10),o.y+rad*Math.sin(i*TAU/10)]);
-  const factor=height>=h?1e8:h/Math.max(.01,h-height);
-  const far=base.map(([x,y])=>{const vx=x-f.x,vy=y-f.y,z=Math.max(1,Math.min(factor,(r+rad)/Math.max(.01,Math.hypot(vx,vy))));return [f.x+vx*z,f.y+vy*z];});
-  for(let i=0;i<base.length;i++){const j=(i+1)%base.length,A=base[i],B=base[j];if((B[1]-A[1])*(A[0]-f.x)-(B[0]-A[0])*(A[1]-f.y)>0)d.polys.push([A,B,far[j],far[i]]);}
+  const base=o.pts||(o.hx&&o.hy?[[-o.hx,-o.hy],[o.hx,-o.hy],[o.hx,o.hy],[-o.hx,o.hy]].map(([x,y])=>[o.x+x*co-y*si,o.y+x*si+y*co]):Array.from({length:10},(_,i)=>[o.x+rad*Math.cos(i*TAU/10),o.y+rad*Math.sin(i*TAU/10)]));
+  if(o.part){const roofs=shapes.filter(p=>p.vehicle===o.vehicle&&p.pts&&p.height>=20);
+   d.polys.push({quads:shadow(base,height),exclude:roofs.map(p=>p.pts)});
+   // Only the excess height casts onto a neighbouring roof, not the full ground shadow.
+   for(const roof of roofs)if(roof.part!==o.part&&height>roof.height&&h>roof.height)d.polys.push({quads:shadow(base,height,roof.height),inside:roof.pts});
+  }else d.polys.push({quads:shadow(base,height)});
   d.blocks.push({x:o.x,y:o.y,a:o.a||0,hx:o.hx,hy:o.hy,r:rad,visionR:rad,vehicle:o.vehicle,height});
  }
  iaFlareCache.set(f,d);return d;
@@ -328,22 +339,16 @@ function iaFlarePool(g,f,mask){
   q.setTransform(k,0,0,k,size/2-d.x*k,size/2-d.y*k);
   const grad=q.createRadialGradient(d.x,d.y,0,d.x,d.y,d.r);grad.addColorStop(0,'#000');grad.addColorStop(.46,'#000a');grad.addColorStop(1,'#0000');q.fillStyle=grad;q.fillRect(d.x-d.r,d.y-d.r,2*d.r,2*d.r);
   q.globalCompositeOperation='destination-out';q.fillStyle='#000';
-  for(const p of d.polys){q.beginPath();for(let i=0;i<p.length;i++)i?q.lineTo(...p[i]):q.moveTo(...p[i]);q.closePath();q.fill();}
+  const trace=p=>{for(let i=0;i<p.length;i++)i?q.lineTo(...p[i]):q.moveTo(...p[i]);q.closePath();};
+  for(const group of d.polys){q.save();
+   if(group.exclude){q.beginPath();q.rect(d.x-d.r,d.y-d.r,2*d.r,2*d.r);for(const p of group.exclude)trace(p);q.clip('evenodd');}
+   if(group.inside){q.beginPath();trace(group.inside);q.clip();}
+   for(const p of group.quads){q.beginPath();trace(p);q.fill();}q.restore();
+  }
   const tint=d.tint||document.createElement('canvas');d.tint=tint;tint.width=tint.height=size;const t=tint.getContext('2d');t.drawImage(cv,0,0);t.globalCompositeOperation='source-in';t.fillStyle=f.color||'#ffb55a';t.fillRect(0,0,size,size);d.painted=true;
  }
  g.save();g.globalCompositeOperation=mask?'destination-out':'screen';g.globalAlpha=mask?(f.age>=14?.8:1):.12;g.drawImage(mask?d.mask:d.tint,d.x-d.r,d.y-d.r,d.r*2,d.r*2);g.restore();
 }
-function iaTruckNightMask(q){
- for(const t of cars){if(!(t.tanker||t.truck)||!iaTruckVisible(t))continue;
-  for(const p of [t,t.trailer]){if(!p)continue;const L=p.spec.length/2,B=p.spec.width/2;if(!v34DiskMayTouchView(p.x,p.y,L+B)||!v34Clear(player.x,player.y,p.x,p.y,player,t))continue;
-   q.save();q.translate(p.x,p.y);q.rotate(p.a);q.globalAlpha=.56;q.fillStyle='#000';q.beginPath();
-   if(p===t.trailer){const z=t.trailerType==='tank'?4:0;q.roundRect(-L+z,-B+z,L*2-2*z,B*2-2*z,z?B-4:3);}
-   else {const F=t.cabType==='hood'?L-35:L-3,back=t.cabType==='hood'?-L*.30-15:-L*.02-15;q.roundRect(back,-B+2,F-back,B*2-4,4);if(t.cabType==='hood')q.roundRect(F,-B*.48,L-F-1,B*.96,3);q.rect(-L+4,-9,Math.max(1,back+L-4),18);}
-   q.fill();q.restore();
-  }
- }
-}
-
 function v34NightMask(q,g,scale,night,flash){
  const dark=v33Darkness(),shade=.02;
  if(dark<.01){
@@ -359,7 +364,7 @@ function v34NightMask(q,g,scale,night,flash){
  q.fillStyle='rgba(0,0,0,'+(alpha?1-base/alpha:1)+')';q.fill();
  for(const l of sv32Lights())if(Math.hypot(l.x-view.cx,l.y-view.cy)<span+l.r){v34Beam(q,l,true);if(l.owner===player){const r=l.r>100?24:16;sv32Pool(q,l.x+Math.cos(l.a)*5,l.y+Math.sin(l.a)*5,r,.32*l.alpha);}}
  v34DrawFxLights(q,true,dark);if(svLaserFrame?.hit)sv32Pool(q,svLaserFrame.tx,svLaserFrame.ty,7,.7);
- iaTruckNightMask(q);iaStreetLamps(q,true);
+ iaStreetLamps(q,true);
  for(const o of customRun.map.objects){const b=sv25Shape(o);if(b&&b.kind!=='shop'&&!o.destroyed&&Math.hypot(o.x-player.x,o.y-player.y)<350)sv32Pool(q,o.x,o.y,Math.max(b.w,b.h)*1.3,.48);}
  for(const z of customRun.map.zones||[])if(z.faction&&z.faction!=='law'&&z.faction!=='wander'&&z.home){
   // The entire circular pool must be offscreen, accounting for rotating camera.

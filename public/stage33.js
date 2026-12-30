@@ -181,8 +181,9 @@ function iaSolarCarShadows(g,list,opaque=false){
  if(!iaSolarEnabled())return;const q=v33Quality('Shadows'),sun=iaSolarLight();if(!q||sun.strength<=.001)return;
  g.save();g.beginPath();
  for(const c of list){if(c.sv32Gone||c.tankerEscaped)continue;const s=c.spec,r=s.length*.5,b=s.width*.5,h=c.truck||c.tanker?40:c.bossTank?33:Math.min(45,20*s.height+5);
+  if(c.truck||c.tanker){for(const p of iaTruckShadowShapes(c))if(iaSolarInView(p.x,p.y,p.r,p.height,sun))iaSolarSweep(g,p.pts,p.pts.map(([x,y])=>[x+sun.dx*p.height,y+sun.dy*p.height]));continue;}
   if(!iaSolarInView(c.x,c.y,Math.hypot(r,b),h,sun))continue;
-  if(c.truck||c.tanker||c.bossTank||!modelShapes[s.shape]){iaSolarBox(g,c.x,c.y,c.a,r,b,h,sun);if(c.trailer){const v=c.trailer;iaSolarBox(g,v.x,v.y,v.a,v.spec.length/2,v.spec.width/2,40,sun);}continue;}
+  if(c.bossTank||!modelShapes[s.shape]){iaSolarBox(g,c.x,c.y,c.a,r,b,h,sun);if(c.trailer){const v=c.trailer;iaSolarBox(g,v.x,v.y,v.a,v.spec.length/2,v.spec.width/2,40,sun);}continue;}
   const d=sprungGeometry(c),co=Math.cos(c.a),si=Math.sin(c.a),world=(x,y,z)=>{const p=z?d.project(x,y,z):[x,y];return [c.x+p[0]*co-p[1]*si+sun.dx*z,c.y+p[0]*si+p[1]*co+sun.dy*z];};
   const outline=d.m.outline.map(([x,y])=>dentPoint(x*d.L,y*d.B,c.marks||[]));
   iaSolarSweep(g,outline.map(([x,y])=>world(x,y,0)),outline.map(([x,y])=>world(x,y,d.belt)));

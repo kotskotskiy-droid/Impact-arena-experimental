@@ -57,6 +57,7 @@ function highwayTick(dt){
  for(const t of h.traffic){
   t.cool=Math.max(0,t.cool-dt);t.flash=Math.max(0,t.flash-dt);
   if(!t.alive){t.hazard=true;t.vx*=Math.exp(-3.5*dt);t.vy*=Math.exp(-3.5*dt);t.x+=t.vx*dt;t.y+=t.vy*dt;updateHighwayTrailer(t,dt);highwayTrafficContact(p,t);continue;}
+  if(t.truck)iaTruckWarnTick(t,p);
   if(!t.roadblock)highwayTrafficStep(t,h,dt);else {t.hazard=true;t.vx*=Math.exp(-dt*5);t.vy*=Math.exp(-dt*5);t.x+=t.vx*dt;t.y+=t.vy*dt;}updateHighwayTrailer(t,dt);highwayTrafficContact(p,t);
  }
  for(const heal of h.heals){if(heal.hit||p.hp>=(p.maxHp||100)-1||Math.hypot(p.x-heal.x,p.y-heal.y)>46)continue;

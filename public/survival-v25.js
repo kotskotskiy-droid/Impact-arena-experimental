@@ -123,6 +123,7 @@ function sv25PropHit(o,n){if(!o||o.role!=='fuel'||o.destroyed)return;o.integrity
 function sv25HitPerson(p,n,runover=false){if(p.dead)return;p.hp-=n;if(p.hp<=0){p.dead=true;if(p.sv717Zombie){sv718Burst(p,runover);p.grab=null;return;}const c=cars.find(v=>v.id===p.car);if(c){c.alive=false;c.hp=0;}spark(p.x,p.y,3,'#c8946b',15);}}
 function sv25TankerControl(c,dt){
  if(c.tankerStopped)return {gas:0,brake:0,steer:0};
+ iaTruckWarnTick(c,player);
  const m=customRun.map;
  // Follow the continuous asphalt centreline with the normal tyre/collision physics.
  // Generic off-road route finding uses passenger-car clearance and can keep the long truck reversing.
@@ -157,7 +158,7 @@ function iaTankerPhysics(dt){
   if(c.tankerStopped){c.vx=c.vy=0;v.vx=v.vy=0;}const hitch=c.spec.length*.5+3;v.hitchX=c.x-Math.cos(c.a)*hitch;v.hitchY=c.y-Math.sin(c.a)*hitch;v.x=v.hitchX-Math.cos(v.a)*v.spec.length*.5;v.y=v.hitchY-Math.sin(v.a)*v.spec.length*.5;
  }
 }
-function sv25DrawTanker(g,c){if(c.tankerEscaped)return;iaTankerTrailer(c);drawHighwayTruck(g,c);if(c.tankerStopped){g.fillStyle='#e8cc58';g.fillRect(c.x-3,c.y-3,6,6);}}
+function sv25DrawTanker(g,c){if(c.tankerEscaped)return;iaTankerTrailer(c);drawHighwayTruck(g,c);}
 
 const sv25Clock=document.createElement('div');sv25Clock.id='svClock';sv25Clock.hidden=true;document.body.append(sv25Clock);
 const sv25Full=document.createElement('button');sv25Full.id='homeFull';sv25Full.textContent='⛶';sv25Full.title='Полноэкранный режим';sv25Full.setAttribute('aria-label',sv25Full.title);sv25Full.onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch{alert('Открой игру в отдельном браузере для полноэкранного режима.');}};document.body.append(sv25Full);
