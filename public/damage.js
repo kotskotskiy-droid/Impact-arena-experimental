@@ -9,14 +9,31 @@ function seededRandom(seed){
 function damageTexture(mark){
  const image=document.createElement('canvas');image.width=144;image.height=108;
  const g=image.getContext('2d'),r=seededRandom(mark.seed),s=dmgClamp(mark.severity,.08,1);
- const cx=72,cy=54;
+ const cx=72,cy=54,local=!!mark.zone;
  const ellipse=(x,y,rx,ry,a,color)=>{g.beginPath();g.ellipse(x,y,rx,ry,a,0,Math.PI*2);g.fillStyle=color;g.fill();};
  const polygon=(points,fill,stroke,width=1)=>{g.beginPath();points.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fillStyle=fill;g.fill();if(stroke){g.strokeStyle=stroke;g.lineWidth=width;g.stroke();}};
  const stroke=(points,color,width)=>{g.beginPath();points.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.strokeStyle=color;g.lineWidth=width;g.lineJoin='round';g.lineCap='round';g.stroke();};
+ if(local){
+  // A shallow, irregular dimple, not the old high-contrast rectangular patch.
+  const paint=mark.paint||'#46555c',face=mark.face,angle=(r()-.5)*.7;
+  g.save();g.translate(cx,cy);g.rotate(angle);g.scale(1,.64);
+  const grad=g.createRadialGradient(3,3,1,0,0,48);grad.addColorStop(0,'rgba(6,14,18,'+(.13+s*.15)+')');grad.addColorStop(.38,'rgba(12,20,24,'+(.07+s*.10)+')');grad.addColorStop(1,'rgba(10,14,19,0)');
+  g.fillStyle=grad;g.fillRect(-50,-50,100,100);
+  g.restore();
+  // Few curved metal folds and narrow scratches, with irregular ends.
+  for(let i=0;i<2+Math.floor(s*2);i++){
+   const x=cx+(r()-.5)*36,y=cy+(r()-.5)*24,len=10+r()*21,bend=(r()-.5)*14;
+   const curve=(dy,col,w)=>{g.beginPath();g.moveTo(x-len*.48,y+dy);g.quadraticCurveTo(x-len*.06,y+bend*.62+dy,x+len*.13,y+bend*.27+dy);g.quadraticCurveTo(x+len*.38,y-bend*.12+dy,x+len*.53,y+bend*.37+dy);g.strokeStyle=col;g.lineWidth=w;g.lineCap='round';g.stroke();};
+   g.globalAlpha=.33+s*.32;curve(0,tint(paint,'black',.58),1.7+s*.9);g.globalAlpha=.30+s*.2;curve(-1.6,tint(paint,'white',.58),1.1);g.globalAlpha=1;
+  }
+  for(let i=0;i<3+Math.floor(s*3);i++){const x=cx+(r()-.5)*55,y=cy+(r()-.5)*42,dx=3+r()*10,dy=(r()-.5)*9;stroke([[x,y],[x+dx*.7,y+dy*.35],[x+dx,y+dy]],i%3===0?'#e1e6e5a0':'#17232985',.72+r()*.45);}
+  if(mark.transfer){g.globalAlpha=.33;stroke([[cx-9,cy+9],[cx+2,cy+6],[cx+11,cy+8]],mark.transfer,1.5);g.globalAlpha=1;}
+  mark.texture=image;return image;
+ }
  // The shaded depression has soft edges; the exposed metal inside has sharp ones.
  if(s>.26){
    let grad=g.createRadialGradient(cx+5,cy+7,4,cx,cy,58);
-   grad.addColorStop(0,'rgba(5,11,17,'+(.40+s*.40)+')');grad.addColorStop(.48,'rgba(10,14,19,'+(.25+s*.23)+')');grad.addColorStop(1,'rgba(10,14,19,0)');
+   grad.addColorStop(0,'rgba(5,11,17,'+(local?.17+s*.21:.40+s*.40)+')');grad.addColorStop(.48,'rgba(10,14,19,'+(local?.09+s*.16:.25+s*.23)+')');grad.addColorStop(1,'rgba(10,14,19,0)');
    ellipse(cx,cy,63,43,-.12,grad);
    // Retain the painted body: creases and narrow chips instead of a broad metal patch.
    const paint=mark.paint||'#46555c';
@@ -46,6 +63,12 @@ function damageTexture(mark){
     if(Math.hypot((x-cx)/1.7,y-cy)>34)continue;
     polygon([[x-z,y],[x,y-z*.6],[x+z,y+z*.3],[x-z*.15,y+z]],r()<.5?'#c2cdd6d4':'#424f59d9');
  }
+ if(local){
+  // Transparent edge: scratches and creases dissolve into surrounding paint.
+  g.globalCompositeOperation='destination-in';const fade=g.createRadialGradient(cx,cy,10,cx,cy,69);
+  fade.addColorStop(0,'#fff');fade.addColorStop(.52,'#ffffffd0');fade.addColorStop(.94,'#ffffff00');fade.addColorStop(1,'#ffffff00');
+  g.fillStyle=fade;g.fillRect(0,0,144,108);g.globalCompositeOperation='source-over';
+ }
  mark.texture=image;return image;
 }
 function impactMarks(c,n,point,attacker){
@@ -68,10 +91,10 @@ function impactMarks(c,n,point,attacker){
    match.severity=dmgClamp(match.severity+severity*.52,.1,1);
    match.x=(match.x*2+x)/3;match.y=(match.y*2+y)/3;match.hits=(match.hits||1)+1;
  }else{match={x,y,nx,ny,angle,face,severity,hits:1,seed:Math.floor(iaVfxRand()*0xffffffff)};c.marks.push(match);}
- if(panel){match.zone=panel.zone;match.panelBounds=panel.bounds;match.secondary=panel.secondary;}
+ if(panel){match.zone=panel.zone;match.panelBounds=panel.bounds;match.secondary=panel.secondary;match.glassRisk=!!match.glassRisk||n>=23;}
  match.paint=c.color;match.transfer=attacker?.color||match.transfer;
  match.w=22+match.severity*34;match.h=11+match.severity*25;
- match.dent=Math.max(0,(match.severity-.19)*8.7);
+ match.dent=Math.max(0,(match.severity-.19)*(panel?1.85:8.7));
  damageTexture(match);
  if(c.marks.length>20){c.marks.sort((a,b)=>b.severity-a.severity);c.marks.length=20;}
 }
@@ -81,17 +104,41 @@ function repairMarks(c,healed,oldHp){
  if(c.hp>=99.8){c.marks=[];return;}
  const remain=dmgClamp((100-c.hp)/Math.max(1,100-oldHp),0,1);
  c.marks=c.marks.filter(m=>{m.severity*=Math.sqrt(remain);return m.severity>.17;});
- for(let m of c.marks){m.w=22+m.severity*34;m.h=11+m.severity*25;m.dent=Math.max(0,(m.severity-.19)*8.7);damageTexture(m);}
+ for(let m of c.marks){m.w=22+m.severity*34;m.h=11+m.severity*25;m.dent=Math.max(0,(m.severity-.19)*(m.zone?1.85:8.7));damageTexture(m);}
 }
 function dentPoint(px,py,marks){
- let x=px,y=py;
- for(let m of marks){if(m.dent<=.01)continue;if(m.panelBounds){const [a,b,c,d]=m.panelBounds;if(px<a-.6||px>c+.6||py<b-.6||py>d+.6)continue;}let dist=Math.hypot(px-m.x,py-m.y),r=12+m.severity*16;if(dist>=r)continue;let f=Math.pow(1-dist/r,1.15)*m.dent;const wrinkle=.73+.27*Math.sin((px*1.31+py*.71+m.seed%17)*.77);x+=m.nx*f*wrinkle;y+=m.ny*f*wrinkle;}
- return [x,y];
+ let x=px,y=py,dx=0,dy=0;
+ for(const m of marks){
+  if(m.dent<=.01)continue;let edge=1;
+  if(m.panelBounds){const [a,b,c,d]=m.panelBounds;if(px<a-.6||px>c+.6||py<b-.6||py>d+.6)continue;
+   // Fade at internal seams, but not at the outer perimeter.
+   const f=t=>{t=dmgClamp(t/2.8,0,1);return t*t*(3-2*t);};
+   if(m.face==='front')edge=f(px-a)*((m.zone==='hoodCenter'||m.zone==='hoodRight')?f(py-b):1)*((m.zone==='hoodCenter'||m.zone==='hoodLeft')?f(d-py):1);
+   else if(m.face==='left'||m.face==='right')edge=f(px-a)*f(c-px);
+  }
+  const dist=Math.hypot(px-m.x,py-m.y),r=m.zone?10+m.severity*8:12+m.severity*16;if(dist>=r)continue;
+  const f=Math.pow(1-dist/r,1.15)*m.dent*edge,wrinkle=m.zone?.88+.12*Math.sin((px*1.31+py*.71+m.seed%17)*.77):.73+.27*Math.sin((px*1.31+py*.71+m.seed%17)*.77);
+  if(m.zone){dx+=m.nx*f*wrinkle;dy+=m.ny*f*wrinkle;}else{x+=m.nx*f*wrinkle;y+=m.ny*f*wrinkle;}
+ }
+ const len=Math.hypot(dx,dy),q=len>1.5?1.5/len:1;
+ return [x+dx*q,y+dy*q];
+}
+const iaLocalDamageCache=new WeakMap();
+function iaSoftPanelDamage(g,m){
+ const [a,b,c,d]=m.panelBounds,scale=3,w=Math.max(1,Math.ceil((c-a)*scale)),h=Math.max(1,Math.ceil((d-b)*scale));
+ let cached=iaLocalDamageCache.get(m);
+ if(!cached||cached.src!==m.texture){const cv=document.createElement('canvas');cv.width=w;cv.height=h;const q=cv.getContext('2d');
+  q.scale(scale,scale);q.translate(-a,-b);q.save();q.translate(m.x+m.nx*m.h*.20,m.y+m.ny*m.h*.20);q.rotate(m.angle);
+  q.drawImage(m.texture,-m.w*.395,-m.h*.38,m.w*.79,m.h*.76);q.restore();
+  const mask=(x0,y0,x1,y1,len)=>{const gr=q.createLinearGradient(x0,y0,x1,y1);const t=Math.min(.45,3.4/Math.max(len,.01));gr.addColorStop(0,'#ffffff00');gr.addColorStop(t,'#fff');gr.addColorStop(1-t,'#fff');gr.addColorStop(1,'#ffffff00');q.fillStyle=gr;q.fillRect(a,b,c-a,d-b);};
+  q.globalCompositeOperation='destination-in';mask(a,b,c,b,c-a);mask(a,b,a,d,d-b);q.globalCompositeOperation='source-over';
+  cached={src:m.texture,cv};iaLocalDamageCache.set(m,cached);}
+ g.save();g.globalAlpha=.75+m.severity*.20;g.drawImage(cached.cv,a,b,c-a,d-b);g.restore();
 }
 function drawDamage(g,marks){
  if(!marks?.length)return;
  for(let m of marks){
-   if(!m.texture)damageTexture(m);g.save();
+   if(!m.texture)damageTexture(m);if(m.panelBounds){iaSoftPanelDamage(g,m);continue;}g.save();
    if(m.panelBounds){const [a,b,c,d]=m.panelBounds;g.beginPath();g.rect(a,b,c-a,d-b);g.clip();}
    // The metal texture lies slightly inward so it remains visible after the dent changes the outline.
    g.translate(m.x+m.nx*m.h*.27,m.y+m.ny*m.h*.27);g.rotate(m.angle);
@@ -104,6 +151,8 @@ function drawGlassCracks(g,spec,marks){
  if(!marks?.length)return;
  const m=modelShapes[spec.shape],L=spec.length/2,B=spec.width/2,[lo,hi]=m.cabin.map(x=>x*L),[rlo,rhi]=m.roof.map(x=>x*L),gb=B*.82,rb=B*(spec.bodyClass==='van'?.84:spec.bodyClass==='suv'||spec.bodyClass==='wagon'?.73:spec.shape==='focus'?.70:.64);
  for(const mark of marks){
+  if(mark.zone&&mark.face==='front'&&!mark.glassRisk)continue;
+  if(mark.zone&&/Wing$/.test(mark.zone))continue;
   if(mark.severity<.26&&(mark.hits||0)<2)continue;
   const front=mark.face==='front',rear=mark.face==='rear',side=mark.face==='left'?-1:1,region=front?'front':rear?'rear':side<0?'sideUpper':'sideLower';
   g.save();const b=typeof BP!=='undefined'?BP[spec.shape]:null;
