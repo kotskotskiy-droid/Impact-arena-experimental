@@ -12,7 +12,7 @@ function sprungGeometry(c){
  function project(x,y,z){z-=lift;return [x*cp-z*sp,y*cr-(x*sp+z*cp)*sr];}
  return {s,m,L,B,belt,roof,lo,hi,rlo,rhi,rocker,widthAt,heightAt,project,roll,pitch,cr,sr,cp,sp,lift};
 }
-const iaBlueprintRoofWidth={'180sx':.60,stagea:.68,hilux:.66,e30:.612,focus:.602,caprice:.725,squire:.739};
+const iaBlueprintRoofWidth={'180sx':.60,stagea:.68,hilux:.66,f250:.68,e30:.612,focus:.602,caprice:.725,squire:.739};
 function drawSprungCar(g,c,sprite,now){
  const d=sprungGeometry(c),{L,B,belt,roof,lo,hi,rlo,rhi,rocker,widthAt,heightAt,project,roll,pitch,cp,sp,cr,sr,lift}=d,s=c.spec,m=d.m;
  const col=c.alive?c.color:'#54575b',dark=tint(col,'black',.52),mid=tint(col,'black',.25),light=tint(col,'white',.25);
@@ -24,7 +24,7 @@ function drawSprungCar(g,c,sprite,now){
  function sideFace(side){
   const axles=[-L*s.wheelbase,L*s.wheelbase],radius=s.bodyClass==='suv'?10.3:s.bodyClass==='pickup'?9.4:s.bodyClass==='van'?9.3:8.25;
   const lower=x=>{let z=rocker;for(let w of axles){let dx=x-w;if(Math.abs(dx)<radius+1.1)z=Math.max(z,Math.min(belt-1.7,5.5+Math.sqrt((radius+1.1)**2-dx*dx)));}return z;};
-  const is180=s.shape==='180sx',isStagea=s.shape==='stagea',isHilux=s.shape==='hilux';
+  const is180=s.shape==='180sx',isStagea=s.shape==='stagea',isHilux=s.shape==='hilux'||s.shape==='f250';
   const py=(x,z)=>{const y=side*(widthAt(x)-(z<rocker+1?1.1:.18));const p=(is180||isStagea||isHilux)?dentPoint(x,y,c.marks||[]):[x,y];return project(...p,z);};
   const stations=[-L,-L*.98,-L*.9,lo,rlo,rhi,hi,L*.9,L*.98,L,...((is180||isStagea||isHilux)?(c.marks||[]).filter(m=>m.face===(side===-1?"left":"right")).flatMap(m=>[m.x-3,m.x,m.x+3,...(m.panelBounds?[m.panelBounds[0],m.panelBounds[2]]:[])]):[]),...axles.flatMap(x=>[x-radius-1.1,x-radius*.87,x-radius*.55,x,x+radius*.55,x+radius*.87,x+radius+1.1])].filter(x=>x>=-L&&x<=L).sort((a,b)=>a-b);
   // The actual four wheels are rendered once on the unsprung chassis in drawWheels.
@@ -64,6 +64,7 @@ function drawSprungCar(g,c,sprite,now){
  function endFace(front){
   if(s.shape==='180sx'){ia180sxFascia(g,c,d,front);return;}
   if(s.shape==='stagea'){iaStageaFascia(g,c,d,front);return;}
+  if(s.shape==='f250'){iaF250Fascia(g,c,d,front);return;}
   if(s.shape==='hilux'){iaHiluxFascia(g,c,d,front);return;}
   const x=front?L:-L,w=widthAt(x),z0=rocker+.3,inner=x-(front?1:-1)*2.2;
   polygon([project(inner,-w*.94,z0),project(inner,w*.94,z0),project(x,w,belt),project(x,-w,belt)],mid,'#101b21',.45);
@@ -74,7 +75,7 @@ function drawSprungCar(g,c,sprite,now){
  // No second windows are drawn on top of the texture.
  const left=-sprite.w/2,right=sprite.w/2,half=sprite.h/2,scaleX=sprite.image.width/sprite.w,scaleY=sprite.image.height/sprite.h;
  const bpRoof=iaBlueprintRoofWidth,rb=B*(bpRoof[s.shape]??(s.bodyClass==='van'?.86:s.bodyClass==='suv'||s.bodyClass==='wagon'?.73:m.style==='round'?.68:.63));
- const gb=s.shape==='hilux'?B*.85:s.shape==='stagea'?B*.92:s.shape==='180sx'?B*.86:Math.min(B*.98,Math.max(rb+1.5,B*(bpRoof[s.shape]!==undefined?.91:.82)));
+ const gb=s.shape==='f250'?B*.87:s.shape==='hilux'?B*.85:s.shape==='stagea'?B*.92:s.shape==='180sx'?B*.86:Math.min(B*.98,Math.max(rb+1.5,B*(bpRoof[s.shape]!==undefined?.91:.82)));
  function patch(a,b,y0,y1,z00,z10,z11,z01){
   if(b-a<.03||y1-y0<.03)return;
   const ps=[[a,y0],[b,y0],[b,y1],[a,y1]],zs=[z00,z10,z11,z01],ds=ps.map(([x,y],i)=>project(x,y,zs[i]));
@@ -121,6 +122,7 @@ function drawSprungCar(g,c,sprite,now){
 }
 function lampGlow(g,x,y,r,color,core){const grad=g.createRadialGradient(x,y,0,x,y,r);grad.addColorStop(0,core);grad.addColorStop(.25,color);grad.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=grad;g.fillRect(x-r,y-r,r*2,r*2);}
 function drawVehicleLamps(g,c,now,d=sprungGeometry(c)){
+ if(c.spec.shape==='f250'){iaF250Lamps(g,c,now,d);return;}
  if(c.spec.shape==='hilux'){iaHiluxLamps(g,c,now,d);return;}
  if(c.spec.shape==='stagea'){iaStageaLamps(g,c,now,d);return;}
  if(c.spec.shape==='180sx'){ia180sxBrakeLamps(g,c,now,d);return;}
