@@ -5,7 +5,7 @@ const bayLayouts={
  focus:['i4',true,55,'black'], laurel:['turbo6',false,60,'silver'], caprice:['carb8',false,64,'blue'],
  '850':['i5',true,64,'silver'], stagea:['turbo6',false,63,'silver'], squire:['efi8',false,65,'blue'],
  tahoe:['carb8',false,62,'black'], prado:['diesel4',false,57,'silver'], discovery:['diesel4',false,58,'black'],
- hilux:['diesel4',false,55,'silver'], f250:['carb8',false,69,'blue'], granada:['v6',false,57,'silver'],
+ hilux:['diesel4',false,55,'silver'], f250:['carb8',false,69,'blue'], d21:['i4',false,58,'silver'],
  econoline:['efi8',false,60,'black'], vanette:['service',false,45,'black'], sprinter:['diesel4',false,56,'black']
 };
 const bayCache=new Map();
