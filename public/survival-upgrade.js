@@ -12,7 +12,7 @@ function svObstacle(o){
  else if(k==='cone')rad=r+1;
  // A tree's trunk is solid; the canopy blocks vision, but is not a wall.
  else if(k==='tree')rad=r*.30;
- return {x:o.x,y:o.y,a,hx,hy,r:hx?Math.hypot(hx,hy):rad,visionR:k==='tree'?r:0,custom:true,object:o};
+ return {x:o.x,y:o.y,a,hx,hy,r:hx?Math.hypot(hx,hy):rad,visionR:k==='tree'?r:0,noCollision:!!o.iaFlight,custom:true,object:o};
 }
 function svRayHit(o,x,y,dx,dy,max,vision=false){
  if(o.noCollision&&!vision)return Infinity;if(o.hx){const ca=Math.cos(o.a),sa=Math.sin(o.a),rx=x-o.x,ry=y-o.y,p=rx*ca+ry*sa,q=-rx*sa+ry*ca,u=dx*ca+dy*sa,v=-dx*sa+dy*ca;let lo=0,hi=max;
@@ -33,7 +33,7 @@ function svObstacleContact(c,o){
  }else{const x=clamp(-rx*ca-ry*sa,-L,L),y=clamp(rx*sa-ry*ca,-B,B),wx=c.x+x*ca-y*sa,wy=c.y+x*sa+y*ca,dx=wx-o.x,dy=wy-o.y,d=Math.hypot(dx,dy);if(d>=o.r)return;
   if(d>.001)best={nx:dx/d,ny:dy/d,over:o.r-d};else{const px=rx*ca+ry*sa,py=-rx*sa+ry*ca;if(L-Math.abs(px)<B-Math.abs(py))best={nx:ca*Math.sign(px||1),ny:sa*Math.sign(px||1),over:o.r+L-Math.abs(px)};else best={nx:-sa*Math.sign(py||1),ny:ca*Math.sign(py||1),over:o.r+B-Math.abs(py)};}
  }
- const {nx,ny,over}=best;if(c.id!==0){c.v33Contact=clock;c.v33Normal={x:nx,y:ny};}c.x+=nx*(over+.05);c.y+=ny*(over+.05);const dot=c.vx*nx+c.vy*ny;if(typeof iaCollisionSound==='function')iaCollisionSound(c,o,c.x-nx*B,c.y-ny*B,-dot,Math.abs(c.vx*ny-c.vy*nx));if(dot<0){c.vx-=dot*1.36*nx;c.vy-=dot*1.36*ny;if(dot<-30&&c.cool<=0){const p={x:c.x-nx*B,y:c.y-ny*B};damage(c,impactDamage(-dot)*.87,null,p);c.cool=.25;spark(p.x,p.y,8);}}
+ const {nx,ny,over}=best;if(iaTankerWreckContact(c,o,nx,ny))return;if(c.id!==0){c.v33Contact=clock;c.v33Normal={x:nx,y:ny};}c.x+=nx*(over+.05);c.y+=ny*(over+.05);const dot=c.vx*nx+c.vy*ny;if(typeof iaCollisionSound==='function')iaCollisionSound(c,o,c.x-nx*B,c.y-ny*B,-dot,Math.abs(c.vx*ny-c.vy*nx));if(dot<0){c.vx-=dot*1.36*nx;c.vy-=dot*1.36*ny;if(dot<-30&&c.cool<=0){const p={x:c.x-nx*B,y:c.y-ny*B};damage(c,impactDamage(-dot)*.87,null,p);c.cool=.25;spark(p.x,p.y,8);}}
 }
 // Conservative AABB rejection for the legacy exact ray test. OBB extents
 // use hx+hy (always >= the rotated bounding radius); the original distance

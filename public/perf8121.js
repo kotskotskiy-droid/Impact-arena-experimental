@@ -41,8 +41,8 @@ function iaFuelBots(m){
 }
 function iaMapSpecial(m){return m.highwayRoute||m.v34Highway||m.sv717Grave||m.sv32Hunt||m.sv32Trail||m.bossSpawn||m.hostage||m.mystery||m.tankerEvent||m.storyPeople||m.plot||m.id.includes('-fort-')||m.zones?.some(z=>z.ambush);}
 function iaOrdinaryMap(m,r){
- if(m.id===SURV_RANGE){if(!m.iaRange8121){const d=mapDims(m),old=m.cells.slice();m.sw+=5;m.sh+=2;const e=mapDims(m);m.cells=Array(e.cols*e.rows).fill('asphalt');for(let y=0;y<d.rows;y++)for(let x=0;x<d.cols;x++)m.cells[y*e.cols+x]=old[y*d.cols+x];m.iaRange8121=true;delete m.sv29Terrain;
-   iaAddLot(m,d.w+740,880);m.iaSurfacePlots=Object.keys(MAP_SURFACES).concat('ice').map((type,i)=>({type,x:d.w+150+i*75,y:1590,w:3*SV32_M,h:10*SV32_M}));
+ if(m.id===SURV_RANGE){if(!m.iaRange8122){const d=mapDims(m),old=m.cells.slice();m.sw+=12;m.sh=Math.max(m.sh,10);const e=mapDims(m);m.cells=Array(e.cols*e.rows).fill('asphalt');for(let y=0;y<d.rows;y++)for(let x=0;x<d.cols;x++)m.cells[y*e.cols+x]=old[y*d.cols+x];m.iaRange8122=true;delete m.sv29Terrain;
+   iaAddLot(m,d.w+740,880);const types=Object.keys(MAP_SURFACES).concat('ice'),pw=15*SV32_M,ph=45*SV32_M; m.iaSurfacePlots=types.map((type,i)=>({type,x:d.w+160+i*(pw+70),y:2000,w:pw,h:ph}));m.iaSpeedBump={x:d.w+2200,y:880,w:6*SV32_M,h:.65*SV32_M};
   }return m;
  }
  if(m.iaOrdinaryIndex||iaMapSpecial(m)||(!m.procedural&&m.id!==SURV_CITY))return m;
@@ -53,7 +53,7 @@ function iaOrdinaryMap(m,r){
 function iaAddLot(m,x,y){
  const fuel=sv25Shape({type:'building',role:'fuel'}),area=6*4*(fuel.w+98)*(fuel.h+104),w=Math.sqrt(area*1.2),h=area/w;
  m.iaLots??=[];m.iaLots.push({x,y,w,h});sv32Obj(m,'building',x,y-h/2-130,0,{iaBigBuilding:true,name:'Большое здание'});
- for(const dx of [-w/2+22,w/2-22])for(const dy of [-h/2+22,h/2-22])sv32Obj(m,'streetlamp',x+dx,y+dy,0);
+ for(const ix of [0,1,2,3])for(const iy of [0,1,2,3])if((ix===0||ix===3)===(iy===0||iy===3))sv32Obj(m,'streetlamp',x+lerp(-w/2+22,w/2-22,ix/3),y+lerp(-h/2+22,h/2-22,iy/3),0);
  return m.iaLots.at(-1);
 }
 function iaPlaceLot(m){
@@ -67,8 +67,8 @@ function iaPlaceLot(m){
  if(near){v34Road(m,[{x,y:y+h/2-10},near],100,'asphalt');v34RoadInvalidate(m);}return true;
 }
 function iaPlotSurface(m,x,y){for(const q of m.iaSurfacePlots||[])if(Math.abs(x-q.x)<=q.w/2&&Math.abs(y-q.y)<=q.h/2)return q.type;for(const q of m.iaLots||[])if(Math.abs(x-q.x)<=q.w/2&&Math.abs(y-q.y)<=q.h/2)return 'asphalt';return null;}
-function iaPaintLots(g,m){g.save();for(const q of m.iaLots||[]){const {x,y,w,h}=q;g.fillStyle='#454b51';g.fillRect(x-w/2,y-h/2,w,h);g.strokeStyle='#d7d4bd';g.lineWidth=2;g.strokeRect(x-w/2+8,y-h/2+8,w-16,h-16);g.beginPath();for(let yy=y-h/2+100;yy<y+h/2-100;yy+=220)for(let xx=x-w/2+42;xx<x+w/2-36;xx+=45){g.moveTo(xx,yy-60);g.lineTo(xx,yy+60);g.moveTo(xx,yy);g.lineTo(xx+45,yy);}g.stroke();}
- for(const q of m.iaSurfacePlots||[]){g.fillStyle=MAP_SURFACES[q.type]?.[1]||'#b7deed';g.fillRect(q.x-q.w/2,q.y-q.h/2,q.w,q.h);g.fillStyle='#e1e6e2';g.font='12px system-ui';g.textAlign='center';g.fillText(MAP_SURFACES[q.type]?.[0]||'Лёд',q.x,q.y-q.h/2-7);}g.restore();}
+function iaPaintLots(g,m){g.save();for(const q of m.iaLots||[]){const {x,y,w,h}=q;g.fillStyle='#454b51';g.fillRect(x-w/2,y-h/2,w,h);g.strokeStyle='#d7d4bd';g.lineWidth=2;g.strokeRect(x-w/2+8,y-h/2+8,w-16,h-16);g.beginPath();for(let yy=y-h/2+115;yy<y+h/2-110;yy+=250){for(let xx=x-w/2+42;xx<x+w/2-35;xx+=45){g.moveTo(xx,yy-58);g.lineTo(xx,yy);g.moveTo(xx,yy+8);g.lineTo(xx,yy+66);}g.moveTo(x-w/2+42,yy+4);g.lineTo(x+w/2-42,yy+4);}g.stroke();}
+ for(const q of m.iaSurfacePlots||[]){g.fillStyle=MAP_SURFACES[q.type]?.[1]||'#b7deed';g.fillRect(q.x-q.w/2,q.y-q.h/2,q.w,q.h);g.fillStyle='#e1e6e2';g.font='12px system-ui';g.textAlign='center';g.fillText(MAP_SURFACES[q.type]?.[0]||'Лёд',q.x,q.y-q.h/2-7);}iaPaintSpeedBump(g,m);g.restore();}
 function iaReverseHighway(to,reverse){
  const r=customRun;if(!reverse)return sv25Transition(to);if(r.map.id===SURV_RANGE||r.map.sv717Grave||r.map.hostage||r.map.mystery||to===SURV_RANGE||to===SV717_GRAVE||to.startsWith('sv-hunt-')||to.startsWith('ia-desert-')||to.startsWith('sv-highway-')||iaGameRand()>=.4)return to;
  const depth=Number(to.split('-').at(-1))||2,tank=iaGameRand()<.5,key='sv-highway-'+(tank?'tanker-':'')+depth+'-reverse-'+Math.floor(clock*100),m=svGenerateHighway('sv-highway-'+(tank?'tanker-':'')+depth,r.id);m.id=key;m.v34ExitTarget=to;if(tank){m.name='Шоссе · Цистерна';m.tankerEvent=true;m.zones=[];}else {const exit=m.objects.filter(o=>o.type==='tunnel'&&o.target!==r.id);for(const o of exit)o.target=to;}r.generated[key]=m;return key;

@@ -8,11 +8,11 @@ function sv32BeamTexture(angle,color='#ffffff',profile='spot'){
  const cv=document.createElement('canvas');cv.width=220;cv.height=160;const g=cv.getContext('2d'),im=g.createImageData(220,160),rgb=color.slice(1).match(/../g).map(x=>parseInt(x,16));
  for(let x=0;x<220;x++){
   const t=x/219,head=profile==='low'||profile==='high',edge=.035+.965*t;
-  const fade=head?Math.exp(-(profile==='low'?.57:.48)*t)*(1-v33Smooth(clamp((t-(profile==='low'?.50:.62))/(profile==='low'?.50:.38),0,1))):Math.exp(-1.35*t)*(1-v33Smooth(clamp((t-.57)/.43,0,1)));
+  const fade=head?Math.exp(-(profile==='low'?.88:.79)*t)*(1-v33Smooth(clamp((t-(profile==='low'?.50:.62))/(profile==='low'?.50:.38),0,1))):Math.exp(-1.35*t)*(1-v33Smooth(clamp((t-.57)/.43,0,1)));
   for(let y=0;y<160;y++){
    const d=Math.abs(y-79.5)/79.5/edge,shoulder=head?(profile==='low'?.83+.17*Math.exp(-3*d*d):.74*Math.exp(-1.05*d*d)+.26*Math.exp(-3.2*d*d)):(.52*Math.exp(-8*d*d)+.48*Math.exp(-2.7*d*d));
    const feather=profile==='low'?.30:head?.48:.55,round=head?1-v33Smooth(clamp((t-(.71-.20*clamp(d,0,1)**2))/.29,0,1)):1;
-   const soft=shoulder*(1-v33Smooth(clamp((d-feather)/(1-feather),0,1)))*round,i=(y*220+x)*4;
+   const soft=(head?Math.pow(shoulder,1+.28*t):shoulder)*(1-v33Smooth(clamp((d-feather)/(1-feather),0,1)))*round,i=(y*220+x)*4;
    im.data[i]=rgb[0];im.data[i+1]=rgb[1];im.data[i+2]=rgb[2];im.data[i+3]=Math.round(255*soft*fade);
   }
  }

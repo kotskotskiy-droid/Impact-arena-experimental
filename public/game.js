@@ -538,6 +538,7 @@ function drawCar(c){
   ctx.save();ctx.translate(c.x,c.y);ctx.rotate(c.a);
   if(c.spawnShield>0&&c!==player&&!c.sv717Wagon){ctx.beginPath();ctx.ellipse(0,0,c.spec.length/2+13,c.spec.width/2+13,0,0,TAU);ctx.strokeStyle='#89ecffb0';ctx.lineWidth=3;ctx.setLineDash([4,4]);ctx.stroke();ctx.setLineDash([]);}
   v33CarShadow(ctx,c);
+  if(c.iaBumpZ>0){const z=c.iaBumpZ;ctx.scale(1+z*.012,1+z*.012);}
   if((c===player||c.sv717Wagon||typeof csvIsPartner==='function'&&csvIsPartner(c))&&matchMode==='custom'&&customRun?.survival&&v33Darkness()>.01)iaDrawPlayerNightBody(c,c===player?iaPlayerLayer:c.sv717Wagon?iaStoryLayer:iaMateLayer);else if(iaSolarMayShade(c))iaDrawPlayerNightBody(c,iaSolarCarLayer,false);else iaDrawCarBody(ctx,c);
   ctx.restore();
   if(!v34NightBars()&&c.alive&&!c.traffic)iaDrawCarTag(c);
