@@ -21,11 +21,10 @@ function iaF250Paint(g,s,color,hp,alive,flash,shadow,marks=[],bodyOnly=false){
  // Long, angular pressed hood, chrome nose and squared-off headlamp corners.
  path(()=>{M(.53,-.71);T(.88,-.77);Q(.93,-.73,.94,-.63);T(.94,.63);Q(.93,.73,.88,.77);T(.53,.71);Q(.49,0,.53,-.71);},metal,'#263238',.58);
  for(const side of [-1,1]){
-  line([[.55,side*.52],[.86,side*.52],[.92,side*.60]],tint(c,side<0?'white':'black',.18),.55);
-  line([[-.95,side*.95],[-.14,side*.95],[.52,side*.92],[.88,side*.93]],side<0?'#d4dddd9a':'#25303990',.65);
-  path(()=>{M(.885,side*.55);T(.951,side*.55);T(.964,side*.86);T(.905,side*.91);},'#b6c3c5','#3a464c',.45);
-  line([[.91,side*.65],[.951,side*.65]],'#f0f3e9',.68);line([[.914,side*.84],[.954,side*.80]],'#b87b31',1.1);
-  for(const ax of [-s.wheelbase,s.wheelbase]){path(()=>{M(ax-.17,side*.88);Q(ax,side*1.01,ax+.17,side*.88);T(ax+.13,side*.82);Q(ax,side*.93,ax-.13,side*.82);},tint(c,'black',.17),'#253137',.45);}
+
+  path(()=>{M(.937,side*.57);T(.963,side*.57);T(.963,side*.91);T(.937,side*.91);},'#b6c3c5','#3a464c',.45);
+  line([[.942,side*.60],[.942,side*.86]],'#e3e8e3',.43);
+  
  }
  path(()=>{M(.946,-.53);T(.965,-.53);T(.965,.53);T(.946,.53);},'#343e43','#bec8c9',.5);
  for(const y of [-.35,-.17,0,.17,.35])line([[.949,y],[.964,y]],'#a0a9aa',.42);
@@ -60,17 +59,17 @@ function iaF250Paint(g,s,color,hp,alive,flash,shadow,marks=[],bodyOnly=false){
 function iaF250Fascia(g,c,d,front){
  const {L,belt,rocker,widthAt,project}=d,sign=front?1:-1,x=sign*L;
  const pt=(y,z,depth=0)=>project(...dentPoint(x-sign*depth,y*widthAt(x-sign*depth),c.marks||[]),z);
- const col=c.alive?c.color:'#55595c',low=rocker+.4,high=belt-.25,cut=low+3.5;
+ const col=c.alive?c.color:'#55595c',low=Math.max(rocker+.4,belt-6.4),high=belt-.25,cut=low+2.15;
  const poly=(pts,fill,stroke='#253139',sw=.43)=>{g.beginPath();pts.forEach(([y,z,k],i)=>i?g.lineTo(...pt(y,z,k||0)):g.moveTo(...pt(y,z,k||0)));g.closePath();g.fillStyle=fill;g.fill();if(stroke){g.strokeStyle=stroke;g.lineWidth=sw;g.stroke();}};
  const chrome=g.createLinearGradient(...pt(0,low),...pt(0,cut));chrome.addColorStop(0,'#617179');chrome.addColorStop(.45,'#adbabd');chrome.addColorStop(.77,'#e0e5e2');chrome.addColorStop(1,'#87969b');
  poly([[-1,cut,.25],[1,cut,.25],[1,high,0],[-1,high,0]],col);
- poly([[-.96,low,1.1],[.96,low,1.1],[1,cut,.25],[-1,cut,.25]],chrome);
- poly([[-.17,low+.5,.9],[.17,low+.5,.9],[.17,low+2.5,.7],[-.17,low+2.5,.7]],'#343e43');
- if(front){const z=high-4.4;
+ poly([[-.96,low,.9],[.96,low,.9],[.98,cut,.35],[-.98,cut,.35]],chrome);
+ poly([[-.17,low+.45,.75],[.17,low+.45,.75],[.17,low+1.6,.65],[-.17,low+1.6,.65]],'#343e43');
+ if(front){const z=cut+.15;
   poly([[-.55,z,.15],[.55,z,.15],[.55,high-.8,.08],[-.55,high-.8,.08]],'#30393c','#b0bcbf',.7);
-  for(const y of [-.28,0,.28])poly([[y-.018,z,.13],[y+.018,z,.13],[y+.018,high-.8,.07],[y-.018,high-.8,.07]],'#c0cbcb',null);
-  for(const zz of [z+1,z+2.2])poly([[-.53,zz,.10],[.53,zz,.10],[.53,zz+.28,.09],[-.53,zz+.28,.09]],'#a7b2b5',null);
-  for(const side of [-1,1]){poly([[side*.57,z,.12],[side*.94,z,.12],[side*.94,high-.8,.08],[side*.57,high-.8,.08]],c.alive&&!c.lightsOff?'#eef1e6':'#adb9bc');poly([[side*.57,z,.12],[side*.94,z,.12],[side*.94,z+1,.10],[side*.57,z+1,.10]],'#b68539');}
+  for(const y of [-.28,.28])poly([[y-.018,z,.13],[y+.018,z,.13],[y+.018,high-.8,.07],[y-.018,high-.8,.07]],'#c0cbcb',null);
+  for(const zz of [z+.8,z+1.65])poly([[-.53,zz,.10],[.53,zz,.10],[.53,zz+.28,.09],[-.53,zz+.28,.09]],'#a7b2b5',null);
+  for(const side of [-1,1]){poly([[side*.57,z,.12],[side*.94,z,.12],[side*.94,high-.8,.08],[side*.57,high-.8,.08]],c.alive&&!c.lightsOff?'#eef1e6':'#adb9bc');poly([[side*.57,z,.12],[side*.94,z,.12],[side*.94,z+.7,.10],[side*.57,z+.7,.10]],'#b68539');}
  }else{
   poly([[-.79,cut+.55,.17],[.79,cut+.55,.17],[.79,high-.65,.12],[-.79,high-.65,.12]],'#48565c');
   for(const side of [-1,1])poly([[side*.81,cut+.5,.15],[side*.99,cut+.5,.15],[side*.99,high-.55,.09],[side*.81,high-.55,.09]],'#6c3533');
@@ -81,7 +80,7 @@ function iaF250Lamps(g,c,now,d){
  const at=(x,y)=>project(...dentPoint(x*L,y*B,c.marks||[]),belt);
  const face=(pts,col)=>{g.beginPath();pts.map(([x,y])=>at(x,y)).forEach((p,i)=>i?g.lineTo(...p):g.moveTo(...p));g.closePath();g.fillStyle=col;g.fill();};
  for(const side of [-1,1]){
-  if(c.alive&&!c.lightsOff)face([[.908,side*.56],[.951,side*.56],[.951,side*.78],[.908,side*.78]],'#f0f3e9');
+  if(c.alive&&!c.lightsOff)face([[.942,side*.59],[.962,side*.59],[.962,side*.88],[.942,side*.88]],'#f0f3e9');
   if(hazard||c.alive&&brake>.05)face([[-.97,side*.80],[-.97,side*.94],[-.934,side*.94],[-.934,side*.80]],hazard?'#ffb65b':'#ff7259');
   if(reverse)face([[-.97,side*.74],[-.97,side*.82],[-.934,side*.82],[-.934,side*.74]],'#e9ebe2');
  }
