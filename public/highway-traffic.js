@@ -3,10 +3,10 @@
 // articulated and collide at their actual footprints.
 function makeHighwayTruck(id,x,lane,cabType,trailerType,color){
  const t=makeCar(id,x,roadY(x,lane),Math.atan(roadSlope(x)),'f250');
- t.spec={...t.spec,length:cabType==='hood'?132:106,width:50,mass:2.6,armor:1.40};
+ t.spec={...t.spec,length:cabType==='hood'?132:106,width:50,mass:8,armor:1.40};
  t.truck=true;t.cabType=cabType;t.trailerType=trailerType;t.traffic=true;t.color=color;t.lane=lane;t.cruise=146+(id%5)*9;t.vx=t.cruise;t.vy=t.cruise*roadSlope(x);
  const len=trailerType==='tank'?245:265,L=t.spec.length/2+3+len*.5;
- const trailer=makeCar(-id,x-Math.cos(t.a)*L,t.y-Math.sin(t.a)*L,t.a,'f250');trailer.spec={...trailer.spec,length:len,width:51,mass:4.3,armor:1.6};trailer.traffic=true;trailer.truckTrailer=true;trailer.color=trailerType==='tank'?'#b5bec4':'#d7d4c9';trailer.vx=t.vx;trailer.vy=t.vy;t.trailer=trailer;return t;
+ const trailer=makeCar(-id,x-Math.cos(t.a)*L,t.y-Math.sin(t.a)*L,t.a,'f250');trailer.spec={...trailer.spec,length:len,width:51,mass:15,armor:1.6};trailer.traffic=true;trailer.truckTrailer=true;trailer.color=trailerType==='tank'?'#b5bec4':'#d7d4c9';trailer.vx=t.vx;trailer.vy=t.vy;t.trailer=trailer;return t;
 }
 function updateHighwayTrailer(t,dt){
  const v=t.trailer;if(!v)return;const hitch=t.spec.length*.5+3,x=t.x-Math.cos(t.a)*hitch,y=t.y-Math.sin(t.a)*hitch;
@@ -16,17 +16,17 @@ function updateHighwayTrailer(t,dt){
  const hx=v.hitchX??(v.x+Math.cos(v.a)*L),hy=v.hitchY??(v.y+Math.sin(v.a)*L);
  const hvx=(x-hx)/Math.max(dt,.001),hvy=(y-hy)/Math.max(dt,.001);
  const grip=t.tanker?.8:1, rate=(-Math.sin(v.a)*hvx+Math.cos(v.a)*hvy)/axle*grip,limit=t===player?1.16:t.tanker?.66:.56;
- const wag=t.tanker&&!t.tankerStopped?(t.iaTankerAI?.wag||0):0;
- v.a+=clamp(rate+(wag?angleDiff(t.a+wag,v.a)*2.8:0),-1.8,1.8)*dt;v.a=t.a+clamp(angleDiff(v.a,t.a),-limit,limit);
+ // The pin is an unpowered joint. Inertia and tyres determine trailer orientation.
+ v.iaHitchYaw=lerp(v.iaHitchYaw||0,rate,1-Math.exp(-dt*(t.tanker?7:10)));v.a+=clamp(v.iaHitchYaw,-1.8,1.8)*dt;v.a=t.a+clamp(angleDiff(v.a,t.a),-limit,limit);
  v.x=x-Math.cos(v.a)*L;v.y=y-Math.sin(v.a)*L;v.hitchX=x;v.hitchY=y;
- v.vx=(v.x-px)/Math.max(dt,.001);v.vy=(v.y-py)/Math.max(dt,.001);v.yawRate=angleDiff(v.a,prevA)/Math.max(dt,.001);v.cool=Math.max(0,v.cool-dt);
+ v.vx=(v.x-px)/Math.max(dt,.001);v.vy=(v.y-py)/Math.max(dt,.001);v.yawRate=angleDiff(v.a,prevA)/Math.max(dt,.001);chassisState(v);suspensionStep(v,clamp((Math.hypot(v.vx,v.vy)- (v.iaPrevSpeed||Math.hypot(v.vx,v.vy)))*.03,-.35,.35),clamp(v.yawRate*.45,-.55,.55),{spring:22,damping:7},dt);v.iaPrevSpeed=Math.hypot(v.vx,v.vy);v.cool=Math.max(0,v.cool-dt);
  if(t===player){const articulation=Math.abs(angleDiff(t.a,v.a)),drag=Math.exp(-dt*(.012+articulation*articulation*.68));t.vx*=drag;t.vy*=drag;if(articulation>.95){t.yawRate*=Math.exp(-dt*2.5);}}
 }
 function drawTruckWheel(g,x,y,len=13,w=6){g.fillStyle='#11171a';g.fillRect(x-len/2,y-w/2,len,w);g.fillStyle='#4a545b';g.fillRect(x-len*.32,y-w*.26,len*.64,w*.52);}
 function truckBox(g,x,y,w,h,rad,fill,stroke='#1b2228'){g.beginPath();g.roundRect(x,y,w,h,rad);g.fillStyle=fill;g.fill();if(stroke){g.lineWidth=.9;g.strokeStyle=stroke;g.stroke();}}
 function drawHighwayTruck(g,t){
  const v=t.trailer;if(!v)return;const L=v.spec.length/2,B=v.spec.width/2;
- g.save();g.globalAlpha=1;g.globalCompositeOperation='source-over';g.translate(v.x,v.y);g.rotate(v.a);
+ g.save();g.globalAlpha=1;g.globalCompositeOperation='source-over';g.translate(v.x,v.y);g.rotate(v.a);g.transform(1,0,0,1,0,(v.roll||0)*3);
  if(!iaSolarMaskReady)truckBox(g,-L+3,-B+4,L*2,B*2,4,'#10161b75',null);
  for(let x of [-L+16,-L+30,-L+44])for(let side of [-1,1])drawTruckWheel(g,x,side*(B-2),13,8);
  if(t.trailerType==='tank'){
@@ -161,7 +161,7 @@ const iaTruckPhotos=iaTruckPhotoData.map(s=>{if(typeof Image!=='function')return
 function iaTruckTexture(g,index,x,y,w,h,alpha=.72){const im=iaTruckPhotos[index];if(!im?.complete||!im.naturalWidth)return;g.save();g.globalAlpha*=alpha;g.drawImage(im,x,y,w,h);g.restore();}
 function iaDrawTruckCab(g,t){
  const C=t.spec.length/2,D=t.spec.width/2,hood=t.cabType==='hood',ken=hood&&(t.iaTruckStyle==='kenworth'||(t.id??0)%2===1),nose=C-1,back=-C+3,frontAxle=hood?C-15:C-23,rearAxle=-C+13,cabFront=hood?C-(ken?40:35):C-3,cabBack=hood?-C*.30:-C*.02,sleeperBack=cabBack-15;
- g.save();g.globalAlpha=1;g.globalCompositeOperation='source-over';g.translate(t.x,t.y);g.rotate(t.a);
+ g.save();g.globalAlpha=1;g.globalCompositeOperation='source-over';g.translate(t.x,t.y);g.rotate(t.a);g.transform(1,0,0,1,-(t.pitch||0)*2,(t.roll||0)*3);
  if(!iaSolarMaskReady)truckBox(g,back+3,-D+5,C*2-5,D*2,3,'#0b10175c',null);
  // Separate chassis, dual drive wheels and fifth-wheel.
  for(const y of [-7,7])truckBox(g,back,y-2,C*2-4,4,1,'#30373a');

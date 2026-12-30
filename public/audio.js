@@ -32,7 +32,7 @@ function disposeVoice(v){if(v){try{v.source.stop();}catch{}v.source.disconnect()
 function smoothAudio(param,v,rate=.10){param.setTargetAtTime(v,audioCtx.currentTime,rate);}
 function gameAudioQuiet(){if(audioMaster&&audioCtx){smoothAudio(audioMaster.gain,0,.04);smoothAudio(audioVehicleBus.gain,0,.04);}}
 function gameAudioReset(){
- if(audioMaster)gameAudioQuiet();iaFacilityAudioReset();iaAudioNear.length=iaAudioNearDist.length=0;iaAudioNearAt=-Infinity;iaAudioNearCars=null;
+ if(audioMaster)gameAudioQuiet();iaFacilityAudioReset();iaScrapeAt=-Infinity;iaScrapeAmount=0;iaAudioNear.length=iaAudioNearDist.length=0;iaAudioNearAt=-Infinity;iaAudioNearCars=null;
  for(const v of audioVoices.values())disposeVoice(v);audioVoices.clear();
  for(const v of exhaustVoices.values())disposeVoice(v);exhaustVoices.clear();
  disposeVoice(tireVoice);tireVoice=null;for(const v of iaSpringVoices.values())disposeVoice(v);iaSpringVoices.clear();
@@ -68,7 +68,7 @@ function gameAudioUpdate(){
  if(!audioMaster||audioCtx.state!=='running')return;
  const active=(state==='playing'||state==='wreck')&&settings.soundEnabled;
  smoothAudio(audioMaster.gain,active?settings.effectsVolume/100*.84:0,.075);smoothAudio(audioVehicleBus.gain,active?settings.soundVolume/100*.84:0,.075);
- if(typeof highwaySirenAudio==='function')highwaySirenAudio(active);iaFacilityAudio(active);if(!active)return;
+ if(typeof highwaySirenAudio==='function')highwaySirenAudio(active);iaFacilityAudio(active);iaContactAudioUpdate(active);if(!active)return;
  let tire=0;
  const survival=matchMode==='custom'&&customRun?.survival,near=survival?iaAudioNear:null;
  if(near&&(iaAudioNearCars!==cars||audioCtx.currentTime>=iaAudioNearAt)){
@@ -145,4 +145,29 @@ function iaFacilityAudio(active){
  const phase=clock%60,cycle=Math.floor(clock/60),slot=cycle*4+Math.floor(phase/.2);
  smoothAudio(iaTubeVoice.gain.gain,att*.055*(cycle>0&&(phase<.2||phase>=.4&&phase<.6)?.75:1),.045);
  if(iaTubeObject===nearest&&cycle>0&&phase<.8&&slot!==iaTubeCycle){iaTubePulse(phase<.2||phase>=.4&&phase<.6?1450:115,.08,att*.085,'square');if(phase>=.2&&phase<.4||phase>=.6)iaTubePulse(100,.18,att*.065,'triangle');}iaTubeObject=nearest;iaTubeCycle=slot;
+}
+// Spatial contact audio, one short impact per pair and a continuous sliding contact bed.
+const iaHitAt=new WeakMap();let iaScrape=null,iaScrapeAt=-Infinity,iaScrapeAmount=0,iaRecordedBuffers={},iaRecordedLoading=false,iaDriveBy=null;
+function iaRecordedLoad(){if(iaRecordedLoading||!audioCtx||typeof iaRecordedAudio==='undefined')return;iaRecordedLoading=true;for(const [k,s] of Object.entries(iaRecordedAudio)){try{const bin=atob(s),bytes=Uint8Array.from(bin,c=>c.charCodeAt(0));audioCtx.decodeAudioData(bytes.buffer).then(b=>iaRecordedBuffers[k]=b).catch(()=>{});}catch{}}}
+function iaSoundAtt(x,y,range=780){return Math.max(0,1-Math.hypot(x-player.x,y-player.y)/range)**1.3;}
+function iaCollisionSound(a,b,x,y,normal,tangent){
+ if(!settings.soundEnabled||!audioCtx||!audioMaster||audioCtx.state!=='running'||!player)return;
+ const att=iaSoundAtt(x,y);if(att<=0)return;
+ if(tangent>9){iaScrapeAt=audioCtx.currentTime;iaScrapeAmount=Math.max(iaScrapeAmount,clamp(tangent/125,0,.8)*att);}
+ let map=iaHitAt.get(a);if(!map)iaHitAt.set(a,map=new WeakMap());if(normal<24||audioCtx.currentTime-(map.get(b)??-99)<.23)return;map.set(b,audioCtx.currentTime);
+ const vol=clamp(normal/170,.10,.75)*att,buf=iaRecordedBuffers.impact;
+ if(!buf){iaTubePulse(95,.15,vol*.18,'triangle');return;}
+ const o=audioCtx.createBufferSource(),g=audioCtx.createGain();o.buffer=buf;g.gain.value=vol;o.connect(g).connect(audioMaster);o.start();o.onended=()=>{o.disconnect();g.disconnect();};
+}
+function iaContactAudioUpdate(active){
+ iaRecordedLoad();
+ if(active&&audioCtx.currentTime-iaScrapeAt<.10&&!iaScrape){const sr=audioCtx.sampleRate,buf=audioCtx.createBuffer(1,sr,sr),a=buf.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=iaAudioRand()*2-1;const o=audioCtx.createBufferSource(),f=audioCtx.createBiquadFilter(),g=audioCtx.createGain();o.buffer=buf;o.loop=true;f.type='bandpass';f.frequency.value=2100;f.Q.value=.9;g.gain.value=0;o.connect(f).connect(g).connect(audioMaster);o.start();iaScrape={o,f,g};}
+ if(iaScrape){const level=active&&audioCtx.currentTime-iaScrapeAt<.10?iaScrapeAmount*.19:0;smoothAudio(iaScrape.g.gain,level,.04);iaScrapeAmount*=.65;if(audioCtx.currentTime-iaScrapeAt>1){iaScrape.o.stop();iaScrape.o.disconnect();iaScrape.f.disconnect();iaScrape.g.disconnect();iaScrape=null;}}
+ const d=active&&customRun?.map?.iaDesertEncounter,t=d?.truck;
+ if(t&&!iaDriveBy&&iaRecordedBuffers.truck&&Math.hypot(t.x-player.x,t.y-player.y)<(Math.abs(player.vx)+Math.abs(t.vx))*3.2&&!d.driveByPlayed){d.driveByPlayed=true;const o=audioCtx.createBufferSource(),g=audioCtx.createGain(),pan=audioCtx.createStereoPanner?.();o.buffer=iaRecordedBuffers.truck;g.gain.value=0;o.connect(g);if(pan)g.connect(pan).connect(audioMaster);else g.connect(audioMaster);iaDriveBy={o,g,pan,t};o.start();o.onended=()=>{o.disconnect();g.disconnect();pan?.disconnect();if(iaDriveBy?.o===o)iaDriveBy=null;};}
+ if(iaDriveBy){const q=iaDriveBy,l=q.t,att=active&&t===l?iaSoundAtt(l.x,l.y,1700):0;smoothAudio(q.g.gain,att*.75,.08);if(q.pan)smoothAudio(q.pan.pan,clamp(((l.x-player.x)*Math.cos(view.rotation||0)-(l.y-player.y)*Math.sin(view.rotation||0))/420,-.9,.9),.06);}
+}
+function iaDesertShotSound(x,y){
+ if(!audioCtx||!audioMaster||!settings.soundEnabled)return;const b=iaRecordedBuffers.rifle,att=iaSoundAtt(x,y,1200);if(!att)return;if(!b){survSound('rifle',x,y);return;}
+ const o=audioCtx.createBufferSource(),g=audioCtx.createGain(),pan=audioCtx.createStereoPanner?.();o.buffer=b;g.gain.value=att*.34;o.connect(g);if(pan){pan.pan.value=clamp(((x-player.x)*Math.cos(view.rotation||0)-(y-player.y)*Math.sin(view.rotation||0))/500,-.8,.8);g.connect(pan).connect(audioMaster);}else g.connect(audioMaster);o.start();o.onended=()=>{o.disconnect();g.disconnect();pan?.disconnect();};
 }

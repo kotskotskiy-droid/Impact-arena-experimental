@@ -57,7 +57,7 @@ function vehicleStep(c,controls,dt,isPlayer=true){
  const s=c.spec,base=CHASSIS[({coupe:'e30',sedan:'focus',wagon:'850',suv:'tahoe',pickup:'hilux',van:'van'})[s.bodyClass]]||CHASSIS.e30;
  const tune=physClamp(Number.isFinite(c.suspension)?c.suspension:.5,0,1),stiff=physMix(.60,1.70,tune);
  const drift=c.driftMode&&!c.trackRecovering;
- const ch={...base,driveFront:c.driftMode?0:s.drive==='FWD'?1:s.drive==='AWD'?.50:0,frontBias:s.frontBias||base.frontBias,height:s.height||base.height,spring:base.spring*stiff,damping:base.damping*Math.sqrt(stiff),grip:base.grip*physMix(.91,1.08,tune)*(Number.isFinite(c.customGrip)?c.customGrip:1),frontStiffness:base.frontStiffness*physMix(.88,1.13,tune),rearStiffness:base.rearStiffness*physMix(.88,1.13,tune)};
+ const ch={...base,driveFront:c.driftMode?0:s.drive==='FWD'?1:s.drive==='AWD'?.50:0,frontBias:s.frontBias||base.frontBias,height:s.height||base.height,spring:(c.truck||c.tanker||c.truckPlayer?24:base.spring)*stiff,damping:(c.truck||c.tanker||c.truckPlayer?7.6:base.damping)*Math.sqrt(stiff),grip:base.grip*physMix(.91,1.08,tune)*(Number.isFinite(c.customGrip)?c.customGrip:1),frontStiffness:base.frontStiffness*physMix(.88,1.13,tune),rearStiffness:base.rearStiffness*physMix(.88,1.13,tune)};
  const fx=Math.cos(c.a),fy=Math.sin(c.a),rx=-fy,ry=fx;
  const u=c.vx*fx+c.vy*fy,v=c.vx*rx+c.vy*ry,speed=Math.hypot(u,v);
  const gas=physClamp(Number(controls.gas)||0,0,1),brake=physClamp(Number(controls.brake)||0,0,1);

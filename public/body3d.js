@@ -121,8 +121,8 @@ function iaDrawWipers(g,c,d,rb){
  const w=matchMode==='custom'&&customRun?.survival?svWeather():'clear';
  const {rhi,hi,project,heightAt,B}=d,span=hi-rhi;if(span<.65)return;
  const half=Math.min(B*.80,rb*1.16),p=(x,y)=>project(x,y,heightAt(x)+.18),phase=iaWiperPhase(w,clock);
- const lower=y=>hi-.60-span*.18*(y/half)**2,upper=y=>rhi+.55+span*.06*(y/half)**2;
- const point=(y,z,ph)=>{const {ux,uy,radius,depth}=iaWiperPose(span,half,ph),yy=y+uy*radius*z,base=lower(y)-.45,x=base+ux*depth*z+(lower(yy)-lower(y))*(1-ph);return p(Math.max(upper(yy)+.2,Math.min(lower(yy)-.25,x)),yy);};
+ const lower=y=>hi-.12-span*.18*(y/half)**2,upper=y=>rhi+.55+span*.06*(y/half)**2;
+ const point=(y,z,ph)=>{const {ux,uy,radius,depth}=iaWiperPose(span,half,ph),yy=y+uy*radius*z,base=lower(y)-.12,x=base+ux*depth*z+(lower(yy)-lower(y))*(1-ph);return p(Math.max(upper(yy)+.2,Math.min(lower(yy)-.08,x)),yy);};
  const line=(y,a,b,color,width)=>{g.beginPath();for(let i=0;i<=8;i++){const xy=point(y,a+(b-a)*i/8,phase);i?g.lineTo(...xy):g.moveTo(...xy);}g.strokeStyle=color;g.lineWidth=width;g.stroke();};
  g.save();g.lineCap='round';g.lineJoin='round';
  g.beginPath();for(let i=0;i<=12;i++){const y=-half+2*half*i/12;const xy=p(lower(y),y);i?g.lineTo(...xy):g.moveTo(...xy);}for(let i=12;i>=0;i--){const y=-half+2*half*i/12;g.lineTo(...p(upper(y),y));}g.closePath();g.clip();

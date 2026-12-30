@@ -35,15 +35,15 @@ function updateCamera(dt,snap=false){
     if(intro&&h.police){const focus=clamp((h.intro.time-1.05)/.55,0,1)*clamp((h.intro.duration-h.intro.time)/.65,0,1);tx=lerp(tx,(p.x+h.police.car.x)*.5+45,focus*.82);ty=lerp(ty,(p.y+h.police.car.y)*.5,focus*.46);}
     const targetRotation=follow?-Math.atan(roadSlope(p.x+90))-Math.PI/2:0;
     view.rotation=snap?targetRotation:view.rotation+angleDiff(targetRotation,view.rotation)*(1-Math.exp(-dt*3.2));
-    if(follow){const offset=view.h*(view.h>view.w?.15:.10)/view.s;view.cx=p.x-Math.sin(view.rotation)*offset;view.cy=p.y-Math.cos(view.rotation)*offset;}else{view.cx=lerp(view.cx,tx,t);view.cy=lerp(view.cy,ty,t);}view.x=view.w/2-view.cx*view.s;view.y=view.h/2-view.cy*view.s;return;
+    if(follow||(!intro&&(settings.cameraYOffset||0)>0)){const offset=view.h*((settings.cameraYOffset||0)/100||(view.h>view.w?.15:.10))/view.s;view.cx=p.x-Math.sin(view.rotation)*offset;view.cy=p.y-Math.cos(view.rotation)*offset;}else{view.cx=lerp(view.cx,tx,t);view.cy=lerp(view.cy,ty,t);}view.x=view.w/2-view.cx*view.s;view.y=view.h/2-view.cy*view.s;return;
   }
-  if(settings.cameraSafeEdges!==false){
+  if(settings.cameraSafeEdges!==false||(settings.cameraYOffset||0)>0){
     view.rotation=settings.cameraMode==='follow'?-(p.a||0)-Math.PI/2:0;
-    view.cx=p.x;view.cy=p.y;
+    const offset=view.h*(settings.cameraYOffset||0)/100/view.s;view.cx=p.x-Math.sin(view.rotation)*offset;view.cy=p.y-Math.cos(view.rotation)*offset;
     view.x=view.w/2-view.cx*view.s;view.y=view.h/2-view.cy*view.s;return;
   }
   if(settings.cameraMode==='follow'){
-    view.rotation=-(p.a||0)-Math.PI/2;const offset=view.h*(view.h>view.w?.15:.10)/view.s;view.cx=p.x-Math.sin(view.rotation)*offset;view.cy=p.y-Math.cos(view.rotation)*offset;view.x=view.w/2;view.y=view.h/2;return;
+    view.rotation=-(p.a||0)-Math.PI/2;const offset=view.h*((settings.cameraYOffset||0)/100||(view.h>view.w?.15:.10))/view.s;view.cx=p.x-Math.sin(view.rotation)*offset;view.cy=p.y-Math.cos(view.rotation)*offset;view.x=view.w/2;view.y=view.h/2;return;
   }
   view.rotation=0;
   let hw=view.w/(2*view.s),hh=view.h/(2*view.s);
@@ -353,7 +353,7 @@ function resolveCarCollisions(){
 }
 function collideObstacle(c,o){
   if(o.custom&&typeof svObstacleContact==='function')return svObstacleContact(c,o);
-  let d=Math.hypot(c.x-o.x,c.y-o.y),sum=o.r+c.spec.width*.5+9;if(d>=sum)return;let nx=(c.x-o.x)/(d||1),ny=(c.y-o.y)/(d||1);if(d<.001){nx=1;ny=0;}c.x+=nx*(sum-d);c.y+=ny*(sum-d);let dot=c.vx*nx+c.vy*ny;if(dot<0){c.vx-=dot*1.5*nx;c.vy-=dot*1.5*ny;if(dot<-30&&c.cool<=0){if(c===player&&testMode)lastTestSpeed=-dot*SPEED_KMH;damage(c,impactDamage(-dot)*.87,null,{x:o.x+nx*o.r,y:o.y+ny*o.r});c.cool=.25;spark(c.x-nx*22,c.y-ny*22,10);}}}
+  let d=Math.hypot(c.x-o.x,c.y-o.y),sum=o.r+c.spec.width*.5+9;if(d>=sum)return;let nx=(c.x-o.x)/(d||1),ny=(c.y-o.y)/(d||1);if(d<.001){nx=1;ny=0;}c.x+=nx*(sum-d);c.y+=ny*(sum-d);let dot=c.vx*nx+c.vy*ny;if(typeof iaCollisionSound==='function')iaCollisionSound(c,o,c.x-nx*c.spec.width*.5,c.y-ny*c.spec.width*.5,-dot,Math.abs(c.vx*ny-c.vy*nx));if(dot<0){c.vx-=dot*1.5*nx;c.vy-=dot*1.5*ny;if(dot<-30&&c.cool<=0){if(c===player&&testMode)lastTestSpeed=-dot*SPEED_KMH;damage(c,impactDamage(-dot)*.87,null,{x:o.x+nx*o.r,y:o.y+ny*o.r});c.cool=.25;spark(c.x-nx*22,c.y-ny*22,10);}}}
 function capsuleSamples(half,width){const key=half+':'+width;let arr=_capsuleCache.get(key);if(arr)return arr;if(_capsuleCache.size>64)_capsuleCache.clear();const n=Math.max(2,Math.min(8,Math.ceil(2*half/(width*.86))));arr=Array.from({length:n+1},(_,i)=>-half+2*half*i/n);_capsuleCache.set(key,arr);return arr;}
 function collide(a,b){
  if(a.iaDesertChase||b.iaDesertChase)return;
@@ -365,7 +365,7 @@ function collide(a,b){
   if(!best)return;if(matchMode==='bomb')bombContact(a,b);let {nx,ny,over,x,y}=best;if(Math.abs(nx)+Math.abs(ny)<.01){nx=1;ny=0;}
   const movable=matchMode==='custom'&&customRun?.survival;let ma=a.alive?1/a.spec.mass:movable?.65/a.spec.mass:0,mb=b.alive?1/b.spec.mass:movable?.65/b.spec.mass:0,total=ma+mb;if(a.sv714Stock)ma=0;if(b.sv714Stock)mb=0;total=ma+mb;if(!total)return;
   a.x-=nx*over*ma/total;a.y-=ny*over*ma/total;b.x+=nx*over*mb/total;b.y+=ny*over*mb/total;
-  let approach=(a.vx-b.vx)*nx+(a.vy-b.vy)*ny;const fanged=matchMode==='custom'&&customRun?.survival?sv32Contact(a,b,approach,{x,y}):null;if(approach<=0){if(matchMode==='custom'&&customRun?.survival&&(a.bossTank||b.bossTank))sv821TankPush(a.bossTank?a:b,a.bossTank?b:a,a.bossTank?nx:-nx,a.bossTank?ny:-ny);return;}
+  let approach=(a.vx-b.vx)*nx+(a.vy-b.vy)*ny;if(typeof iaCollisionSound==='function')iaCollisionSound(a,b,x,y,approach,Math.abs((a.vx-b.vx)*ny-(a.vy-b.vy)*nx));const fanged=matchMode==='custom'&&customRun?.survival?sv32Contact(a,b,approach,{x,y}):null;if(approach<=0){if(matchMode==='custom'&&customRun?.survival&&(a.bossTank||b.bossTank))sv821TankPush(a.bossTank?a:b,a.bossTank?b:a,a.bossTank?nx:-nx,a.bossTank?ny:-ny);return;}
   const speedA=Math.hypot(a.vx,a.vy),speedB=Math.hypot(b.vx,b.vy),contact={x,y,nx,ny},speedFactors=sameZoneSpeedFactors(a,b,contact,speedA,speedB);
   let impulse=approach*1.28/total;
   a.vx-=impulse*nx*ma;a.vy-=impulse*ny*ma;b.vx+=impulse*nx*mb;b.vy+=impulse*ny*mb;
@@ -632,7 +632,7 @@ function render(now){
   if(sightPass)v34BeginPass();try{
   iaPlayerLayer.transform=iaMateLayer.transform=iaStoryLayer.transform=null;iaShadowFrameBegin();iaPoolFrameBegin();
   ctx.setTransform(view.dpr,0,0,view.dpr,0,0);ctx.fillStyle='#0b1017';ctx.fillRect(0,0,view.w,view.h);
-  let jx=state==='playing'&&matchMode!=='highway'?(iaVfxRand()-.5)*shake:0,jy=state==='playing'&&matchMode!=='highway'?(iaVfxRand()-.5)*shake:0;if(settings.cameraSafeEdges!==false){jx=clamp(jx,-view.w*.02,view.w*.02);jy=clamp(jy,-view.h*.02,view.h*.02);}
+  let jx=state==='playing'&&matchMode!=='highway'?(iaVfxRand()-.5)*shake:0,jy=state==='playing'&&matchMode!=='highway'?(iaVfxRand()-.5)*shake:0;if(settings.cameraSafeEdges!==false||(settings.cameraYOffset||0)>0){jx=clamp(jx,-view.w*.02,view.w*.02);jy=clamp(jy,-view.h*.02,view.h*.02);}
   let iaDetail=iaPerfPhaseStart();iaPrepareEdgeView(jx,jy);ctx.save();iaWorldViewTransform(ctx,jx,jy);if(matchMode==='highway')drawHighway(ctx);else{iaDrawEdgeApron(ctx);ctx.drawImage(background,0,0,W,H);}if(matchMode==='custom'&&customRun?.survival){sv79DrawSnow(ctx);sv710DrawTracks(ctx);svHeroDrawTrail(ctx);if(customRun.map.sv717Grave)sv718DrawTracks(ctx,customRun.map);}iaPerfPhaseEnd(14,iaDetail);iaDetail=iaPerfPhaseStart();if(matchMode==='custom'&&customRun?.survival&&typeof sv29Reflections==='function')sv29Reflections(ctx,now);iaPerfPhaseEnd(10,iaDetail);let iaPhase=iaPerfPhaseStart();v33WorldEffects(ctx,now);iaPerfPhaseEnd(0,iaPhase);
   const skidViewR=Math.hypot(view.w,view.h)/(2*view.s)+Math.hypot(jx,jy)/view.s+2;
   for(let s of skids){const r=skidViewR+(s.track||17)+12,dx=s.x-view.cx,dy=s.y-view.cy;if(dx*dx+dy*dy>r*r)continue;ctx.save();ctx.translate(s.x,s.y);ctx.rotate(s.a);ctx.globalAlpha=Math.min(.36,s.life*.10);let tr=s.track||17;const ink=s.ground==='mud'?'#463621':'#05090d';rect(-5,-tr-2,13,4,1,ink);rect(-5,tr-2,13,4,1,ink);ctx.restore();}

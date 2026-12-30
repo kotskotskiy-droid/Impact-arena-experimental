@@ -16,7 +16,7 @@ function svTireGrip(t,surface,w){
 function svSurfaceType(m,x,y){if(m.builtin)return 'asphalt';if(svWeather()==='blizzard'){const surface=sv29Surface(m,x,y);if(surface==='water')return 'ice';return sv79SnowAt(m,x,y)?'snow':surface;}if(sv79SnowAt(m,x,y))return 'snow';if(typeof sv29Surface==='function')return sv29Surface(m,x,y);const d=mapDims(m);return m.cells[clamp(Math.floor(y/MAP_CELL),0,d.rows-1)*d.cols+clamp(Math.floor(x/MAP_CELL),0,d.cols-1)]||'grass';}
 function svAwdMudTrap(c,s,w,t){return c.spec.drive==='AWD'&&s==='mud'&&(w==='rain'||w==='storm')&&t==='normal'&&c.equipment?.wheels?.id!=='bigfootWheels';}
 function svGrip(c,dt){
- const m=customRun.map,s=svSurfaceType(m,c.x,c.y),w=svWeather(),t=c===player?customRun.tireType||'normal':c.tireType||'normal',grip=v33WeatherGrip(t,s,w),base={asphalt:1,concrete:1,dirt:.90,grass:.88,sand:.75,fineSand:.65,gravel:.90,mud:1,snow:1,water:.75}[s]||.8;
+ const m=customRun.map,s=svSurfaceType(m,c.x,c.y),w=svWeather(),t=c===player?customRun.tireType||'normal':c.tireType||'normal',grip=v33WeatherGrip(t,s,w),base={asphalt:1,concrete:1,dirt:.90,grass:c.sv32Bigfoot||c.equipment?.wheels?.id==='bigfootWheels'?.88:t==='rain'?.92:['mud','stud'].includes(t)?.95:.87,sand:.75,fineSand:.65,gravel:.90,mud:1,snow:1,water:.75}[s]||.8;
  c.sv710Surface=s;
  const speed=Math.hypot(c.vx,c.vy),wet=w==='rain'||w==='storm',soft=s==='fineSand',risk=s==='dirt'&&wet&&(customRun.wetness||0)>.65&&sv29Hash(Math.floor(c.x/MAP_CELL),Math.floor(c.y/MAP_CELL),c.id+17)<.20;
  c.sv711DirtSink=risk?clamp((c.sv711DirtSink||0)+dt*(speed*SPEED_KMH<15?.32:-1.2),0,1):0;
@@ -96,7 +96,7 @@ function svWanderAI(c,dt){
  if(clock>=n.check){
   n.check=clock+.75;let threat=null,threatD=380;
   for(const v of cars){if(v===c||!v.alive||!v.faction||v.faction==='wander')continue;const d=Math.hypot(v.x-c.x,v.y-c.y);if(d<threatD){threat=v;threatD=d;}}
-  const goal=n.goal,dist=goal?Math.hypot(goal.x-c.x,goal.y-c.y):Infinity;
+  if(threat)c.iaOffroadUntil=clock+1;const goal=n.goal,dist=goal?Math.hypot(goal.x-c.x,goal.y-c.y):Infinity;
   if(!goal||dist<80||clock>n.until||dist<n.dist-20){n.progress=clock;n.dist=dist;}
   const stalled=goal&&clock-n.progress>5;
   const unsafe=threat&&goal&&(Math.hypot(goal.x-threat.x,goal.y-threat.y)<threatD+180||threatD<250&&((goal.x-c.x)*(threat.x-c.x)+(goal.y-c.y)*(threat.y-c.y))>0);
@@ -133,18 +133,18 @@ function svFactionAI(c,dt){
   c.scan=.18+iaGameRand()*.14;
   const visible=cars.filter(v=>svHostile(c,v)&&!v33EntryProtected(v,c)&&svCanSee(c,v));
   const ally=cars.find(v=>v!==c&&v.alive&&v.faction===f&&v.factionTarget?.alive&&clock-(v.directSeenAt??-999)<2.5&&Math.hypot(v.x-c.x,v.y-c.y)<420);
-  const directlyVisible=new Set(visible);if(ally&&svHostile(c,ally.factionTarget)&&(ally.factionTarget!==player||sv714PlayerSeesBot(c))&&!visible.includes(ally.factionTarget))visible.push(ally.factionTarget);
+  const directlyVisible=new Set(visible.filter(v=>v!==player||iaBotDirect(c,v)));if(ally&&svHostile(c,ally.factionTarget)&&(ally.factionTarget!==player||sv714PlayerSeesBot(c))&&!visible.includes(ally.factionTarget))visible.push(ally.factionTarget);
   if(visible.length){const members=cars.filter(v=>v!==c&&v.faction===f&&v.factionTarget===player).length;
    visible.sort((a,b)=>{const score=v=>Math.hypot(v.x-c.x,v.y-c.y)+(v===player?(members<1?-120:75):0)-(v===c.factionTarget?65:0);return score(a)-score(b);});c.factionTarget=visible[0];if(directlyVisible.has(c.factionTarget)){c.seenAt=clock;c.directSeenAt=clock;c.lastKnown={x:c.factionTarget.x,y:c.factionTarget.y};}else if(ally){c.seenAt=ally.directSeenAt;c.lastKnown={...ally.lastKnown};}if(!c.alert&&c.factionTarget===player)notify(SV_FACTIONS[f].name+' · ОБНАРУЖИЛИ ТЕБЯ');}
  }
- if(c.factionTarget&&(!c.factionTarget.alive||clock-c.seenAt>(c.factionTarget===player&&svHeroIs(player,'lucy')?3.25:5.5)||(c.factionTarget===player&&!sv714PlayerSeesBot(c)))){c.factionTarget=null;c.alert=false;}
+ if(c.factionTarget&&(!c.factionTarget.alive||(c.factionTarget===player?false:clock-c.seenAt>5.5))){c.factionTarget=null;c.alert=false;}
  const target=c.factionTarget;c.alert=!!target;c.lightsOff=false;if(target&&v33EntryProtected(target,c)){c.factionTarget=null;c.alert=false;return {gas:0,brake:1,steer:0};}
  if(!target){if(c.sv714Law){const q=c.sv714SearchGoal;if(!q||clock>q.until||Math.hypot(c.x-q.x,c.y-q.y)<100){const a=svRand(0,TAU);c.sv714SearchGoal={x:clamp(player.x+Math.cos(a)*260,M+60,W-M-60),y:clamp(player.y+Math.sin(a)*260,M+60,H-M-60),until:clock+8};}return botSteer(c,c.sv714SearchGoal.x,c.sv714SearchGoal.y,dt,{speed:145,avoidCars:true});}if(f==='wander')return svWanderAI(c,dt);if(night&&f!=='wander'){const dx=home.x-c.x,dy=home.y-c.y,dist=Math.hypot(dx,dy);if(dist<100&&Math.hypot(c.vx,c.vy)<15){c.campPerson=f==='law'?0:Math.min(1,(c.campPerson||0)+dt*1.6);c.lightsOff=f!=='law';return {gas:0,brake:0,steer:0};}c.campPerson=0;return botSteer(c,home.x+Math.cos(c.unit)*50,home.y+Math.sin(c.unit)*50,dt,{speed:110,stop:true,avoidCars:true});}
   c.campPerson=0;const patrol=c.patrol||0,r=170+35*(c.id%3),tx=clamp(home.x+Math.cos(patrol)*r,M+50,W-M-50),ty=clamp(home.y+Math.sin(patrol)*r,M+50,H-M-50);if(Math.hypot(c.x-tx,c.y-ty)<65)c.patrol=patrol+1.6;return botSteer(c,tx,ty,dt,{speed:125,avoidCars:true});
  }
  if(c.v34Person&&!c.v34Person.dead){c.campPerson=1;return {gas:0,brake:1,steer:0};}
  const seeing=clock-(c.directSeenAt??-999)<.55,aim=seeing?target:c.lastKnown||target,dist=Math.hypot(aim.x-c.x,aim.y-c.y),heading=Math.atan2(aim.y-c.y,aim.x-c.x),gun=survGet(c,'left'),lead=clamp(dist/350,.1,.7);
- if(c.hp<24&&customRun.root!==SURV_RANGE&&!c.svFearRage){const a=heading+Math.PI,q=sv713FleeRoad(c,target,clamp(c.x+Math.cos(a)*380,M+55,W-M-55),clamp(c.y+Math.sin(a)*380,M+55,H-M-55));return botSteer(c,q.x,q.y,dt,{speed:215,avoidCars:true});}
+ if(c.hp<24&&customRun.root!==SURV_RANGE&&!c.svFearRage){c.iaOffroadUntil=clock+1;const a=heading+Math.PI,q=sv713FleeRoad(c,target,clamp(c.x+Math.cos(a)*380,M+55,W-M-55),clamp(c.y+Math.sin(a)*380,M+55,H-M-55));return botSteer(c,q.x,q.y,dt,{speed:215,avoidCars:true});}
  const weapons=['left','right','roof','window','trunkWeapon'].map(s=>({s,d:survGet(c,s),i:c.equipment?.[s]})).filter(x=>x.d?.range&&(x.d.mag==null||x.i.ammo>0||c.cargo?.some(i=>i?.id===x.d.ammo)));
  if(seeing&&weapons.length){const fire=weapons.find(x=>survTarget(c,x.d,x.s));if(fire){c.sv713AimSince=clock;const err=angleDiff(heading,c.a);return {gas:0,brake:Math.hypot(c.vx,c.vy)>35?.65:0,steer:clamp(err*1.8,-1,1)};}c.sv713AimSince??=clock;if(clock-c.sv713AimSince<4){const d=weapons[0].d,offset=dist<d.range*.32?Math.PI:0;return botSteer(c,clamp(aim.x+Math.cos(heading+Math.PI+offset)*d.range*.45,M+50,W-M-50),clamp(aim.y+Math.sin(heading+Math.PI+offset)*d.range*.45,M+50,H-M-50),dt,{speed:145,avoidCars:true});}}
 

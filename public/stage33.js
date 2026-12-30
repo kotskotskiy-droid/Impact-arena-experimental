@@ -361,8 +361,8 @@ function v33Clearance(c,a,range,carsToo=true,except=null){
  return hit;
 }
 function v33NavSteer(c,tx,ty,dt,options={}){
- const g=v33NavGrid(),n=c.v33Nav||(c.v33Nav={at:-Infinity,reverse:0,stuck:0}),speed=Math.hypot(c.vx,c.vy),targetDist=Math.hypot(tx-c.x,ty-c.y),iq=botIQ(),avoid=options.avoidCars!==false;
- tx=clamp(tx,M+35,W-M-35);ty=clamp(ty,M+35,H-M-35);
+ const g=iaBotNavGrid(c,tx,ty),n=c.v33Nav||(c.v33Nav={at:-Infinity,reverse:0,stuck:0}),speed=Math.hypot(c.vx,c.vy),targetDist=Math.hypot(tx-c.x,ty-c.y),iq=botIQ(),avoid=options.avoidCars!==false;
+ if(n.roadOnly!==(g!==v33NavGrid())){n.roadOnly=g!==v33NavGrid();n.path=[];n.at=-Infinity;}if(c.iaReturnRoad){tx=c.iaReturnRoad.x;ty=c.iaReturnRoad.y;}tx=clamp(tx,M+35,W-M-35);ty=clamp(ty,M+35,H-M-35);
  const dest=v33Nearest(g,tx,ty),start=v33Nearest(g,c.x,c.y);
  if(dest<0||start<0)return {gas:0,brake:speed>4?.6:0,steer:0};
  const goal=v33CellPoint(g,dest),blocked=g.blocked[v33Cell(g,c.x,c.y)];
@@ -430,7 +430,7 @@ function v33Tactics(c,dt){
  if((c.v33DetectAt||0)<=clock){c.v33DetectAt=clock+.18+iaGameRand()*.10;c.v33Detect=svCanSee(c,p);}const detects=c.v33Detect;
  if(detects){if(!c.v33Encounter){const roll=iaGameRand();c.v33Encounter={type:roll<.05?'retreat':roll<.25?'ambush':'attack',last:clock,until:clock+7};}else c.v33Encounter.last=clock;}
  const event=c.v33Encounter;if(!event)return null;
- if(event.type==='retreat'&&clock<event.until){c.alert=false;c.lightsOff=false;const a=Math.atan2(c.y-p.y,c.x-p.x);return botSteer(c,c.x+Math.cos(a)*500,c.y+Math.sin(a)*500,dt,{speed:190,avoidCars:true});}
+ if(event.type==='retreat'&&clock<event.until){c.iaOffroadUntil=clock+1;c.alert=false;c.lightsOff=false;const a=Math.atan2(c.y-p.y,c.x-p.x);return botSteer(c,c.x+Math.cos(a)*500,c.y+Math.sin(a)*500,dt,{speed:190,avoidCars:true});}
  if(event.type==='ambush'&&clock<event.until&&dist>130&&Math.hypot(c.x-p.spawn.x,c.y-p.spawn.y)>50*SV32_M){
   const allies=cars.filter(v=>v!==p&&v.alive&&v.faction===c.faction).sort((a,b)=>a.id-b.id),bait=allies[0]===c;
   if(!bait&&allies.length>1){c.v33AmbushWaiting=true;c.lightsOff=true;const a=Math.atan2(p.y-c.y,p.x-c.x)+(c.id%2?1:-1)*1.45,g=v33NavGrid();

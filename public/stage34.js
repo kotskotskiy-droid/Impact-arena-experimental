@@ -493,7 +493,7 @@ function v34Layout(id,from,forcedTopology=null){
  for(let i=0;i<25;i++){const x=svInt(2,d.cols-3),y=svInt(2,d.rows-3),type=svPick(['mud','water','mud']);if(v34RoadDist(m,(x+.5)*MAP_CELL,(y+.5)*MAP_CELL)<90)continue;for(let yy=y-1;yy<=y+1;yy++)for(let xx=x-1;xx<=x+1;xx++)if(iaGameRand()<.7&&type==='mud')m.cells[yy*d.cols+xx]=type;}
  v34Raster(m);sv710PlaceWater(m);return m;
 }
-function v34Generate(id,from){const prev=customRun?.generated?.[from]||customRun?.zoneCache?.[from]||customRun?.map,ordinary=!id.includes('-fort-'),dry=ordinary&&prev?.desert&&prev.iaDesertKind!=='city'&&prev.iaDesertKind!=='plain';if(ordinary&&prev?.iaDesertKind==='plain'){const city=iaDesertTerrain(v34Layout(id,from,'сетка'));city.iaDesertKind='city';city.name='Город в пустыне · '+id.split('-').at(-1);return city;}if(ordinary&&!prev?.desert&&iaGameRand()<.18){const m=sv711DesertLayout(id,from);m.iaDesertKind='entry';return m;}const old=prev?.cells?v34Signature(prev):null;let best=null,score=-1;for(let i=0;i<5;i++){const m=v34Layout(id,from),s=old?v34Difference(old,v34Signature(m)):1;if(s>score){score=s;best=m;}if(s>=.4)break;}return dry?iaDesertTerrain(best):best;}
+function v34Generate(id,from){const prev=customRun?.generated?.[from]||customRun?.zoneCache?.[from]||customRun?.map,ordinary=!id.includes('-fort-'),dry=ordinary&&prev?.desert&&prev.iaDesertKind!=='city'&&prev.iaDesertKind!=='plain';if(ordinary&&prev?.iaDesertKind==='plain'){const city=iaDesertTerrain(v34Layout(id,from,'сетка'));city.iaDesertKind='city';city.name='Город в пустыне · '+id.split('-').at(-1);return city;}if(ordinary&&!prev?.desert&&((customRun?.iaOrdinaryCount||0)+1)%5===0&&iaGameRand()<.5){const m=sv711DesertLayout(id,from);m.iaDesertKind='entry';return m;}const old=prev?.cells?v34Signature(prev):null;let best=null,score=-1;for(let i=0;i<5;i++){const m=v34Layout(id,from),s=old?v34Difference(old,v34Signature(m)):1;if(s>score){score=s;best=m;}if(s>=.4)break;}return dry?iaDesertTerrain(best):best;}
 function v34RoadStroke(g,r,extra,color){g.strokeStyle=color;g.lineWidth=r.width+extra;g.beginPath();r.p.forEach((p,i)=>i?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y));g.stroke();}
 // Small rounded inside corners at shared road nodes; preserve the road centre
 // lines and widths used by terrain / collision queries.
@@ -525,7 +525,7 @@ function v34RoadDetails(g,m){
  for(let ri=0;ri<m.roads.length;ri++){const r=m.roads[ri];if(r.type!=='asphalt'||r.parking||r.width<90)continue;let phase=0;
   for(let i=1;i<r.p.length;i++){const a=r.p[i-1],b=r.p[i],dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);if(len<.01)continue;
    for(let t=0;t<len;){const dash=phase%45,step=Math.min(len-t,(dash<18?18:45)-dash);if(step<1e-7){phase=Math.round(phase+1e-6);continue;}
-    if(dash<18){const x0=a.x+dx*t/len,y0=a.y+dy*t/len,x1=a.x+dx*(t+step)/len,y1=a.y+dy*(t+step)/len;if(v34RoadMarkClear(idx,ri,x0,y0)&&v34RoadMarkClear(idx,ri,x1,y1)){for(const off of r.lanes===3?[-r.width/6,r.width/6]:[0]){g.moveTo(x0-dy/len*off,y0+dx/len*off);g.lineTo(x1-dy/len*off,y1+dx/len*off);}}}
+    if(dash<18){const x0=a.x+dx*t/len,y0=a.y+dy*t/len,x1=a.x+dx*(t+step)/len,y1=a.y+dy*(t+step)/len;if(v34RoadMarkClear(idx,ri,x0,y0)&&v34RoadMarkClear(idx,ri,x1,y1)){for(const off of r.lanes===4?[-r.width/4,0,r.width/4]:r.lanes===3?[-r.width/6,r.width/6]:[0]){g.moveTo(x0-dy/len*off,y0+dx/len*off);g.lineTo(x1-dy/len*off,y1+dx/len*off);}}}
     t+=step;phase+=step;
    }
   }
@@ -612,7 +612,7 @@ function sv711DesertLayout(id,from){
  Object.assign(m,{id,procedural:true,v34Vector:true,desert:true,layout:'пустыня',roads:[]});m.cells.fill('sand');
  const back=sv32Obj(m,'tunnel',100,y,0,{target:from,name:'Назад'}),out=sv32Obj(m,'tunnel',d.w-100,y,180,{target:'sv-gen-'+(depth+1),name:'Следующая территория'});
  m.spawn={x:back.x+92,y};const settlements=svInt(1,2),xs=settlements===1?[d.w*.50]:[d.w*.30,d.w*.72];
- const main=[back,...xs.map(x=>({x,y})),out];v34Road(m,main,246,'asphalt');m.roads[0].lanes=3;
+ const main=[back,...xs.map(x=>({x,y})),out];v34Road(m,main,380,'asphalt');m.roads[0].lanes=4;
  for(let i=0;i<xs.length;i++){
   const x=xs[i],side=i===0?-1:1,yy=y+side*900,q={x,y:yy};v34Road(m,[{x,y},q],112,'asphalt');
   const a={x:x-630,y:yy},b={x:x+630,y:yy};v34Road(m,[a,q,b],92,'asphalt');

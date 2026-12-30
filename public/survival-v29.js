@@ -1,7 +1,7 @@
 'use strict';
 // Survival v29: viewport-limited perception, terrain relief and environmental systems.
 function sv29WeatherVision(){return v33WeatherVision();}
-function sv710BlizzardRadius(){return Math.min(490,Math.min(view.w,view.h)/(2*Math.max(.001,view.s)))*.4;}
+function sv710BlizzardRadius(){return Math.min(490,Math.min(view.w,view.h)/(2*Math.max(.001,view.baseScale*.60)))*.4;}
 // Precompute invariant camera transform once for a whole visibility pass.
 function sv29ScreenRayBasis(c){
  const rotation=settings.cameraMode==='follow'?view.rotation:0,co=Math.cos(rotation),si=Math.sin(rotation),s=Math.max(.001,view.s),dx=c.x-view.cx,dy=c.y-view.cy;
@@ -9,17 +9,10 @@ function sv29ScreenRayBasis(c){
 }
 function sv29ScreenRayFrom(b,a,factor=1){
  if(svWeather()==='blizzard')return sv710BlizzardRadius();
- const {rotation,s,x,y,w,h}=b,ux=Math.cos(a+rotation)*s,uy=Math.sin(a+rotation)*s;
- const tx=ux>1e-6?(w-x)/ux:ux< -1e-6?-x/ux:Infinity,ty=uy>1e-6?(h-y)/uy:uy< -1e-6?-y/uy:Infinity;
- return Math.max(0,Math.min(tx,ty))*factor;
+ const {rotation,w,h}=b,s=Math.max(.001,view.baseScale*.60),ux=Math.abs(Math.cos(a+rotation))*s,uy=Math.abs(Math.sin(a+rotation))*s;
+ return Math.min(ux>1e-6?w/2/ux:Infinity,uy>1e-6?h/2/uy:Infinity)*factor;
 }
-function sv29ScreenRay(c,a,factor=1){
- if(svWeather()==='blizzard')return sv710BlizzardRadius();
- const rotation=settings.cameraMode==='follow'?view.rotation:0,co=Math.cos(rotation),si=Math.sin(rotation),s=Math.max(.001,view.s),dx=c.x-view.cx,dy=c.y-view.cy,
-  x=view.w/2+(dx*co-dy*si)*s,y=view.h/2+(dx*si+dy*co)*s,ux=Math.cos(a+rotation)*s,uy=Math.sin(a+rotation)*s;
- const tx=ux>1e-6?(view.w-x)/ux:ux< -1e-6?-x/ux:Infinity,ty=uy>1e-6?(view.h-y)/uy:uy< -1e-6?-y/uy:Infinity;
- return Math.max(0,Math.min(tx,ty))*factor;
-}
+function sv29ScreenRay(c,a,factor=1){return sv29ScreenRayFrom(sv29ScreenRayBasis(c),a,factor);}
 function sv29PointVisible(x,y){if(!player)return false;const dx=x-player.x,dy=y-player.y,len=Math.hypot(dx,dy);return sv32Sight(player,x,y);}
 const sv29Hash=(x,y,n=0)=>{const v=Math.sin(x*127.1+y*311.7+n*74.7)*43758.5453123;return v-Math.floor(v);};
 // A union of irregular overlapping organic patches, shared by rendering and collision.
@@ -49,6 +42,7 @@ function sv29Ground(m,i,j){
  return Object.keys(votes).sort((a,b)=>votes[b]-votes[a])[0]||'grass';
 }
 function sv29Surface(m,x,y){
+ const local=iaPlotSurface(m,x,y);if(local)return local;
  if(sv712FuelSurface(m,x,y))return 'asphalt';
  const d=mapDims(m),cx=clamp(Math.floor(x/MAP_CELL),0,d.cols-1),cy=clamp(Math.floor(y/MAP_CELL),0,d.rows-1),k=m.cells[cy*d.cols+cx]||'grass';
  const p=sv29PatchAt(m,x,y,'water')||sv29PatchAt(m,x,y,'mud')||sv29PatchAt(m,x,y,'fineSand');
