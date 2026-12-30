@@ -5,7 +5,7 @@ const iaHiluxTrace={outline:[[-1,-.88],[-.985,-.96],[-.91,-.99],[-.45,-1],[-.38,
 Object.assign(modelShapes.hilux,iaHiluxTrace);
 function iaHiluxPaint(g,s,color,hp,alive,flash,shadow,marks=[],bodyOnly=false){
  const L=s.length/2,B=s.width/2,c=alive?color:'#55595c';
- const p=(x,y)=>[x*L,y*B],M=(...a)=>g.moveTo(...p(...a)),Q=(x,y,a,b)=>g.quadraticCurveTo(...p(x,y),...p(a,b)),T=(...a)=>g.lineTo(...p(...a));
+ const p=(x,y)=>dentPoint(x*L,y*B,marks),M=(...a)=>g.moveTo(...p(...a)),Q=(x,y,a,b)=>g.quadraticCurveTo(...p(x,y),...p(a,b)),T=(...a)=>g.lineTo(...p(...a));
  const path=(fn,fill,stroke='#23292d',sw=.55)=>{g.beginPath();fn();g.closePath();if(fill){g.fillStyle=fill;g.fill();}if(stroke){g.strokeStyle=stroke;g.lineWidth=sw;g.stroke();}};
  const line=(points,col,w=.45)=>{g.beginPath();points.forEach((a,i)=>i?T(...a):M(...a));g.strokeStyle=col;g.lineWidth=w;g.lineCap='round';g.stroke();};
  const grad=(x,y,a,b,stops)=>{const t=g.createLinearGradient(...p(x,y),...p(a,b));for(const [v,k] of stops)t.addColorStop(v,k);return t;};
@@ -29,7 +29,7 @@ function iaHiluxPaint(g,s,color,hp,alive,flash,shadow,marks=[],bodyOnly=false){
  // Long hood with the characteristic pressed ridges and rectangular headlamps.
  path(()=>{M(.54,-.77);Q(.70,-.85,.916,-.71);T(.916,.71);Q(.70,.85,.54,.77);Q(.50,0,.54,-.77);},metal,'#273137',.58);
  for(const side of [-1,1]){
-  line([[.56,side*.45],[.74,side*.45],[.89,side*.63]],side<0?'#d9e1e29a':'#2630367a',.65);
+  line([[.58,side*.46],[.74,side*.48],[.87,side*.61]],tint(c,side<0?'white':'black',.12),.34);
   path(()=>{M(.91,side*.41);T(.945,side*.42);T(.949,side*.82);T(.894,side*.86);},'#adb5b8','#33424a',.55);
   for(let k=0;k<3;k++)line([[.907+k*.012,side*.46],[.907+k*.012,side*.78]],'#dde5e4',.32);
   line([[.935,side*.84],[.89,side*.92]],'#9d704e',.55);
