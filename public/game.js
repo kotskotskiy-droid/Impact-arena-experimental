@@ -192,6 +192,7 @@ function drive(c,controls,dt){
   c.boosting=!!controls.boost&&Number(controls.gas)>.1&&c.boost>1;
   c.boost=clamp(c.boost+(c.boosting?-33:10)*dt,0,100);
   const res=vehicleStep(c,{...controls,steer:c.truckPlayer?steer*.72:steer},dt,c===player||(typeof coopActive==="function"&&coopActive()&&c.id<2)),fx=Math.cos(c.a),fy=Math.sin(c.a);
+  iaSpringPhysics(c,dt);
   if(c.sv32Burnout){c.vx*=Math.exp(-dt*25);c.vy*=Math.exp(-dt*25);c.frontSlip=Math.max(c.frontSlip,c.spec.drive==='RWD'?0:.8);c.rearSlip=Math.max(c.rearSlip,c.spec.drive==='FWD'?0:.8);}exhaustPuff(c,dt);tireSmoke(c,true,Math.max(c.frontSlip,c.sv32Burnout&&c.spec.drive!=='RWD'?.9:0),dt);tireSmoke(c,false,Math.max(c.rearSlip,c.sv32Burnout&&c.spec.drive!=='FWD'?.9:0),dt);
   if(res.speed>5&&(c.rearSlip>.36||c.frontSlip>.4||res.speed>100&&Math.abs(res.slip)>.095)&&iaVfxRand()<.74){
     const axle=c.frontSlip>c.rearSlip?1:-1;if(!(matchMode==='custom'&&customRun?.survival&&['water','grass','ice'].includes(c.sv710Surface)))skids.push({x:c.x+fx*(c.spec.length*.5*c.spec.wheelbase)*axle,y:c.y+fy*(c.spec.length*.5*c.spec.wheelbase)*axle,a:c.a,life:8,track:c.spec.width*.36,ground:matchMode==='custom'&&customRun?.survival&&['mud','dirt'].includes(c.sv710Surface)?'mud':null});
@@ -601,20 +602,22 @@ function render(now){
   if(now>toastUntil&&$('toast').style.opacity!=='0')$('toast').style.opacity=0;
   }finally{if(sightPass)v34EndPass();}
 }
-let iaRafId=null;
+let iaRafId=null,iaLastLoopErrorAt=-Infinity;
+function iaLoopError(where,error){const now=performance.now();if(now-iaLastLoopErrorAt>=3000){iaLastLoopErrorAt=now;console.error('Impact Arena '+where,error);try{coopStorage.setItem('impact-last-runtime-error',JSON.stringify({where,message:String(error?.message||error),stack:String(error?.stack||''),map:customRun?.id,phase:customRun?.sv717?.phase,at:Date.now()}));}catch{}}}
 function iaEnsureLoop(){if(iaRafId===null)iaRafId=requestAnimationFrame(loop);}
 function loop(now){
  iaRafId=null;
+ try{
  if(typeof coopActive==="function"&&coopActive()){iaEnsureLoop();coopFrame(now);return;}
  readPad();if(typeof iaHomeFxTick==='function')iaHomeFxTick(now);if(typeof sv711LoadFrame==='function'&&sv711LoadFrame(now)){prev=performance.now();accum=0;iaEnsureLoop();return;}const measure=iaPerfBeginFrame(now);let dt=Math.min(.05,Math.max(0,(now-prev)/1000));prev=now;
  accum+=dt*((typeof coopActive==="function"&&coopActive())||onlineSession||matchMode==='highway'&&highway?.intro?.time<highway?.intro?.duration?1:Math.max(1,Math.min(4,Number(settings.gameSpeed)||1.2)));
  let ticks=0,t=measure?performance.now():0,maxTick=0;
- while(accum>=1/60){const tickStart=measure?performance.now():0;update(1/60);if(measure)maxTick=Math.max(maxTick,performance.now()-tickStart);accum-=1/60;ticks++;}
+ while(accum>=1/60){const tickStart=measure?performance.now():0;try{update(1/60);}catch(e){iaLoopError('update',e);if(customRun?.sv717?.phase==='reviving')sv717Recover(customRun,e);accum=0;break;}if(measure)maxTick=Math.max(maxTick,performance.now()-tickStart);accum-=1/60;ticks++;}
  const t1=measure?performance.now():0;
- updateCamera(dt);render(now);
+ try{updateCamera(dt);render(now);}catch(e){iaLoopError('render',e);}
  const t2=measure?performance.now():0;
- gameAudioUpdate();if(typeof sv29Ambience==='function')sv29Ambience();updateMenuMusic();updateRaceMusic();
+ try{gameAudioUpdate();if(typeof sv29Ambience==='function')sv29Ambience();updateMenuMusic();updateRaceMusic();}catch(e){iaLoopError('audio',e);}
  if(measure)iaPerfEndFrame(now,t1-t,t2-t1,performance.now()-t2,ticks,maxTick);
- iaEnsureLoop();
+ }catch(e){iaLoopError('frame',e);}finally{iaEnsureLoop();}
 }
 newRound();openMenu('menu');window.addEventListener('DOMContentLoaded',()=>{prev=performance.now();iaEnsureLoop();},{once:true});

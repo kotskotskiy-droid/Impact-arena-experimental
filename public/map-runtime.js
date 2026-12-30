@@ -7,18 +7,24 @@ const customService=document.createElement('section');customService.id='customSe
 $('csBack').onclick=closeCustomService;$('csClose').onclick=closeCustomService;
 function customCapacity(){if(customRun?.survival&&player?.equipment)return survCapacity(player);return CUSTOM_FUEL[player.spec.bodyClass]||60;}
 function customStats(){const r=customRun;return 'Бак '+r.fuel.toFixed(1)+' / '+customCapacity()+' л · Канистра '+(r.canister==null?'нет':r.canister.toFixed(1)+' / 20 л')+' · Кузов '+Math.ceil(player.hp)+'% · Шины '+Math.round(r.tires)+'%';}
+function iaResetCustomUI(){
+ customServiceOpen=false;customServiceObject=null;customService.hidden=true;customService.classList.remove('sv-inventory');$('csBack').hidden=false;$('csClose').hidden=true;
+ $('v34ItemInfo')?.remove();sv711Loading.hidden=true;document.body.classList.remove('hero-intro','wreck-view','respawning','spectating','in-front-menu');
+ if(typeof sv718TestButton!=='undefined')sv718TestButton.hidden=true;
+ resetDeath();clearInput();if(typeof survClearFire==='function')survClearFire();
+}
 function startCustomTest(id,survival=false,editor=true){
- sv711Loading.hidden=true;
+ iaResetCustomUI();
  const m=userMaps.find(m=>m.id===id);if(!m){meMessage('Сначала сохрани карту');return;}
  iaPerfStop('restart');
  mapEditorActive=false;mapEditor.hidden=true;settingsOpen=false;$('settingsOverlay').hidden=true;$('overlay').hidden=true;clearInput();resetDeath();document.body.classList.remove('in-front-menu');
  customRun={root:id,survival,editor,id:null,map:null,fuel:0,canister:null,tires:100,hour:8,tireType:'normal',money:0,discovered:{},generated:{},inventory:Array(8).fill(null),warehouse:Array(12).fill(null),arsenal:Array(8).fill(null),parts:Array(4).fill(null),maps:{},cool:1.7,serviceLock:null,initial:true,loading:0,transition:null};
  if(survival){sv717Start(customRun);customRun.hero=id!==SURV_RANGE?svHeroPending:null;svHeroPending=null;document.body.classList.remove('hero-intro');customRun.hour=svRand(0,24);customRun.svNightNumber=svNightNumberInitial(customRun.hour);customRun.weather=sv25NextWeather(customRun);customRun.nextWeather=sv25NextWeather(customRun);customRun.weatherTimer=svRand(100,190);customRun.inventory=[];customRun.warehouse=Array(24).fill(null);customRun.arsenal=Array(20).fill(null);survShots=[];survFx=[];survLoot=[];survClearFire();}else{customRun.arsenal[0]='Армор';customRun.warehouse[0]='Комплект шин';customRun.warehouse[1]='Канистра';customRun.warehouse[2]='Ремкомплект';customRun.inventory[0]='Ремкомплект';}
- matchMode='custom';testMode=false;state='playing';clock=0;gameAudioReset();gameAudioStart();customLoadMap(id,null,true);customRun.fuel=customCapacity();if(survival)sv717Checkpoint(customRun);if(customRun.hero)svHeroBeginIntro(customRun);customRun.initial=false;prev=performance.now();accum=0;notify((survival?'ВЫЖИВАНИЕ · ':'ТЕСТ КАРТЫ · ')+m.name);updateHUD();
+ matchMode='custom';testMode=false;state='playing';clock=0;try{gameAudioReset();gameAudioStart();}catch(e){iaLoopError('new game audio',e);}customLoadMap(id,null,true);customRun.fuel=customCapacity();if(survival)sv717Checkpoint(customRun);if(customRun.hero)svHeroBeginIntro(customRun);customRun.initial=false;prev=performance.now();accum=0;notify((survival?'ВЫЖИВАНИЕ · ':'ТЕСТ КАРТЫ · ')+m.name);updateHUD();iaEnsureLoop();
 }
 function restartCustomTest(){const id=customRun?.root;if(id){svHeroPending=customRun.hero;}if(id)startCustomTest(id,customRun.survival,customRun.editor);}
 function exitCustomTest(){
- sv711Loading.hidden=true;
+ iaResetCustomUI();
  document.body.classList.remove('hero-intro');$('csBack').hidden=false;const editor=customRun?.editor;if(customServiceOpen){customServiceOpen=false;customService.hidden=true;}customRun=null;highway=null;matchMode='annihilation';state='menu';resetDeath();clearInput();gameAudioQuiet();openMenu('menu');settingsOpen=false;if(editor){meReturn='menu';openMapEditor('menu');}
 }
 function customMapRecord(id){if(id===SV717_GRAVE||id.startsWith('sv-hunt-'))return customRun?.generated?.[id]||null;if(customRun?.survival&&/^sv-(gen|highway)-/.test(id))return svWorldRecord(id);if(id.startsWith('builtin:')){const key=id.slice(8);return ARENAS[key]&&key!=='highway'?{id,name:ARENAS[key].name,builtin:key,objects:[],zones:[],physics:key==='eight'?'drift':'normal',mode:'free'}:null;}return userMaps.find(m=>m.id===id);}

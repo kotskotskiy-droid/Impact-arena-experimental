@@ -1,7 +1,7 @@
 'use strict';
 // Local, free loadout presets, available only on the test range.
 const IA_RANGE_SPEC_KEY='impact-range-spec-v1';
-let iaSpecLastRejected=[];
+let iaSpecLastRejected=[],iaSpecDirty=false;
 function iaSpecClone(item){if(!item||!SURV_ITEMS[item.id]||['trunkReserved','gordonCylinder'].includes(item.id))return null;return JSON.parse(JSON.stringify(item));}
 function iaReadRangeSpec(){try{const p=JSON.parse(coopStorage.getItem(IA_RANGE_SPEC_KEY)||'null');return p?.version===1&&p.equipment&&Array.isArray(p.cargo)?p:null;}catch{return null;}}
 function iaSaveRangeSpec(c){if(customRun?.id!==SURV_RANGE)return null;const p={version:1,model:c.spec.model,equipment:Object.fromEntries(Object.keys(SURV_SLOTS).map(k=>[k,iaSpecClone(c.equipment[k])])),cargo:c.cargo.map(iaSpecClone).filter(Boolean)};coopStorage.setItem(IA_RANGE_SPEC_KEY,JSON.stringify(p));return p;}
@@ -29,7 +29,7 @@ function iaApplyRangeSpec(c,p){
  c.weaponState={};survApplySpec(c);sv32LightCache.stamp=-1;customRun.fuel=Math.min(customRun.fuel,survCapacity(c));return rejected;
 }
 function iaSpecEdit(){
- v34Slot=null;svSource='catalog';svFilter='all';svPage='equipment';svTargetKind='specStation';svCar=player.id;svSelected=null;svCaptureBaseline();svRender();
+ svPointer=null;v34Slot=null;svSource='catalog';svFilter='all';svPage='equipment';svTargetKind='specStation';svCar=player.id;svSelected=null;svCaptureBaseline();svRender();
 }
 function iaSpecResult(p,rejected=[]){
  csClear('Полигон · станция спека');$('csClose').hidden=false;
@@ -45,4 +45,18 @@ function iaSpecResult(p,rejected=[]){
  if(!rejected.length)csText('Все детали установлены.',rs);
  for(const f of rejected)row(rs,f.reason,f.item,'ia-spec-'+f.kind);
 }
-function iaSpecStationOpen(){const p=iaReadRangeSpec();iaSpecLastRejected=p?iaApplyRangeSpec(player,p):[];iaSpecEdit();}
+function iaSpecStationOpen(){iaSpecDirty=false;const p=iaReadRangeSpec();iaSpecLastRejected=p?iaApplyRangeSpec(player,p):[];iaSpecEdit();}
+
+function iaSpecInstallSelected(toCargo=false){
+ if(svTargetKind!=='specStation'||customRun?.id!==SURV_RANGE||svSelected?.kind!=='catalog')return false;
+ const c=svCurrent(),ref=svSelected,item=svResolve(ref,c);if(!item)return false;
+ let target=null;
+ if(toCargo){const index=c.cargo.indexOf(null);if(index<0){svMessage('Нет свободной ячейки багажника');return false;}target={kind:'cargo',index};}
+ else{
+  const slots=Object.keys(SURV_SLOTS).filter(k=>svSlotAllowed(c,k,item)&&!(k==='trunkWeapon'&&!svExteriorTrunk(c)&&!c.equipment.trunkFrame));
+  if(!slots.length){svMessage(item.id==='searchlight'?'Нужен установленный багажник':'Нет совместимого слота');return false;}
+  const slot=slots.includes(v34Slot)?v34Slot:slots.find(k=>!c.equipment[k])||slots[0];target={kind:'equip',slot};
+ }
+ if(!svMove(ref,target))return false;
+ iaSpecDirty=true;svSelected=null;v34Slot=null;svRender();return true;
+}

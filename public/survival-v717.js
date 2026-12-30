@@ -23,11 +23,11 @@ function sv717Tick(r,dt,control){const e=r.sv717,m=r.map;if(!e||!m.sv717Grave||!
  if(e.phase==='leaveHouse'){if(Math.hypot(player.x-960,player.y-960)>260){sv717WagonRemove(e);m.objects=[];obstacles=[];invalidateObstacleGrid();m.graveReveal=true;e.phase='fight';e.t=0;e.kills=0;e.spawnAt=0;sv718Clear(m);notify('ВЫХОДА НЕТ, ПОКА БЕСПОКОЙНЫЕ ДУШИ НЕ ОБРЕТУТ ПОКОЙ');}return;}
  if(e.phase!=='fight')return;e.t+=dt;
  // Count each killed zombie once, then release it immediately; effects are independent.
- let n=0;for(const z of m.zombies){if(z.dead){if(!z.counted){z.counted=true;e.kills++;if(!z.sv718Burst)sv718Burst(z,false);}continue;}m.zombies[n++]=z;}m.zombies.length=n;
+ let n=0;for(const z of m.zombies){if(z.dead){if(!z.counted){z.counted=true;e.kills++;sv718QueueLightning(m);if(!z.sv718Burst)sv718Burst(z,false);}continue;}m.zombies[n++]=z;}m.zombies.length=n;
  sv718FeedbackTick(m,dt);
  const living=m.zombies;sv719ZombieStatus(r,living,dt);
- if(e.kills>=66&&!living.length){e.phase='thanks';e.t=0;sv717Approach(e);return;}
- if(e.kills<66&&living.length<10&&e.t>=e.spawnAt){const available=m.graves.filter(g=>Math.hypot(g.x-player.x,g.y-player.y)>95&&Math.abs(g.x-view.cx)<view.w/view.s*.55&&Math.abs(g.y-view.cy)<view.h/view.s*.55&&!living.some(z=>Math.hypot(z.x-g.x,z.y-g.y)<35));if(available.length){const g=svPick(available);living.push({x:g.x,y:g.y,a:0,hp:14,sv717Zombie:true,dead:false,rise:0,hits:0,nextHit:0});}e.spawnAt=e.t+.36;}
+ if(e.kills>=66&&!living.length){if((m.sv718Fx?.lightningQueue||0)>0)return;e.phase='thanks';e.t=0;sv717Approach(e);return;}
+ if(e.kills+living.length<66&&living.length<10&&e.t>=e.spawnAt){const available=m.graves.filter(g=>Math.hypot(g.x-player.x,g.y-player.y)>95&&Math.abs(g.x-view.cx)<view.w/view.s*.55&&Math.abs(g.y-view.cy)<view.h/view.s*.55&&!living.some(z=>Math.hypot(z.x-g.x,z.y-g.y)<35));if(available.length){const g=svPick(available);living.push({x:g.x,y:g.y,a:0,hp:14,sv717Zombie:true,dead:false,rise:0,hits:0,nextHit:0});}e.spawnAt=e.t+.36;}
  let contact=0;
  for(const z of living){
   if(z.dead)continue;
@@ -85,7 +85,7 @@ function sv717ApproachTick(e){if(!e.wagon||!e.approach)return;const {start,end}=
 function sv717SceneTick(r,dt){const e=r.sv717;if(!e)return false;const phase=e.phase;if(!['offer','decline','brief','thanks','reviving'].includes(phase))return false;e.t+=dt;player.vx=player.vy=0;clearInput();survClearFire();
  if(phase==='offer'&&e.t>1){sv717Offer(r);return true;}if(phase==='decline'){if(e.wagon){e.wagon.x+=Math.cos(e.wagon.a)*dt*120;e.wagon.y+=Math.sin(e.wagon.a)*dt*120;}if(e.t>2){sv717WagonRemove(e);e.phase='idle';}return true;}
  if(phase==='brief'&&e.t>6){e.phase='leaveHouse';return true;}
- if(phase==='thanks'){sv718FeedbackTick(r.map,dt);sv717ApproachTick(e);if(e.t>=1.5&&!e.thanked){e.thanked=true;sv714Say('Спасибо за помощь',2400);}if(e.t>=4&&!e.restored){e.restored=true;for(const [k,v] of Object.entries(e.torn||{}))player.equipment[k]=v;survApplySpec(player);if(Object.keys(e.torn||{}).length)sv714Say('Вот вещи, что вы потеряли',2200);e.torn=null;}if(e.t>=6&&!e.promised){e.promised=true;sv714Say('Как и обещал, я вам помогу',2900);}if(e.t>=9.5&&!e.farewell){e.farewell=true;sv714Say('До встречи, мой друг, надеюсь она будет не скоро',3900);}if(e.t>=14)sv717Complete(r);return true;}
+ if(phase==='thanks'){r.thunder=Math.max(0,(r.thunder||0)-dt);sv718FeedbackTick(r.map,dt);sv717ApproachTick(e);if(e.t>=1.5&&!e.thanked){e.thanked=true;sv714Say('Спасибо за помощь',2400);}if(e.t>=4&&!e.restored){e.restored=true;for(const [k,v] of Object.entries(e.torn||{}))player.equipment[k]=v;survApplySpec(player);if(Object.keys(e.torn||{}).length)sv714Say('Вот вещи, что вы потеряли',2200);e.torn=null;}if(e.t>=6&&!e.promised){e.promised=true;sv714Say('Как и обещал, я вам помогу',2900);}if(e.t>=9.5&&!e.farewell){e.farewell=true;sv714Say('До встречи, мой друг, надеюсь она будет не скоро',3900);}if(e.t>=14)sv717Complete(r);return true;}
  if(phase==='reviving'){sv717ApproachTick(e);if(e.t>=1.5&&!e.reviveSaid){e.reviveSaid=true;sv714Say('Давай в следующий раз',2200);}if(e.t>=4.5)sv717Restore(r);return true;}return true;}
 function sv717Complete(r){const e=r.sv717,o=e.origin;e.reward=e.revive=true;e.phase='done';if(r.root!==SURV_RANGE)try{coopStorage.setItem(SV717_COOLDOWN,'3');}catch{}e.suppress=true;sv718Clear(r.map);sv717WagonRemove(e);customLoadMap(o.id,SV717_GRAVE);e.suppress=false;r.map.objects=r.map.objects.filter(x=>x.id!=='sv717-portal');e.portal=null;const shop=r.map.objects.find(x=>x.id===o.shop);if(shop)shop.sv717Closed=true;Object.assign(player,{x:o.x,y:o.y,a:o.a,vx:0,vy:0});r.hour=6+59/60;r.cool=3;updateCamera(1,true);iaMiniBase=null;notify('И что это было? Сон? · БРУТ +10');}
 function sv717Revive(r){
@@ -93,17 +93,34 @@ function sv717Revive(r){
  e.revive=false;e.reviveScene=true;e.suppress=true;r.transition=null;r.heroIntro=null;r.heroOffer=null;r.sv29Push=null;
  // Use a real, intact snapshot car during the cemetery scene, not the wreck.
  const old=player;player=sv717Clone(e.checkpoint.cars[0]);Object.assign(player,{alive:true,hp:Math.max(1,player.hp),vx:0,vy:0,yawRate:0,spawnShield:99999});cars=cars.map(c=>c===old?player:c);delete player.sprite;
- customLoadMap(SV717_GRAVE,r.id);e.suppress=false;e.phase='reviving';e.t=0;e.reviveSaid=false;player.spawnShield=99999;resetDeath();state='playing';sv32LightCache.stamp=-1;return true;
+ try{if(!customLoadMap(SV717_GRAVE,r.id))throw Error('grave map missing');}catch(error){return sv717Recover(r,error);}e.suppress=false;e.phase='reviving';e.t=0;e.reviveSaid=false;player.spawnShield=99999;resetDeath();state='playing';sv32LightCache.stamp=-1;return true;
 }
 function sv717Restore(r){
- const e=r.sv717,cp=sv717Clone(e.checkpoint);if(!cp?.cars?.[0]||!cp.map){e.phase='done';e.reviveScene=false;e.suppress=false;return false;}
- e.reviveScene=false;e.suppress=true;e.phase='done';sv718Clear(r.map);sv717WagonRemove(e);
- if(cp.id===e.origin?.id){cp.map.objects=cp.map.objects.filter(x=>x.id!=='sv717-portal');const shop=cp.map.objects.find(x=>x.id===e.origin.shop);if(shop)shop.sv717Closed=true;}
- r.zoneCache??={};r.zoneCache[cp.id]=cp.map;r.maps[cp.id]={cars:cp.cars.slice(1),pickups:cp.pickups,loot:cp.loot,collected:cp.res.collected,flares:cp.res.sv32Flares};
- if(/^sv-(gen|highway)-/.test(cp.id))r.generated[cp.id]=cp.map;
- clearInput();survClearFire();resetDeath();state='playing';customServiceOpen=false;customServiceObject=null;customService.hidden=true;$('overlay').hidden=true;$('csBack').hidden=false;sv711Loading.hidden=true;document.body.classList.remove('hero-intro');
- customLoadMap(cp.id,SV717_GRAVE,false,cp);
- e.checkpoint=null;e.suppress=false;r.cool=3;gameAudioReset();iaMiniBase=null;updateHUD();notify('ВТОРОЙ ШАНС');return true;
+ const e=r.sv717,cp=sv717Clone(e.checkpoint);
+ if(!cp?.cars?.[0]||!cp.map)return sv717Recover(r,Error('invalid second-chance checkpoint'));
+ // Retain the checkpoint until the target map has actually loaded. Do not save
+ // the temporary cemetery on a restore, and do not re-enter its cutscene.
+ e.reviveScene=false;e.suppress=true;sv718Clear(r.map);sv717WagonRemove(e);
+ try{
+  if(cp.id===e.origin?.id){cp.map.objects=cp.map.objects.filter(x=>x.id!=='sv717-portal');const shop=cp.map.objects.find(x=>x.id===e.origin.shop);if(shop)shop.sv717Closed=true;}
+  r.zoneCache??={};r.zoneCache[cp.id]=cp.map;r.maps[cp.id]={cars:cp.cars.slice(1),pickups:cp.pickups,loot:cp.loot,collected:cp.res.collected,flares:cp.res.sv32Flares};
+  if(/^sv-(gen|highway)-/.test(cp.id))r.generated[cp.id]=cp.map;
+  iaResetCustomUI();state='playing';$('overlay').hidden=true;document.body.classList.add('survival-mode');
+  if(!customLoadMap(cp.id,SV717_GRAVE,true,cp)||r.id!==cp.id||r.map.sv717Grave||!player.alive)throw Error('second-chance map load failed');
+  e.phase='done';e.revive=false;e.checkpoint=null;e.suppress=false;r.cool=3;try{gameAudioReset();gameAudioStart();}catch(error){iaLoopError('revive audio',error);}iaMiniBase=null;updateHUD();iaEnsureLoop();notify('ВТОРОЙ ШАНС');return true;
+ }catch(error){return sv717Recover(r,error);}
+}
+function sv717Recover(r,error){
+ const e=r.sv717,cp=e?.checkpoint;iaLoopError('revival',error);
+ if(e){e.revive=false;e.reviveScene=false;e.phase='done';e.suppress=true;sv717WagonRemove(e);}
+ iaResetCustomUI();state='playing';$('overlay').hidden=true;
+ // Retry from the intact checkpoint without the cinematic state.
+ if(cp?.cars?.[0]&&cp.map&&cp.id!==SV717_GRAVE){
+  try{const clean=sv717Clone(cp);clean.map.objects=clean.map.objects.filter(o=>o.id!=='sv717-portal');if(!customLoadMap(clean.id,SV717_GRAVE,true,clean))throw Error('checkpoint reload failed');e.checkpoint=null;e.suppress=false;r.cool=3;notify('ВТОРОЙ ШАНС · ВОССТАНОВЛЕНО');iaEnsureLoop();return true;}catch(err){iaLoopError('revival retry',err);}
+ }
+ // Last resort still leaves the player in a playable game instead of the grave.
+ try{const hero=r.hero;startCustomTest(r.root,true,r.editor);customRun.hero=hero;notify('СБОЙ ВОЗРОЖДЕНИЯ · НОВЫЙ ЗАЕЗД');}catch(err){iaLoopError('revival fallback',err);exitCustomTest();}
+ iaEnsureLoop();return true;
 }
 function sv717Map(g,s,ox,oy){const r=customRun,e=r?.sv717;if(!e)return;let p=e.phase==='accepted'&&r.id===e.origin?.id?e.portal:r.map.sv717Grave&&e.phase==='arrival'?{x:960,y:960}:null;if(!p)return;g.fillStyle='#f34b56';g.beginPath();g.arc(ox+p.x*s,oy+p.y*s,4,0,TAU);g.fill();}
 function sv717Ground(g){const m=customRun.map,e=customRun.sv717;if(!m.sv717Grave)return;g.save();if(m.graveReveal)for(const p of m.graves){if(Math.abs(p.x-view.cx)>view.w/view.s*.75||Math.abs(p.y-view.cy)>view.h/view.s*.75)continue;g.fillStyle='#342c26';g.fillRect(p.x-9,p.y-17,18,32);g.strokeStyle='#77716c';g.lineWidth=3;g.beginPath();if(p.broken){g.moveTo(p.x-9,p.y+10);g.lineTo(p.x+4,p.y+3);g.moveTo(p.x-2,p.y+3);g.lineTo(p.x+7,p.y+12);}else{g.moveTo(p.x,p.y-13);g.lineTo(p.x,p.y+10);g.moveTo(p.x-8,p.y+3);g.lineTo(p.x+8,p.y+3);}g.stroke();}
@@ -133,7 +150,7 @@ function sv717EyeDraw(g,visible){if(!svNight()||!sv717Eyes(player))return;const 
 function sv717Range(r){closeCustomService();sv717Start(r);const e=r.sv717;e.origin={id:r.id,shop:null,x:player.x,y:player.y,a:player.a};e.phase='accepted';sv717Checkpoint(r);sv717Build(r);sv711StartLoad(SV717_GRAVE);}
 
 // Perf7.18: collision feedback and vehicle-local climbing. Never use the gameplay RNG for art.
-function sv718Clear(m){if(!m?.sv717Grave)return;return m.sv718Fx={bursts:[],tracks:[],ink:0,inkTime:0,carry:0,last:null};}
+function sv718Clear(m){if(!m?.sv717Grave)return;return m.sv718Fx={bursts:[],tracks:[],ink:0,inkTime:0,carry:0,last:null,lightningQueue:0,lightningCooldown:0,lightningCount:0};}
 function sv718Fx(m){return m.sv718Fx??sv718Clear(m);}
 function sv718Burst(z,runover=false){
  const m=customRun?.map;if(!m?.sv717Grave||z.sv718Burst)return;z.sv718Burst=true;
@@ -151,8 +168,15 @@ function sv718TrackPair(f,x,y,a,c,alpha){
  if(f.tracks.length+2>SV718_TRACK_CAP)f.tracks.splice(0,2);
  for(const k of [-1,1])f.tracks.push({x:x-co*rear-si*side*k,y:y-si*rear+co*side*k,a,t:0,alpha,w:Math.max(4,c.spec.width*.13)});
 }
-function sv718FeedbackTick(m,dt){
+function sv718QueueLightning(m){const f=sv718Fx(m);f.lightningQueue=(f.lightningQueue||0)+1;}
+function sv718LightningTick(m,dt){
  const f=m.sv718Fx;if(!f)return;
+ // Real-time spacing: simulated clock runs faster at game speeds above 1x.
+ f.lightningCooldown=Math.max(0,(f.lightningCooldown||0)-dt/Math.max(1,Number(settings.gameSpeed)||1));
+ if(f.lightningQueue>0&&f.lightningCooldown<=1e-6){f.lightningQueue--;f.lightningCount++;f.lightningCooldown=.6;customRun.thunder=.30;try{svThunder();}catch(error){iaLoopError('grave thunder',error);}}
+}
+function sv718FeedbackTick(m,dt){
+ const f=m.sv718Fx;if(!f)return;sv718LightningTick(m,dt);
  let n=0;for(const b of f.bursts){b.t+=dt;if(b.t<.85)f.bursts[n++]=b;}f.bursts.length=n;
  n=0;for(const p of f.tracks){p.t+=dt;if(p.t<SV718_TRAIL_LIFE)f.tracks[n++]=p;}f.tracks.length=n;
  if(!f.ink||!f.last)return;f.inkTime-=dt;if(f.inkTime<=0){f.ink=0;f.last=null;f.carry=0;return;}const c=player,dx=c.x-f.last.x,dy=c.y-f.last.y,d=Math.hypot(dx,dy);
@@ -290,3 +314,17 @@ function sv719BulletTick(p,dt){
  }
  if(p.remaining<=1e-6)p.life=0;
 }
+
+// The test control uses the exact same damage path as bullets and vehicle impacts.
+function sv718TestActive(){return state==='playing'&&customRun?.root===SURV_RANGE&&customRun.map?.sv717Grave&&customRun.sv717?.phase==='fight'&&player.alive;}
+function sv718OnScreen(z){const dx=z.x-view.cx,dy=z.y-view.cy,a=view.rotation||0,co=Math.cos(a),si=Math.sin(a);return Math.abs(dx*co-dy*si)<=view.w/(2*view.s)+10&&Math.abs(dx*si+dy*co)<=view.h/(2*view.s)+10;}
+function sv718KillVisible(){
+ if(!sv718TestActive())return 0;
+ let count=0;for(const z of customRun.map.zombies)if(!z.dead&&sv718OnScreen(z)){sv25HitPerson(z,Math.max(1,z.hp)+1);count++;}
+ notify('ТЕСТ · УБИТО '+count+' ЗОМБИ');return count;
+}
+const sv718TestButton=document.createElement('button');
+sv718TestButton.id='sv718KillVisible';sv718TestButton.type='button';sv718TestButton.className='secondary';sv718TestButton.textContent='УБИТЬ ЗОМБИ НА ЭКРАНЕ';sv718TestButton.hidden=true;
+Object.assign(sv718TestButton.style,{position:'fixed',top:'max(86px, calc(env(safe-area-inset-top) + 86px))',right:'12px',zIndex:'9',fontSize:'12px',padding:'8px 10px',maxWidth:'175px',pointerEvents:'auto'});
+sv718TestButton.onclick=sv718KillVisible;document.body.appendChild(sv718TestButton);
+function sv718TestHUD(){sv718TestButton.hidden=!sv718TestActive();if(!sv718TestButton.hidden)sv718TestButton.textContent=customRun.sv717.kills>=66?'МОЛНИИ · '+(customRun.map.sv718Fx?.lightningQueue||0):'УБИТЬ ЗОМБИ · '+customRun.sv717.kills+'/66';}
