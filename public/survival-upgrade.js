@@ -69,6 +69,7 @@ function svVisibleCars(nightTags=null){
  for(const c of cars){
   let canSee;
   if(c.sv717Wagon||typeof csvPartnerVisible==='function'&&csvPartnerVisible(c)){canSee=true;if(nightTags)nightTags.push(c);}
+  else if(c.tanker||c.truck){canSee=iaTruckVisible(c);}
   else if(nightTags){
    // Same line and light checks as svVisibility; reuse the LOS result for HP.
    const close=c===player||Math.hypot(c.x-player.x,c.y-player.y)<1,los=close||sv32Sight(player,c.x,c.y,false);

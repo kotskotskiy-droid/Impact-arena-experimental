@@ -107,23 +107,28 @@ function drawVehicleLamps(g,c,now,d=sprungGeometry(c)){
 }
 
 // Paired conventional wipers: pivots stay on the cowl, blades sweep on the glass.
+function iaWiperPose(span,half,phase){
+ const radius=Math.min(half*.88,Math.max(1.5,span*1.25)),max=Math.asin(Math.min(.97,Math.max(.18,(span-.65)/radius)));
+ const angle=.05+(max-.05)*phase,ux=-Math.sin(angle),uy=Math.cos(angle);
+ return {ux,uy,radius};
+}
 function iaDrawWipers(g,c,d,rb){
- if(!c.alive||matchMode!=='custom'||!customRun?.survival)return;
- const w=svWeather(),wet=['rain','storm','snow','blizzard'].includes(w);
- const {rhi,hi,project,heightAt,B}=d,span=hi-rhi;if(span<2)return;
- const half=Math.min(B*.83,rb*1.12),p=(x,y)=>project(x,y,heightAt(x)+.25);
- const period={rain:2.1,storm:1.05,snow:2.8,blizzard:1.35}[w]||2;
- const t=wet?(clock/period)%1:0,sweep=t<.78?(.5-.5*Math.cos(t/.78*TAU)):0;
- for(const baseY of [-half*.65,half*.18]){
-  const x=hi-.35,y=baseY,angle=-.10+sweep*1.30;
-  const len=Math.min(half*.75,span*.94),ux=-Math.sin(angle),uy=Math.cos(angle);
-  const ax=x+ux*len*.68,ay=y+uy*len*.68;
-  const bladeStart=[ax-ux*len*.34,ay-uy*len*.34],bladeEnd=[ax+ux*len*.40,ay+uy*len*.40];
-  g.save();g.lineCap='round';g.beginPath();[[rhi,-half],[hi+.9,-half],[hi+.9,half],[rhi,half]].forEach(([x,y],i)=>i?g.lineTo(...p(x,y)):g.moveTo(...p(x,y)));g.closePath();g.clip();
-  const base=p(x,y),arm=p(ax,ay);
-  g.strokeStyle='#151c20';g.lineWidth=.85;g.beginPath();g.moveTo(...base);g.lineTo(...arm);g.stroke();
-  g.lineWidth=1.15;g.strokeStyle='#11191e';g.beginPath();g.moveTo(...p(...bladeStart));g.lineTo(...p(...bladeEnd));g.stroke();
-  g.strokeStyle='#73848a';g.lineWidth=.4;g.beginPath();g.moveTo(...p(...bladeStart));g.lineTo(...p(...bladeEnd));g.stroke();g.restore();
-  const b=p(x,y);g.fillStyle='#1a2429';g.beginPath();g.arc(...b,.78,0,TAU);g.fill();
+ if(!c.alive)return;
+ const w=matchMode==='custom'&&customRun?.survival?svWeather():'clear',period={rain:1.8,storm:.95,snow:2.4,blizzard:1.1}[w];
+ const {rhi,hi,project,heightAt,B}=d,span=hi-rhi;if(span<.65)return;
+ const half=Math.min(B*.83,rb*1.21),p=(x,y)=>project(x,y,heightAt(x)+.32);
+ const t=period?(clock/period)%1:0,phase=t<.90?(.5-.5*Math.cos(t/.90*TAU)):0;
+ const {ux,uy,radius}=iaWiperPose(span,half,phase);
+ const line=(a,b,color,width)=>{g.beginPath();g.moveTo(...a);g.lineTo(...b);g.strokeStyle=color;g.lineWidth=width;g.stroke();};
+ g.save();g.lineCap='round';g.lineJoin='round';
+ g.beginPath();[[rhi,-half],[hi+.8,-half],[hi+.8,half],[rhi,half]].forEach(([x,y],i)=>i?g.lineTo(...p(x,y)):g.moveTo(...p(x,y)));g.closePath();g.clip();
+ for(const y of [-half*.81,half*.12]){
+  const x=hi-.22,base=p(x,y),tip=z=>p(x+ux*radius*z,y+uy*radius*z);
+  // Lever and rubber blade are collinear, never a rotating T.
+  line(base,tip(.76),'#111b20',2.1);line(base,tip(.76),'#819399',.85);
+  line(tip(.30),tip(1),'#0b1419',2.65);line(tip(.30),tip(1),'#9caeaf',.72);
+  g.fillStyle='#bfccca';g.beginPath();g.arc(...base,1.25,0,TAU);g.fill();
+  g.fillStyle='#24343c';g.beginPath();g.arc(...base,.72,0,TAU);g.fill();
  }
+ g.restore();
 }

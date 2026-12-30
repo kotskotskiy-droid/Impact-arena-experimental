@@ -25,7 +25,7 @@ function drawTruckWheel(g,x,y,len=13,w=6){g.fillStyle='#11171a';g.fillRect(x-len
 function truckBox(g,x,y,w,h,rad,fill,stroke='#1b2228'){g.beginPath();g.roundRect(x,y,w,h,rad);g.fillStyle=fill;g.fill();if(stroke){g.lineWidth=.9;g.strokeStyle=stroke;g.stroke();}}
 function drawHighwayTruck(g,t){
  const v=t.trailer;if(!v)return;const L=v.spec.length/2,B=v.spec.width/2;
- g.save();g.translate(v.x,v.y);g.rotate(v.a);
+ g.save();g.globalAlpha=1;g.globalCompositeOperation='source-over';g.translate(v.x,v.y);g.rotate(v.a);
  if(!iaSolarMaskReady)truckBox(g,-L+3,-B+4,L*2,B*2,4,'#10161b75',null);
  for(let x of [-L+16,-L+30,-L+44])for(let side of [-1,1])drawTruckWheel(g,x,side*(B-2),13,8);
  if(t.trailerType==='tank'){
@@ -43,6 +43,7 @@ function drawHighwayTruck(g,t){
  g.fillStyle='#d9dce0';g.fillRect(-L-1,-5,2,10);if(v.marks?.length)drawDamage(g,v.marks);
  g.restore();
  iaDrawTruckCab(g,t);
+ if(t.traffic||t.tanker||t.truck)iaTruckMarkers(g,t,false);
 }
 
 function collideHighwayPlayer(p,other){
@@ -158,7 +159,7 @@ const iaTruckPhotos=iaTruckPhotoData.map(s=>{if(typeof Image!=='function')return
 function iaTruckTexture(g,index,x,y,w,h,alpha=.72){const im=iaTruckPhotos[index];if(!im?.complete||!im.naturalWidth)return;g.save();g.globalAlpha*=alpha;g.drawImage(im,x,y,w,h);g.restore();}
 function iaDrawTruckCab(g,t){
  const C=t.spec.length/2,D=t.spec.width/2,hood=t.cabType==='hood',ken=hood&&(t.iaTruckStyle==='kenworth'||(t.id??0)%2===1),nose=C-1,back=-C+3,frontAxle=hood?C-15:C-23,rearAxle=-C+13,cabFront=hood?C-(ken?40:35):C-3,cabBack=hood?-C*.30:-C*.02,sleeperBack=cabBack-15;
- g.save();g.translate(t.x,t.y);g.rotate(t.a);
+ g.save();g.globalAlpha=1;g.globalCompositeOperation='source-over';g.translate(t.x,t.y);g.rotate(t.a);
  if(!iaSolarMaskReady)truckBox(g,back+3,-D+5,C*2-5,D*2,3,'#0b10175c',null);
  // Separate chassis, dual drive wheels and fifth-wheel.
  for(const y of [-7,7])truckBox(g,back,y-2,C*2-4,4,1,'#30373a');
@@ -188,4 +189,35 @@ function iaParkedTruckParts(o){
  const cabover=o.type.startsWith('cabover'),r=MAP_OBJECTS[o.type][1],len=cabover?100:132,tl=2*r-len-3,a=(o.rot||0)*Math.PI/180,co=Math.cos(a),si=Math.sin(a),cx=o.x+(r-len/2)*co,cy=o.y+(r-len/2)*si;
  const h=cx-Math.cos(a)*(len/2+3),k=cy-Math.sin(a)*(len/2+3),seed=((Math.floor(o.x*3+o.y*7)%7)+7)%7,ta=a+([0,0,0,-.10,.12,-.17,.18][seed]||0),v={x:h-Math.cos(ta)*tl/2,y:k-Math.sin(ta)*tl/2,a:ta,spec:{length:tl,width:51},color:'#c3c6be'};
  return {x:cx,y:cy,a,spec:{length:len,width:50},id:seed,iaTruckStyle:seed%2?'kenworth':'peterbilt',cabType:cabover?'cabover':'hood',trailerType:o.type.endsWith('Tank')?'tank':'box',color:cabover?'#8c5850':'#597b8a',trailer:v,alive:true};
+}
+
+// Amber running lights use actual articulated part coordinates, not the cab's transform.
+function iaTruckMarkerPoints(t){
+ const out=[],add=(p,x,y)=>{const co=Math.cos(p.a),si=Math.sin(p.a);out.push([p.x+x*co-y*si,p.y+x*si+y*co]);};
+ const C=t.spec.length/2,D=t.spec.width/2,F=t.cabType==='hood'?C-35:C-3;
+ for(const y of [-D*.46,0,D*.46])add(t,F-13,y);
+ for(const side of [-1,1]){for(const x of [F-4,-C*.28,-C+12])add(t,x,side*(D-2));const v=t.trailer;if(v){const L=v.spec.length/2,B=v.spec.width/2,count=Math.max(3,Math.round(v.spec.length/42));for(let i=0;i<count;i++)add(v,-L+10+(2*L-20)*i/(count-1),side*(B-2));}}
+ return out;
+}
+function iaTruckMarkers(g,t,night){
+ if(!t.alive||t.lightsOff||t.tankerEscaped)return;
+ g.save();g.globalAlpha=1;g.globalCompositeOperation='source-over';
+ for(const [x,y] of iaTruckMarkerPoints(t)){
+  if(night&&(!v34DiskMayTouchView(x,y,8)||!v34Clear(player.x,player.y,x,y,player,t)))continue;
+  if(night){g.globalCompositeOperation='screen';sv32Pool(g,x,y,6,.64,'#ffad31');g.globalCompositeOperation='source-over';}
+  g.fillStyle=night?'#ffe6a1':'#eba93e';g.beginPath();g.arc(x,y,night?1.65:1.35,0,TAU);g.fill();
+ }
+ g.restore();
+}
+const iaTruckVisCache=new WeakMap();
+function iaTruckVisible(t){const old=iaTruckVisCache.get(t);if(old&&old.clock===clock&&old.map===customRun?.map)return old.value;const value=iaTruckVisibleCheck(t);iaTruckVisCache.set(t,{clock,map:customRun?.map,value});return value;}
+function iaTruckVisibleCheck(t){
+ if(t===player)return true;if(t.tankerEscaped||t.sv32Gone)return false;
+ const span=Math.hypot(view.w,view.h)/view.s*.75;
+ for(const p of [t,t.trailer]){if(!p)continue;const L=p.spec.length/2,B=p.spec.width/2,co=Math.cos(p.a),si=Math.sin(p.a);
+  if(Math.hypot(p.x-view.cx,p.y-view.cy)>span+L+B)continue;
+  const steps=Math.max(2,Math.ceil(2*L/44));
+  for(let i=0;i<=steps;i++){const u=-L+2+Math.max(0,2*L-4)*i/steps;for(const v of [-B+2,0,B-2]){const x=p.x+u*co-v*si,y=p.y+u*si+v*co;if(v34Clear(player.x,player.y,x,y,player,t)&&(!t.lightsOff&&t.alive||sv32LightAt(x,y,player,t)))return true;}}
+ }
+ return false;
 }

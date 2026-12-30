@@ -12,7 +12,7 @@ function sv32BeamTexture(angle,color='#ffffff'){
 function sv32Emitters(c){
  const a=SV32_ARC[c.equipment?.headlights?.id||'beamStock']||.4,out=[],reach=svLampReach(c)*(c.equipment?.headlights?.id==='beamPoint'?1.24:c.equipment?.headlights?.id==='beamWide'?.85:1),co=Math.cos(c.a),si=Math.sin(c.a);
  function lamp(x,y,dir,r,arc,color,alpha=1){out.push({x:c.x+x*co-y*si,y:c.y+x*si+y*co,a:c.a+dir,r,arc,color,alpha,owner:c});}
- if(c.tanker){
+ if(c.tanker||c.truck){
   if(c.tankerEscaped)return out;
   // Truck art: cab front +92, lamp centres y +/-13. No pickup roof bar.
   for(const side of [-1,1]){
@@ -76,15 +76,15 @@ function sv32Pool(g,x,y,r,alpha,color='#000000'){
  g.fillStyle=iaPoolGradient(g,x,y,r,color,a,b);g.fillRect(x-r,y-r,r*2,r*2);
 }
 function sv32FlareRad(f){return f.age<4?0:f.age<19?Math.max(30,150-(f.age-4)*8)*SV32_M:f.age<24?15*SV32_M:0;}
-function sv32LightAt(x,y,c){
+function sv32LightAt(x,y,c,target=c){
  const darkness=v33Darkness();if(darkness<.03)return true;
  const wv=sv29WeatherVision();
  if(c){const ambient=(20+(1-darkness)**1.5*(c===player?Math.hypot(view.w,view.h)/view.s:490))*wv,dx=c.x-x,dy=c.y-y;if(dx*dx+dy*dy<ambient*ambient)return true;}
  const flares=customRun.sv32Flares;
- if(flares)for(let i=0;i<flares.length;i++){const f=flares[i],fr=sv32FlareRad(f);if(fr<=0)continue;const dx=x-f.x,dy=y-f.y;if(dx*dx+dy*dy<fr*fr&&!svRayBlocked(f.x,f.y,x,y,false))return true;}
+ if(flares)for(let i=0;i<flares.length;i++){const f=flares[i],fr=sv32FlareRad(f);if(fr<=0)continue;const dx=x-f.x,dy=y-f.y;if(dx*dx+dy*dy<fr*fr&&iaFlareLitAt(f,x,y,target))return true;}
  if(customRun?.root===SURV_RANGE&&customRun.map.objects.some(o=>o.type==='streetlamp'&&Math.hypot(x-o.x,y-o.y)<170))return true;
  const lights=sv32Lights();
- for(let i=0;i<lights.length;i++){const l=lights[i],dx=x-l.x,dy=y-l.y,maxR=l.r*.94;if(dx*dx+dy*dy>=maxR*maxR)continue;if(Math.abs(angleDiff(Math.atan2(dy,dx),l.a))<l.arc&&v34Clear(l.x,l.y,x,y,l.owner,c))return true;}
+ for(let i=0;i<lights.length;i++){const l=lights[i],dx=x-l.x,dy=y-l.y,maxR=l.r*.94;if(dx*dx+dy*dy>=maxR*maxR)continue;if(Math.abs(angleDiff(Math.atan2(dy,dx),l.a))<l.arc&&v34Clear(l.x,l.y,x,y,l.owner,target))return true;}
  return false;
 }
 function sv32Sight(c,x,y,lightRequired=true){
@@ -200,9 +200,14 @@ function sv32Fear(c,dt){
 }
 function sv32FireFlare(c,target,angle,x,y){
  if(target){const q=survSegment(c,x,y,angle,190);if(q.hit){q.hit.burn=10;q.hit.burnSource=c;q.hit.flameUntil=clock+.2;spark(q.x,q.y,12,'#ff9b43',77);}survFx.push({type:'muzzle',x,y,a:angle,life:.15,max:.15,big:true,owner:c});return;}
- const f={x:c.x,y:c.y,age:0,called:false,color:svPick(['#ff4b3b','#ffd78b','#96e7ff','#8aff9e','#e9b3ff'])};(customRun.sv32Flares??=[]).push(f);notify('СИГНАЛЬНАЯ РАКЕТА · 4 С');
+ const f={x:Number.isFinite(x)?x:c.x,y:Number.isFinite(y)?y:c.y,vx0:c.vx||0,vy0:c.vy||0,age:0,called:false,color:svPick(['#ff4b3b','#ffd78b','#96e7ff','#8aff9e','#e9b3ff'])};(customRun.sv32Flares??=[]).push(f);notify('СИГНАЛЬНАЯ РАКЕТА · 4 С');
 }
-function sv32FlaresTick(r,dt){for(const f of r.sv32Flares||[]){f.age+=dt;if(!f.called&&f.age>=.3){f.called=true;for(const c of cars)if(c!==player&&c.alive&&c.faction&&c.faction!=='wander'&&iaGameRand()<.90)c.v33Flare=f;if(f.color==='#ff4b3b')r.v33RedFlare=true;}}if(!iaOptAllocs||!r.sv32Flares||r.sv32Flares.some(f=>!(f.age<24)))r.sv32Flares=(r.sv32Flares||[]).filter(f=>f.age<24);}
+function iaAdvanceFlare(f,dt){
+ const a=Math.max(0,f.age),b=Math.min(4,a+dt),k=Math.LN2/.3;
+ if(b>a){const flat=Math.max(0,Math.min(b,.4)-Math.min(a,.4)),tail=b>.4?(Math.exp(-k*Math.max(0,a-.4))-Math.exp(-k*(b-.4)))/k:0;f.x+=(f.vx0||0)*(flat+tail);f.y+=(f.vy0||0)*(flat+tail);}
+ f.age+=dt;
+}
+function sv32FlaresTick(r,dt){for(const f of r.sv32Flares||[]){iaAdvanceFlare(f,dt);if(!f.called&&f.age>=.3){f.called=true;for(const c of cars)if(c!==player&&c.alive&&c.faction&&c.faction!=='wander'&&iaGameRand()<.90)c.v33Flare=f;if(f.color==='#ff4b3b')r.v33RedFlare=true;}}if(!iaOptAllocs||!r.sv32Flares||r.sv32Flares.some(f=>!(f.age<24)))r.sv32Flares=(r.sv32Flares||[]).filter(f=>f.age<24);}
 function sv32Rev(c,cc,dt){const speed=Math.hypot(c.vx,c.vy),gas=cc.gas>.75,hold=cc.handbrake>.5,brake=cc.brake>.7;
  if(speed<19&&gas&&hold){c.sv32Clutch=Math.min(1,(c.sv32Clutch||0)+dt*1.5);c.sv32Revving=true;}else if(c.sv32Revving){if(gas&&(c.sv32Clutch||0)>.22){c.launchPhase=.30;c.sv32Dump=1.1;c.sv32RevUntil=clock+4;c.sv32RevNoise=.20;c.sv32RevBrut=5;}c.sv32Revving=false;c.sv32Clutch=0;}
  if(speed<22&&gas&&brake){if(!c.sv32Burning){c.sv32RevUntil=clock+5;c.sv32RevNoise=.25;c.sv32RevBrut=10;c.sv32Burning=true;}c.sv32Burnout=true;}else{c.sv32Burning=false;c.sv32Burnout=false;}
