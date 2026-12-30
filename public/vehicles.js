@@ -27,7 +27,7 @@ model('suv','suv','Chevrolet Tahoe ’90','tahoe','tahoe',100,48,1.48,1.36,257,3
 model('prado','suv','Land Cruiser Prado J90','prado','hilux',91,45,1.35,1.29,265,349,2.56,1.38,.56,.60);
 model('discovery','suv','Land Rover Discovery','discovery','hilux',93,46,1.43,1.34,251,323,2.4,1.55,.54,.58);
 model('pickup','pickup','Toyota Hilux','hilux','hilux',103,44,1.39,1.25,270,350,2.5,1.29,.56,.62);
-model('f250','pickup','Ford F-250 ’85','f250','tahoe',122,48,1.76,1.46,245,340,2.18,1.50,.56,.65);
+model('f250','pickup','Ford F-250 ’92','f250','tahoe',122,48,1.76,1.46,245,340,2.18,1.50,.56,.65);
 model('granada','pickup','Ford Granada Pickup','granada','e30',97,40,1.15,1.05,284,364,2.69,.96,.54,.62);
 model('van','van','Ford Econoline E100','econoline','tahoe',103,47,1.45,1.32,249,330,2.34,1.57,.54,.62);
 model('vanette','van','Nissan Vanette','vanette','hilux',83,39,1.17,1.03,251,325,2.79,1.49,.56,.60);
@@ -68,6 +68,7 @@ function bodyContour(g,spec,marks){
  g.closePath();
 }
 function paintVehicle(g,spec,color,hp=100,alive=true,flash=false,boosting=false,shadow=true,marks=[],bodyOnly=false){
+ if(spec.shape==='f250'&&typeof iaF250Paint==='function'){iaF250Paint(g,spec,color,hp,alive,flash,shadow,marks,bodyOnly);return;}
  if(spec.shape==='hilux'&&typeof iaHiluxPaint==='function'){iaHiluxPaint(g,spec,color,hp,alive,flash,shadow,marks,bodyOnly);return;}
  if(spec.shape==='stagea'&&typeof iaStageaPaint==='function'){iaStageaPaint(g,spec,color,hp,alive,flash,shadow,marks,bodyOnly);return;}
  if(spec.shape==='180sx'&&typeof ia180sxPaint==='function'){ia180sxPaint(g,spec,color,hp,alive,flash,shadow,marks,bodyOnly);return;}
