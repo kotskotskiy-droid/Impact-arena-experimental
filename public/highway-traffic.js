@@ -15,8 +15,9 @@ function updateHighwayTrailer(t,dt){
  // no-lateral-slip axle constraint. The pin stays exactly attached.
  const hx=v.hitchX??(v.x+Math.cos(v.a)*L),hy=v.hitchY??(v.y+Math.sin(v.a)*L);
  const hvx=(x-hx)/Math.max(dt,.001),hvy=(y-hy)/Math.max(dt,.001);
- const rate=(-Math.sin(v.a)*hvx+Math.cos(v.a)*hvy)/axle,limit=t===player?1.16:.56;
- v.a+=clamp(rate,-1.8,1.8)*dt;v.a=t.a+clamp(angleDiff(v.a,t.a),-limit,limit);
+ const grip=t.tanker?.8:1, rate=(-Math.sin(v.a)*hvx+Math.cos(v.a)*hvy)/axle*grip,limit=t===player?1.16:t.tanker?.66:.56;
+ const wag=t.tanker&&!t.tankerStopped?(t.iaTankerAI?.wag||0):0;
+ v.a+=clamp(rate+(wag?angleDiff(t.a+wag,v.a)*2.8:0),-1.8,1.8)*dt;v.a=t.a+clamp(angleDiff(v.a,t.a),-limit,limit);
  v.x=x-Math.cos(v.a)*L;v.y=y-Math.sin(v.a)*L;v.hitchX=x;v.hitchY=y;
  v.vx=(v.x-px)/Math.max(dt,.001);v.vy=(v.y-py)/Math.max(dt,.001);v.yawRate=angleDiff(v.a,prevA)/Math.max(dt,.001);v.cool=Math.max(0,v.cool-dt);
  if(t===player){const articulation=Math.abs(angleDiff(t.a,v.a)),drag=Math.exp(-dt*(.012+articulation*articulation*.68));t.vx*=drag;t.vy*=drag;if(articulation>.95){t.yawRate*=Math.exp(-dt*2.5);}}

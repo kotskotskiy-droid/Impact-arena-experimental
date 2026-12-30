@@ -224,7 +224,7 @@ function v34Beam(g,l,mask=false,surfaceOnly=false){
  if(!mask)g.globalCompositeOperation=l.color==='#ff2724'?'source-over':'screen';
  const w=Math.tan(l.arc)*l.r*2;g.translate(0,-w/2);g.drawImage(l.search?sv712SearchTexture(mask?'#000000':l.color):sv32BeamTexture(l.arc,mask?'#000000':l.color,l.profile),0,0,l.r,w);g.restore();
 }
-function iaPlayerHeadlight(l){return l.owner===player&&l.kind==='head';}
+function iaPlayerHeadlight(l){return l.owner===player&&(l.kind==='head'||l.owl);}
 function v34GroundLights(g){
  const span=Math.hypot(view.w,view.h)/view.s*.65,lights=sv32Lights(),visible=l=>Math.hypot(l.x-view.cx,l.y-view.cy)<span+l.r&&v34DiskMayTouchView(l.x,l.y,l.r*1.05);
  g.save();v34BeginPass();try{
@@ -571,7 +571,7 @@ function v34TankerTick(m,dt){
  if(m.v34TankerEscaped)return;
  let remote=m.v34TankerRemote,c=remote?.car||cars.find(v=>v.tanker);
  if(!c)return;if(c.tankerStopped){if(!c.iaCoast&&!c.iaCoastDone)iaFinishTankerCoast(c);return;}if(!c.alive){sv25StopTanker(c);return;}
- if(remote){remote.y-=remote.speed*dt;const y=remote.y+m.v34Offset,x=v34HighwayCenter(m,y);
+ if(remote){remote.speed=Math.min(iaTankerSpeedLimit(c),remote.speed+dt*(remote.speed*SPEED_KMH>=80&&remote.speed*SPEED_KMH<92?24*1.05:24));remote.y-=remote.speed*dt;const y=remote.y+m.v34Offset,x=v34HighwayCenter(m,y);
   if(player.y>y&&Math.hypot(player.x-x,player.y-y)>=V34_TANKER_ESCAPE){v34TankerEscape(m,c);return;}
   // Restore the same truck with its damage and driver health as the road window catches up.
   if(y>650&&y<H-200){const a=Math.atan2(-100,v34HighwayCenter(m,y-100)-x);Object.assign(c,{x,y,a,vx:Math.cos(a)*remote.speed,vy:Math.sin(a)*remote.speed});c.spawn={x,y,a};iaTankerAlign(c);cars.push(c);m.v34TankerRemote=null;}
@@ -594,7 +594,7 @@ function v34Num(n){return Number(n.toFixed(2)).toLocaleString('ru-RU',{maximumFr
 function v34Info(item){const d=survDef(item);if(!d)return;const overlay=document.createElement('div');overlay.id='v34ItemInfo';overlay.className='v34-item-overlay';overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');const box=svNode('section','v34-item-box','',overlay);const head=svNode('div','v34-item-head','',box);svNode('h3','',d.name,head);const close=svNode('button','','×',head);close.setAttribute('aria-label','Закрыть');close.onclick=()=>overlay.remove();const image=svNode('canvas','','',box);image.width=112;image.height=82;image.getContext('2d').drawImage(svIcon(item.id),0,0);svNode('p','',String(d.desc||'').replace(/Брут(?!альность)/g,'Брутальность'),box);
  const stats=svNode('dl','','',box),line=(label,val)=>{svNode('dt','',label,stats);svNode('dd','',typeof val==='number'?v34Num(val):String(val),stats);};
  if(d.slots.length)line('Слоты',d.slots.map(s=>SURV_SLOTS[s]||s).join(', '));if(d.rackSlots)line('Дополнительные ячейки',d.rackSlots);if(d.id==='searchlight')line('Луч','Один, направленный');
- if(d.damage!=null)line('Базовый урон',v34Num(d.damage*.9*.96)+(d.pellets?' за дробину':'')+' HP');if(d.pellets)line('Дробин',d.pellets);if(d.range)line('Дальность',v34Num(d.range/SV32_M)+' м');if(d.delay)line('Интервал выстрелов',v34Num(d.delay)+' с');if(d.reload)line('Перезарядка',v34Num(d.reload)+' с'+(d.single?' / патрон':''));if(d.mag!=null)line('Боезапас',v34Num(item.ammo??d.mag)+' / '+d.mag);if(d.ammo)line('Боеприпасы',SURV_ITEMS[d.ammo]?.name||d.ammo);if(d.stack)line('В ячейке',v34Num(item.n??d.stack)+' / '+d.stack);if(d.dur)line('Прочность',v34Num(item.hp??d.dur)+' / '+d.dur);if(d.absorb!=null)line('Поглощение',v34Num(d.absorb*100)+'%');if(d.ram!=null)line('Бонус тарана',d.ram);if(d.charge&&d.cat!=='super')line('Заряд',v34Num(item.charge??d.charge)+' / '+d.charge);const brut=d.brut??({shotgun:5,sawn:20,pistol:1,rifle:6,sniper:10,smg:3,hardhead:2,rugbyhead:4,coffin:6,heaven:8,ironass:2,rugbyass:4,grave:6,hell:8,latch:2,private:4,hermit:6,lightbar:4,fogBar:6}[d.id]??(d.cat==='super'?7:null));if(brut!=null)line('Брутальность',(brut>=0?'+':'')+v34Num(brut));if(d.noise!=null)line('Слышимость',v34Num(d.noise*100)+'%');if(d.energy)line('Расход заряда',v34Num(d.energy)+'%');if(['lightbar','fogBar'].includes(d.id)){line('Дальность света','×2,35');line('Ширина лучей','Три расходящихся пучка');if(d.id==='fogBar')line('Дальность в тумане','×2,7');}if(d.steer)line('Выворот','+'+v34Num((d.steer-1)*100)+'%');
+ if(d.damage!=null)line('Базовый урон',v34Num(d.damage*.9*.96)+(d.pellets?' за дробину':'')+' HP');if(d.pellets)line('Дробин',d.pellets);if(d.range)line('Дальность',v34Num(d.range/SV32_M)+' м');if(d.delay)line('Интервал выстрелов',v34Num(d.delay)+' с');if(d.reload)line('Перезарядка',v34Num(d.reload)+' с'+(d.single?' / патрон':''));if(d.mag!=null)line('Боезапас',v34Num(item.ammo??d.mag)+' / '+d.mag);if(d.ammo)line('Боеприпасы',SURV_ITEMS[d.ammo]?.name||d.ammo);if(d.stack)line('В ячейке',v34Num(item.n??d.stack)+' / '+d.stack);if(d.dur)line('Прочность',v34Num(item.hp??d.dur)+' / '+d.dur);if(d.absorb!=null)line('Поглощение',v34Num(d.absorb*100)+'%');if(d.ram!=null)line('Бонус тарана',d.ram);if(d.charge&&d.cat!=='super')line('Заряд',v34Num(item.charge??d.charge)+' / '+d.charge);const brut=d.brut??({shotgun:5,sawn:20,pistol:1,rifle:6,sniper:10,smg:3,hardhead:2,rugbyhead:4,coffin:6,heaven:8,ironass:2,rugbyass:4,grave:6,hell:8,latch:2,private:4,hermit:6,lightbar:4,fogBar:6}[d.id]??(d.cat==='super'?7:null));if(brut!=null)line('Брутальность',(brut>=0?'+':'')+v34Num(brut));if(d.noise!=null)line('Слышимость',v34Num(d.noise*100)+'%');if(d.energy)line('Расход заряда',v34Num(d.energy)+'%');if(['lightbar','fogBar','owlBar'].includes(d.id)){line('Дальность света','×2,35');line('Ширина лучей','Три расходящихся пучка');if(d.id==='fogBar')line('Дальность в тумане','×2,7');}if(d.steer)line('Выворот','+'+v34Num((d.steer-1)*100)+'%');
  overlay.onclick=e=>{if(e.target===overlay)overlay.remove();};customService.append(overlay);close.focus();}
 function v34QuickLoot(){const ref=svSelected,item=ref&&svResolve(ref),c=svCurrent();if(ref?.kind!=='loot'||!item)return;if(item.id==='roofRack'){svMessage('Установи Путишественник на крышу');return;}const d=survDef(item);if(d?.stack){for(let i=0;i<c.cargo.length;i++){const cur=c.cargo[i];if(cur?.id===item.id&&cur.n<d.stack){svMove(ref,{kind:'cargo',index:i});if(!svResolve(ref))break;}}}if(svResolve(ref)){const i=c.cargo.indexOf(null);if(i>=0)svMove(ref,{kind:'cargo',index:i});else{svMessage('Багажник заполнен');return;}}svSelected=null;svRender();}
 // Perf7.11: real-size service courts and dry territory.
@@ -846,29 +846,42 @@ function iaFacilitySources(){
 }
 function iaFacilityInClip(f,x,y){if(!f.clip)return true;const {o,w,h}=f.clip,a=(o.rot||0)*Math.PI/180,dx=x-o.x,dy=y-o.y;return Math.abs(dx*Math.cos(a)+dy*Math.sin(a))<w&&Math.abs(-dx*Math.sin(a)+dy*Math.cos(a))<h;}
 function iaFacilityLitAt(x,y,target){return iaFacilitySources().some(f=>Math.hypot(x-f.x,y-f.y)<f.iaRadius&&iaFacilityInClip(f,x,y)&&iaFlareLitAt(f,x,y,target));}
+function iaGarageSpill(g,o,b,mask){
+ g.save();g.translate(o.x,o.y);g.rotate((o.rot||0)*Math.PI/180);
+ const edge=b.h+(b.private?0:37),doors=b.big?[-b.w*2/3,0]:[0],doorW=b.big?25:b.w*.65;
+ g.globalCompositeOperation=mask?'destination-out':'screen';
+ for(const x of doors){g.save();g.beginPath();g.rect(x-150,edge-2,300,110);g.clip();g.translate(x,edge-9);g.scale(doorW*1.7/100,1);
+  const grad=g.createRadialGradient(0,0,0,0,0,100);grad.addColorStop(0,mask?'rgba(0,0,0,.82)':'rgba(221,240,255,.21)');grad.addColorStop(.38,mask?'rgba(0,0,0,.45)':'rgba(221,240,255,.11)');grad.addColorStop(1,'rgba(0,0,0,0)');
+  g.fillStyle=grad;g.fillRect(-100,0,200,100);g.restore();
+ }g.restore();
+}
 function iaStreetLamps(g,mask){
  const garageEntrances=new Set();
  for(const f of iaFacilitySources()){
-  if(!v34DiskMayTouchView(f.x,f.y,f.iaRadius))continue;
-  if(f.clip){const {o,w,h}=f.clip,b=sv25Shape(o),a=(o.rot||0)*Math.PI/180;
-   // Outside, the opaque roof cannot be lit by a lamp beneath it. Show only the open doorway.
-   if(!sv25Inside(o,player)){
-    if(garageEntrances.has(o))continue;garageEntrances.add(o);
-    g.save();g.translate(o.x,o.y);g.rotate(a);
-    const edge=b.h+(b.private?0:37),doors=b.big?[-b.w*2/3,0]:[0],doorW=b.big?25:b.w*.65;
-    g.globalCompositeOperation=mask?'destination-out':'screen';g.fillStyle=mask?'rgba(0,0,0,.76)':'rgba(221,240,255,.12)';
-    for(const x of doors)g.fillRect(x-doorW,edge-3,doorW*2,2.5);
-    g.restore();continue;
-   }
+  if(!v34DiskMayTouchView(f.x,f.y,f.iaRadius+105))continue;
+  const o=f.iaOwner,b=sv25Shape(o),a=(o.rot||0)*Math.PI/180;
+  if(f.clip){const {w,h}=f.clip;
+   if(!garageEntrances.has(o)){garageEntrances.add(o);iaGarageSpill(g,o,b,mask);}
+   if(!sv25Inside(o,player))continue;
    g.save();g.translate(o.x,o.y);g.rotate(a);g.beginPath();g.rect(-w,-h,2*w,2*h);g.clip();g.rotate(-a);g.translate(-o.x,-o.y);iaFlarePool(g,f,mask);
    if(!mask){g.globalCompositeOperation='screen';g.save();g.translate(f.x,f.y);g.rotate(a);g.fillStyle='#e6f3ff60';g.fillRect(-8,-1.6,16,3.2);g.restore();}
    g.restore();
+  }else if(b?.kind==='fuel'&&!sv25Inside(o,player)){
+   // The opaque canopy is not a screen for the lamps underneath.
+   g.save();g.translate(o.x,o.y);g.rotate(a);g.beginPath();g.rect(-b.w-500,-b.h-500,2*b.w+1000,2*b.h+1000);g.rect(-b.w,-b.h,b.w*2,b.h*2);g.clip('evenodd');g.rotate(-a);g.translate(-o.x,-o.y);iaFlarePool(g,f,mask);g.restore();
   }else iaFlarePool(g,f,mask);
  }
 }
-
-
-
+let iaOwlMask=null;
+function iaOwlFog(g,paint){
+ if(!svBarOn(player)||svBarItem(player)?.id!=='owlBar'){paint(g);return;}
+ const lights=sv32Lights().filter(l=>l.owner===player&&l.owl);if(!lights.length){paint(g);return;}
+ const scale=Math.min(1,850/view.w,650/view.h),w=Math.ceil(view.w*scale),h=Math.ceil(view.h*scale);
+ const cv=iaOwlMask??(iaOwlMask=document.createElement('canvas'));if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;}
+ const q=cv.getContext('2d');q.setTransform(scale,0,0,scale,0,0);q.clearRect(0,0,view.w,view.h);paint(q);
+ q.save();svWorldTransform(q);q.globalCompositeOperation='destination-out';
+ for(const l of lights)v34Beam(q,{...l,alpha:.38},true);q.restore();g.drawImage(cv,0,0,view.w,view.h);
+}
 // Path around the inflated oriented vehicle rectangle to the driver's door.
 function iaBoardCar(p,c,dt){
  const L=c.spec.length/2+8,B=c.spec.width/2+8,co=Math.cos(c.a),si=Math.sin(c.a),local=(x,y)=>({x:(x-c.x)*co+(y-c.y)*si,y:-(x-c.x)*si+(y-c.y)*co}),world=(x,y)=>({x:c.x+x*co-y*si,y:c.y+x*si+y*co});

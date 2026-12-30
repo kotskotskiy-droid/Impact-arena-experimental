@@ -110,10 +110,10 @@ function sv25TestTank(){const r=customRun;if(r.root!==SURV_RANGE)return;const ol
 function sv25Enter(m,saved){if(saved)return;
  if(m.bossSpawn){const p=m.bossSpawn,c=makeCar(90,p.x,p.y,0,'pickup');c.bossTank=true;c.spec={...c.spec,model:'Танк',length:136,width:68,mass:22000,armor:1};c.hp=c.maxHp=99;c.color='#626d47';c.turretA=0;c.nextTankShot=clock+5;c.lightsOff=true;survEquip(c);c.spec={...c.spec,length:136,width:68,mass:22000,armor:1};cars.push(c);shake=16;notify('ЗЕМЛЯ ДРОЖИТ · ТАНК');}
  if(m.storyPeople){const group=cars.filter(c=>c.zoneId==='story-scav');group.forEach((c,i)=>{c.storyParked=true;c.lightsOff=true;const h=c.zone.home,a=i*TAU/4; m.storyPeople.push({x:h.x+Math.cos(a)*50,y:h.y+Math.sin(a)*35,car:c.id,hp:14,a,dead:false,inCar:false});});}
- if(m.tankerEvent){const y=m.spawn.y-400,x=svHighwayCenter(m,y),a=Math.atan2(-100,svHighwayCenter(m,y-100)-x),c=makeCar(91,x,y,a,'pickup');c.tanker=true;
+ if(m.tankerEvent){const y=player.y-100*SV32_M,x=svHighwayCenter(m,y),a=Math.atan2(-100,svHighwayCenter(m,y-100)-x),c=makeCar(91,x,y,a,'pickup');c.tanker=true;
   // Mass throughout vehicleStep is in tonnes. Use a loaded truck drivetrain, not a 12,000-tonne pickup.
-  c.spec={...c.spec,model:'Цистерна',length:100,width:52,mass:6,armor:2,engine:'truck',drive:'RWD',accel:500,torqueFactor:1.45,height:1.6,wheelbase:.66};c.cabType='cabover';c.trailerType='tank';c.color='#9babae';iaTankerTrailer(c);c.hp=100;c.driverHP=30;c.lightsOff=false;c.maxHp=100;c.barDetached=true;
-  const speed=125;c.vx=Math.cos(a)*speed;c.vy=Math.sin(a)*speed;cars.push(c);notify('ЦИСТЕРНА · ОСТАНОВИ ВОДИТЕЛЯ');}
+  c.spec={...c.spec,model:'Цистерна',length:100,width:52,mass:6,armor:2,engine:'truck',drive:'RWD',accel:500,speed:350,boost:350,torqueFactor:1.45,height:1.6,wheelbase:.66};c.cabType='cabover';c.trailerType='tank';c.color='#9babae';iaTankerTrailer(c);c.hp=100;c.driverHP=30;c.lightsOff=false;c.maxHp=100;c.barDetached=true;
+  const speed=125;c.vx=Math.cos(a)*speed;c.vy=Math.sin(a)*speed;iaTankerAlign(c);cars.push(c);notify('ЦИСТЕРНА · ОСТАНОВИ ВОДИТЕЛЯ');}
 }
 function sv25BossHide(c,dt){const boss=cars.find(v=>v.bossTank&&v.alive);if(!boss||c===boss||!c.faction)return false;const a=Math.atan2(c.y-boss.y,c.x-boss.x),d=Math.hypot(c.x-boss.x,c.y-boss.y);c.alert=false;c.lightsOff=true;c.hideControl=d>500&&svRayBlocked(boss.x,boss.y,c.x,c.y)?{gas:0,brake:.4,steer:0}:botSteer(c,clamp(c.x+Math.cos(a)*300,M+45,W-M-45),clamp(c.y+Math.sin(a)*300,M+45,H-M-45),dt,{speed:165,avoidCars:true});return true;}
 function sv25TankDrive(c,dt){const target=player,angle=Math.atan2(target.y-c.y,target.x-c.x),d=Math.hypot(target.x-c.x,target.y-c.y);c.a+=clamp(angleDiff(angle,c.a),-dt*.75,dt*.75);const speed=d<(coopSurvActive()?120:25)?0:35/SPEED_KMH;const targetV=Math.abs(angleDiff(angle,c.a))<.6?speed:0;c.sv821Drive=targetV;const n=lerp(Math.hypot(c.vx,c.vy),targetV,1-Math.exp(-dt*7));c.vx=Math.cos(c.a)*n;c.vy=Math.sin(c.a)*n;c.x+=c.vx*dt;c.y+=c.vy*dt;}
@@ -122,16 +122,34 @@ function sv25ShellTick(p,dt){const q=survSegment(p.c,p.x,p.y,p.a,p.v*dt);p.x=q.x
 function sv25Blast(x,y,owner){survFx.push({type:'flash',x,y,r:200,life:.26,max:.26});spark(x,y,55,'#ff9345',260);for(let i=0;i<10;i++)smoke(x+(-25+iaVfxRand()*50),y+(-25+iaVfxRand()*50));for(const c of cars){if(c===owner||!c.alive)continue;const d=Math.hypot(c.x-x,c.y-y)/12;if(d<=10)damage(c,60*(d<=5?1:1-(d-5)/5),owner,{x,y,weapon:true,tankBlast:true});if(d>=10&&d<=20)c.stunnedUntil=clock+1;}if(Math.hypot(player.x-x,player.y-y)<240)shake=9;}
 function sv25PropHit(o,n){if(!o||o.role!=='fuel'||o.destroyed)return;o.integrity=(o.integrity??100)-n;if(o.integrity<=0&&!o.explodeAt)o.explodeAt=clock+1.6;}
 function sv25HitPerson(p,n,runover=false){if(p.dead)return;p.hp-=n;if(p.hp<=0){p.dead=true;if(p.sv717Zombie){sv718Burst(p,runover);p.grab=null;return;}const c=cars.find(v=>v.id===p.car);if(c){c.alive=false;c.hp=0;}spark(p.x,p.y,3,'#c8946b',15);}}
+function iaTankerSpeedLimit(c){return (c.iaTankerAI?.passed?102:92)/SPEED_KMH;}
 function sv25TankerControl(c,dt){
  if(c.tankerStopped)return {gas:0,brake:0,steer:0};
  iaTruckWarnTick(c,player);
- const m=customRun.map;
- // Follow the continuous asphalt centreline with the normal tyre/collision physics.
- // Generic off-road route finding uses passenger-car clearance and can keep the long truck reversing.
- const speed=Math.hypot(c.vx,c.vy),look=clamp(110+speed*.55,110,245),y=Math.max(100,c.y-look),x=svHighwayCenter(m,y);
- const a=Math.atan2(y-c.y,x-c.x),err=angleDiff(a,c.a),u=c.vx*Math.cos(c.a)+c.vy*Math.sin(c.a);
- const target=lerp(220,85,clamp(Math.abs(err)/1.1,0,1));
- return {gas:clamp((target-u)/45,0,1),brake:u>target+10?clamp((u-target-10)/50,0,.65):0,steer:clamp(err*2.1-(c.yawRate||0)*.32,-.75,.75)};
+ const m=customRun.map,p=player,v=iaTankerTrailer(c),q=c.iaTankerAI??(c.iaTankerAI={offset:0,away:0}),lane=380/4;
+ const co=Math.cos(c.a),si=Math.sin(c.a),dx=p.x-c.x,dy=p.y-c.y,rel=angleDiff(p.a,c.a),u=dx*co+dy*si,lateral=-dx*si+dy*co;
+ const halfLong=(Math.abs(Math.cos(rel))*p.spec.length+Math.abs(Math.sin(rel))*p.spec.width)/2,halfSide=(Math.abs(Math.sin(rel))*p.spec.length+Math.abs(Math.cos(rel))*p.spec.width)/2;
+ const front=u+Math.cos(rel)*p.spec.length/2, gap=u-halfLong-c.spec.length/2, same=Math.cos(rel)>.5;
+ const danger=same&&gap>=-3&&gap<=3*SV32_M&&Math.abs(lateral)<halfSide+c.spec.width/2;
+ if(danger&&(p.brakeLights>.12||(p.rawThrottle??0)<.08)&&!q.danger){
+  const left=clamp(halfSide-lateral,0,halfSide*2),right=2*halfSide-left;
+  q.away=left<=right?-1:1;q.avoidUntil=clock+1.15;
+  if(!q.braked){q.braked=true;q.brakeUntil=clock+.1;}
+  q.danger=true;
+ }else if(!danger)q.danger=false;
+ const tx=(v.x-c.x)*co+(v.y-c.y)*si,angle=angleDiff(v.a,c.a),extent=Math.abs(Math.cos(angle))*v.spec.length/2;
+ const alongside=same&&front>=tx-extent&&front<=tx+extent&&Math.abs(lateral)<lane*2;
+ if(alongside&&!q.alongside){q.enterAt=clock;q.wagSide=lateral<0?-1:1;}
+ q.alongside=alongside;
+ const wag=alongside&&clock-(q.enterAt??clock)>.12,amp=Math.asin(Math.min(.95,lane*1.5/v.spec.length));
+ q.wag=wag? -q.wagSide*amp*(.5+.5*Math.sin((clock-q.enterAt)*5)):0;
+ if(same&&q.prevFront<c.spec.length/2&&front>=c.spec.length/2&&Math.abs(lateral)<lane*2)q.passed=true;
+ q.prevFront=front;
+ const wanted=clock<(q.avoidUntil||0)?q.away*lane*.75:wag? -q.wagSide*lane*.22:0;
+ q.offset=lerp(q.offset,wanted,1-Math.exp(-dt*4));
+ const speed=Math.hypot(c.vx,c.vy),look=clamp(110+speed*.55,110,245),y=Math.max(100,c.y-look),x=svHighwayCenter(m,y)+(-si)*q.offset;
+ const a=Math.atan2(y-c.y,x-c.x),err=angleDiff(a,c.a),forward=c.vx*co+c.vy*si,target=iaTankerSpeedLimit(c);
+ return {gas:clock<(q.brakeUntil||0)?0:clamp((target+16-forward)/35,0,1),brake:clock<(q.brakeUntil||0)?.65:0,steer:clamp(err*2.1-(c.yawRate||0)*.32,-.85,.85)};
 }
 function sv25TankerHit(c,p,q){if(c.tankerStopped||c.tankerEscaped)return;const local=sv25Local({x:c.x,y:c.y,rot:c.a*180/Math.PI},q.x,q.y);if(local.x>c.spec.length*.12&&local.x<c.spec.length*.53&&Math.abs(local.y)<c.spec.width*.54){c.driverHP-=p.damage;if(c.driverHP<=0)sv25StopTanker(c);}}
 function sv25StopTanker(c){
@@ -164,7 +182,7 @@ function iaTankerTrailer(c){
 }
 function iaTankerAlign(c){const v=iaTankerTrailer(c),dist=c.spec.length/2+3+v.spec.length/2;v.a=c.a;v.x=c.x-Math.cos(c.a)*dist;v.y=c.y-Math.sin(c.a)*dist;v.hitchX=undefined;v.hitchY=undefined;v.vx=c.vx;v.vy=c.vy;}
 function iaTankerPhysics(dt){
- for(const c of cars){if(!c.tanker||c.tankerEscaped)continue;const v=iaTankerTrailer(c);updateHighwayTrailer(c,dt);const px=v.x,py=v.y;
+ for(const c of cars){if(!c.tanker||c.tankerEscaped)continue;const v=iaTankerTrailer(c);if(!c.tankerStopped){const sp=Math.hypot(c.vx,c.vy),cap=iaTankerSpeedLimit(c);if(sp>cap){c.vx*=cap/sp;c.vy*=cap/sp;}}updateHighwayTrailer(c,dt);const px=v.x,py=v.y;
   for(const o of cars){if(o===c||o.tanker||o.spawnShield>0)continue;const ox=v.vx,oy=v.vy;collide(v,o);c.vx+=(v.vx-ox)*.22;c.vy+=(v.vy-oy)*.22;v.hp=1000;v.alive=true;}
   // Obstacles contact the trailer independently; force is transferred to the tractor.
   const ax=v.x,ay=v.y;resolveObstacleCollisions(v);c.x+=(v.x-ax)*.35;c.y+=(v.y-ay)*.35;c.vx+=(v.x-px)*.3;c.vy+=(v.y-py)*.3;v.hp=1000;v.alive=true;

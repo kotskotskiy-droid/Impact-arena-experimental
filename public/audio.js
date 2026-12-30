@@ -32,7 +32,7 @@ function disposeVoice(v){if(v){try{v.source.stop();}catch{}v.source.disconnect()
 function smoothAudio(param,v,rate=.10){param.setTargetAtTime(v,audioCtx.currentTime,rate);}
 function gameAudioQuiet(){if(audioMaster&&audioCtx){smoothAudio(audioMaster.gain,0,.04);smoothAudio(audioVehicleBus.gain,0,.04);}}
 function gameAudioReset(){
- if(audioMaster)gameAudioQuiet();iaAudioNear.length=iaAudioNearDist.length=0;iaAudioNearAt=-Infinity;iaAudioNearCars=null;
+ if(audioMaster)gameAudioQuiet();iaFacilityAudioReset();iaAudioNear.length=iaAudioNearDist.length=0;iaAudioNearAt=-Infinity;iaAudioNearCars=null;
  for(const v of audioVoices.values())disposeVoice(v);audioVoices.clear();
  for(const v of exhaustVoices.values())disposeVoice(v);exhaustVoices.clear();
  disposeVoice(tireVoice);tireVoice=null;for(const v of iaSpringVoices.values())disposeVoice(v);iaSpringVoices.clear();
@@ -68,7 +68,7 @@ function gameAudioUpdate(){
  if(!audioMaster||audioCtx.state!=='running')return;
  const active=(state==='playing'||state==='wreck')&&settings.soundEnabled;
  smoothAudio(audioMaster.gain,active?settings.effectsVolume/100*.84:0,.075);smoothAudio(audioVehicleBus.gain,active?settings.soundVolume/100*.84:0,.075);
- if(typeof highwaySirenAudio==='function')highwaySirenAudio(active);if(!active)return;
+ if(typeof highwaySirenAudio==='function')highwaySirenAudio(active);iaFacilityAudio(active);if(!active)return;
  let tire=0;
  const survival=matchMode==='custom'&&customRun?.survival,near=survival?iaAudioNear:null;
  if(near&&(iaAudioNearCars!==cars||audioCtx.currentTime>=iaAudioNearAt)){
@@ -128,4 +128,21 @@ function iaVehicleDetail(c,id,gas,rpm,kmh,att,pan){
  q.gas=gas;
  // Latch at the physics step, so brief compression is not missed by rendering.
  if(c.iaSpringHold>0&&q.springEvent!==c.iaSpringEvent&&att>.02&&audioBuffers.springCreak){q.springEvent=c.iaSpringEvent;iaPlayVehicleFx('springCreak',att*.9,pan);}
+}
+
+// Fluorescent magnetic ballast: 100 Hz hum with harmonic, starter transient and strike.
+let iaTubeVoice=null,iaTubeCycle=-1,iaTubeObject=null;
+function iaFacilityAudioReset(){if(iaTubeVoice){for(const o of iaTubeVoice.osc){try{o.stop();}catch{}o.disconnect();}iaTubeVoice.gain.disconnect();iaTubeVoice=null;}iaTubeCycle=-1;iaTubeObject=null;}
+function iaTubePulse(f,d,a,type='sine'){
+ const t=audioCtx.currentTime,o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(a,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(audioMaster);o.start(t);o.stop(t+d+.01);o.onended=()=>{o.disconnect();g.disconnect();};
+}
+function iaFacilityAudio(active){
+ let nearest=null,dist=Infinity;
+ if(active&&matchMode==='custom'&&customRun?.survival&&player)for(const o of customRun.map.objects){if(o.destroyed||o.role!=='fuel')continue;const d=Math.hypot(o.x-player.x,o.y-player.y);if(d<dist){nearest=o;dist=d;}}
+ const att=nearest?Math.max(0,1-dist/290)**1.6:0;
+ if(!att){if(iaTubeVoice){smoothAudio(iaTubeVoice.gain.gain,0,.05);}iaTubeObject=null;return;}
+ if(!iaTubeVoice){const gain=audioCtx.createGain(),osc=[100,200].map((hz,i)=>{const o=audioCtx.createOscillator(),v=audioCtx.createGain();o.type='sine';o.frequency.value=hz;v.gain.value=i?.23:1;o.connect(v).connect(gain);o.start();return o;});gain.gain.value=0;gain.connect(audioMaster);iaTubeVoice={gain,osc};}
+ const phase=clock%60,cycle=Math.floor(clock/60),slot=cycle*4+Math.floor(phase/.2);
+ smoothAudio(iaTubeVoice.gain.gain,att*.055*(cycle>0&&(phase<.2||phase>=.4&&phase<.6)?.75:1),.045);
+ if(iaTubeObject===nearest&&cycle>0&&phase<.8&&slot!==iaTubeCycle){iaTubePulse(phase<.2||phase>=.4&&phase<.6?1450:115,.08,att*.085,'square');if(phase>=.2&&phase<.4||phase>=.6)iaTubePulse(100,.18,att*.065,'triangle');}iaTubeObject=nearest;iaTubeCycle=slot;
 }

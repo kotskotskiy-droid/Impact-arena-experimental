@@ -108,9 +108,8 @@ function drawVehicleLamps(g,c,now,d=sprungGeometry(c)){
 
 // Paired conventional wipers: pivots stay on the cowl, blades sweep on the glass.
 function iaWiperPose(span,half,phase){
- const radius=Math.min(half*.88,Math.max(1.5,span*1.25)),max=Math.asin(Math.min(.97,Math.max(.18,(span-.65)/radius)));
- const rest=Math.min(.24,max*.65),angle=rest+(max-rest)*phase,ux=-Math.sin(angle),uy=Math.cos(angle);
- return {ux,uy,radius};
+ const angle=phase*Math.PI/2,radius=half*.83;
+ return {ux:-Math.sin(angle),uy:-Math.cos(angle),radius,depth:span*.79};
 }
 function iaWiperPhase(weather,time){
  const active={rain:1.62,storm:.855,snow:2.16,blizzard:.99}[weather];if(!active)return 0;
@@ -121,13 +120,13 @@ function iaDrawWipers(g,c,d,rb){
  if(!c.alive)return;
  const w=matchMode==='custom'&&customRun?.survival?svWeather():'clear';
  const {rhi,hi,project,heightAt,B}=d,span=hi-rhi;if(span<.65)return;
- const half=Math.min(B*.83,rb*1.21),p=(x,y)=>project(x,y,heightAt(x)+.32),phase=iaWiperPhase(w,clock);
- // At rest the flexible blade follows the curved cowl. At full sweep it is straight.
- const point=(y,z,ph)=>{const {ux,uy,radius}=iaWiperPose(span,half,ph),bend=Math.min(span*.26,half*.19)*(1-ph)*Math.sin(Math.PI*z);return p(hi-.55+ux*radius*z+bend,y+uy*radius*z);};
+ const half=Math.min(B*.80,rb*1.16),p=(x,y)=>project(x,y,heightAt(x)+.18),phase=iaWiperPhase(w,clock);
+ const lower=y=>hi-.60-span*.18*(y/half)**2,upper=y=>rhi+.55+span*.06*(y/half)**2;
+ const point=(y,z,ph)=>{const {ux,uy,radius,depth}=iaWiperPose(span,half,ph),yy=y+uy*radius*z,base=lower(y)-.45,x=base+ux*depth*z+(lower(yy)-lower(y))*(1-ph);return p(Math.max(upper(yy)+.2,Math.min(lower(yy)-.25,x)),yy);};
  const line=(y,a,b,color,width)=>{g.beginPath();for(let i=0;i<=8;i++){const xy=point(y,a+(b-a)*i/8,phase);i?g.lineTo(...xy):g.moveTo(...xy);}g.strokeStyle=color;g.lineWidth=width;g.stroke();};
  g.save();g.lineCap='round';g.lineJoin='round';
- g.beginPath();[[rhi,-half],[hi+.8,-half],[hi+.8,half],[rhi,half]].forEach(([x,y],i)=>i?g.lineTo(...p(x,y)):g.moveTo(...p(x,y)));g.closePath();g.clip();
- for(const y of [-half*.81,half*.12]){
+ g.beginPath();for(let i=0;i<=12;i++){const y=-half+2*half*i/12;const xy=p(lower(y),y);i?g.lineTo(...xy):g.moveTo(...xy);}for(let i=12;i>=0;i--){const y=-half+2*half*i/12;g.lineTo(...p(upper(y),y));}g.closePath();g.clip();
+ for(const y of [-half*.08,half*.83]){
   // Trail of the outer blade tip, time-based (no strokes accumulated while parked).
   for(let i=6;i>=1;i--){const older=i*.05,newer=(i-1)*.05,pa=iaWiperPhase(w,clock-older),pb=iaWiperPhase(w,clock-newer);if(Math.abs(pa-pb)<.0001)continue;
    g.beginPath();g.moveTo(...point(y,1,pa));g.lineTo(...point(y,1,pb));g.strokeStyle='rgba(94,213,255,'+(.5*(1-newer/.3))+')';g.lineWidth=1.35;g.stroke();

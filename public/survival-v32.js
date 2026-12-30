@@ -1,7 +1,7 @@
 'use strict';
 // The light field is independent of the vehicle visibility list. World-space emitters
 // are clipped against nearby physical geometry, not projected from the player's eyes.
-const SV32_M=3.6/SPEED_KMH,SV32_ARC={beamPoint:.15,beamStock:.34,beamWide:.60};
+const SV32_M=3.6/SPEED_KMH;
 const sv32BeamTextures=new Map();
 function sv32BeamTexture(angle,color='#ffffff',profile='spot'){
  const key=angle+'|'+color+'|'+profile;if(sv32BeamTextures.has(key))return sv32BeamTextures.get(key);
@@ -11,7 +11,8 @@ function sv32BeamTexture(angle,color='#ffffff',profile='spot'){
   const fade=head?Math.exp(-(profile==='low'?.57:.48)*t)*(1-v33Smooth(clamp((t-(profile==='low'?.50:.62))/(profile==='low'?.50:.38),0,1))):Math.exp(-1.35*t)*(1-v33Smooth(clamp((t-.57)/.43,0,1)));
   for(let y=0;y<160;y++){
    const d=Math.abs(y-79.5)/79.5/edge,shoulder=head?(profile==='low'?.83+.17*Math.exp(-3*d*d):.74*Math.exp(-1.05*d*d)+.26*Math.exp(-3.2*d*d)):(.52*Math.exp(-8*d*d)+.48*Math.exp(-2.7*d*d));
-   const soft=shoulder*(1-v33Smooth(clamp((d-(head?.53:.55))/(head?.47:.45),0,1))),i=(y*220+x)*4;
+   const feather=profile==='low'?.30:head?.48:.55,round=head?1-v33Smooth(clamp((t-(.71-.20*clamp(d,0,1)**2))/.29,0,1)):1;
+   const soft=shoulder*(1-v33Smooth(clamp((d-feather)/(1-feather),0,1)))*round,i=(y*220+x)*4;
    im.data[i]=rgb[0];im.data[i+1]=rgb[1];im.data[i+2]=rgb[2];im.data[i+3]=Math.round(255*soft*fade);
   }
  }
@@ -20,7 +21,7 @@ function sv32BeamTexture(angle,color='#ffffff',profile='spot'){
 // Low beam covers the road shoulders, high beam keeps a substantial central field.
 function iaHeadArc(c,high){const id=c.equipment?.headlights?.id;return id==='beamPoint'?(high?.22:.33):id==='beamWide'?(high?.54:.68):(high?.39:.53);}
 function sv32Emitters(c){
- const a=SV32_ARC[c.equipment?.headlights?.id||'beamStock']||.4,out=[],reach=svLampReach(c)*(c.equipment?.headlights?.id==='beamPoint'?1.24:c.equipment?.headlights?.id==='beamWide'?.85:1),co=Math.cos(c.a),si=Math.sin(c.a);
+ const out=[],reach=svLampReach(c)*(c.equipment?.headlights?.id==='beamPoint'?1.24:c.equipment?.headlights?.id==='beamWide'?.85:1),co=Math.cos(c.a),si=Math.sin(c.a);
  function lamp(x,y,dir,r,arc,color,alpha=1){out.push({x:c.x+x*co-y*si,y:c.y+x*si+y*co,a:c.a+dir,r,arc,color,alpha,owner:c});}
  if(c.tanker||c.truck){
   if(c.tankerEscaped)return out;
@@ -36,10 +37,10 @@ function sv32Emitters(c){
   for(const side of [-1,1]){const p=d.project(d.L-1.6,side*d.B*.62,d.belt);lamp(p[0],p[1],0,reach,iaHeadArc(c,c.highBeam),c.sv32Chupa||c.sv717Wagon||sv717Eyes(c)?'#ff2724':'#eaf5ff',.98);out.at(-1).kind='head';out.at(-1).profile=c.highBeam?'high':'low';}
  }
  if(svBarOn(c)){
-  const id=svBarItem(c)?.id,extra=!!id,yellow=id==='fogBar',r=reach*(yellow&&svWeather()==='fog'?2.7:extra?2.35:1.65);
+  const id=svBarItem(c)?.id,extra=!!id,yellow=id==='fogBar',owl=id==='owlBar',r=reach*(owl&&['fog','blizzard'].includes(svWeather())?3.0:yellow&&svWeather()==='fog'?2.7:extra?2.35:1.65);
   const mount=c.equipment?.rackBar===svBarItem(c)&&extra?svMount(c,'rackBar',d):null;
   if(!extra){const p=d.project(d.lo-4,0,d.roof+2);lamp(p[0],p[1],0,r,.48,'#e9f7ff',.88);out.at(-1).kind='bar';}
-  else for(let i=0;i<3;i++){const f=i-1,p=d.project(mount?mount.x:extra&&c.spec.bodyClass!=='pickup'?d.rhi-4:d.lo-4,mount?f*20*mount.sy:f*d.B*.78,mount?mount.z:d.roof+2);lamp(p[0],p[1],f*.13,r*(1-Math.abs(f)*.14),.34,yellow?'#ffd25a':'#e9f7ff',.54);out.at(-1).kind='bar';}
+  else for(let i=0;i<3;i++){const f=i-1,p=d.project(mount?mount.x:extra&&c.spec.bodyClass!=='pickup'?d.rhi-4:d.lo-4,mount?f*20*mount.sy:f*d.B*.78,mount?mount.z:d.roof+2);lamp(p[0],p[1],f*.13,r*(1-Math.abs(f)*.14),.34,owl?'#ffbd62':yellow?'#ffd25a':'#e9f7ff',.54);out.at(-1).kind='bar';if(owl)out.at(-1).owl=true;}
  }
  if(svSearchOn(c))for(const slot of SV_SEEK_SLOTS){if(c.equipment[slot]?.id!=='searchlight'||!svHasRack(c,svRackParent(slot)))continue;const m=svSearchMount(c,slot,d),p=d.project(m.x+Math.cos(m.dir)*4,m.y+Math.sin(m.dir)*4,m.z);lamp(p[0],p[1],m.dir,460*sv29WeatherVision(),.24,'#eefaff',.94);out.at(-1).search=true;out.at(-1).kind='search';}
  const hazard=!c.alive&&Math.floor(clock*2.5)%2===0,brake=c.brakeLights||0;
@@ -101,7 +102,7 @@ function sv32LightAt(x,y,c,target=c){
 function sv32Sight(c,x,y,lightRequired=true){
  const dx=x-c.x,dy=y-c.y,wv=sv29WeatherVision(),d2=dx*dx+dy*dy;
  if(c!==player){const maxR=svWeather()==='blizzard'?sv710BlizzardRadius():490*wv;if(d2>maxR*maxR)return false;if(c.spec.bodyClass==='van'&&Math.abs(angleDiff(Math.atan2(dy,dx),c.a))>.85&&d2>(maxR*.76)*(maxR*.76))return false;}
- else{const d=Math.sqrt(d2);if(d>sv29ScreenRay(c,Math.atan2(dy,dx),wv))return false;}
+ else{const d=Math.sqrt(d2);if(d>sv29ScreenRay(c,Math.atan2(dy,dx),wv)&&!(['fog','blizzard'].includes(svWeather())&&svBarOn(c)&&svBarItem(c)?.id==='owlBar'&&sv32Lights().some(l=>l.owl&&l.owner===c&&Math.hypot(x-l.x,y-l.y)<l.r*.78&&Math.abs(angleDiff(Math.atan2(y-l.y,x-l.x),l.a))<l.arc*.78)))return false;}
  return !sv711DustBlocked(c.x,c.y,x,y)&&v34Clear(c.x,c.y,x,y,c)&&(!lightRequired||sv32LightAt(x,y,c));
 }
 function sv32GroundLights(g){v34GroundLights(g);}
@@ -123,7 +124,7 @@ si('bigfootWheels','Ноги Бигфута','parts',['wheels'],'Брут +30 ·
 for(const [id,name,slot] of [['chupaFront','Клыки ЧупаКаприса · перед','front'],['chupaRear','Клыки ЧупаКаприса · зад','rear']])si(id,name,'armor',[slot],'15–40 урона · вампиризм 50% · не защищает · снимается только ночью',{rare:true,fang:true,brut:8});
 function sv32Brut(c){const e=c.equipment||{},w={shotgun:5,sawn:20,pistol:1,rifle:6,sniper:10,smg:3},a={hardhead:2,rugbyhead:4,coffin:6,heaven:8,ironass:2,rugbyass:4,grave:6,hell:8,latch:2,private:4,hermit:6};let b=100+(survGet(c,'exhaust')?.brut||0)+(survGet(c,'wheels')?.brut||0);
  b+=e.left?.id&&e.left.id===e.right?.id?4:(w[e.left?.id]||0)+(w[e.right?.id]||0);for(const slot of ['front','rear','sideL','sideR'])b+=a[e[slot]?.id]||survGet(c,slot)?.brut||0;if(e.front?.id==='heaven'&&e.rear?.id==='hell')b+=4;
- b+=survGet(c,'roof')?.cat==='super'?7:svBarItem(c)?.id==='lightbar'?4:svBarItem(c)?.id==='fogBar'?6:0;if(e.window)b+=2+(w[e.window.id]||0);if(e.trunkWeapon)b+=w[e.trunkWeapon.id]||0;if(c.sv32RevUntil>clock)b+=c.sv32RevBrut||0;return (b+(svHeroIs(c,'stephen')?10:0))*(sv717Eyes(c)?1.30:1)+(c===player&&customRun?.sv717?.reward?10:0);}
+ b+=survGet(c,'roof')?.cat==='super'?7:svBarItem(c)?.id==='lightbar'?4:['fogBar','owlBar'].includes(svBarItem(c)?.id)?6:0;if(e.window)b+=2+(w[e.window.id]||0);if(e.trunkWeapon)b+=w[e.trunkWeapon.id]||0;if(c.sv32RevUntil>clock)b+=c.sv32RevBrut||0;return (b+(svHeroIs(c,'stephen')?10:0))*(sv717Eyes(c)?1.30:1)+(c===player&&customRun?.sv717?.reward?10:0);}
 function svFearTunnelValid(o){return o?.type==='tunnel'&&o.target&&o.target!==customRun.id&&!o.v34Locked;}
 // Escape is an occasional second stage of fear, not the default steering goal.
 function svEscapeBlocker(c,tx,ty,wide=false){

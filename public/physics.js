@@ -159,6 +159,7 @@ function vehicleStep(c,controls,dt,isPlayer=true){
  const top=(c.boosting?s.boost:s.speed)*1.86*(isPlayer?1:.94);
  const absSpeedRatio=physClamp((speed>0?speed:0)/top,0,1);
  let longitudinal=c.throttle*clutch*s.accel*gearForce*massScale*(isPlayer?1:.94)*(c.boosting?1.38:1)*(1-drivenSpin*.24)*traction*Math.max(0,1-Math.pow(absSpeedRatio,5));
+ if(c.tanker&&!c.tankerStopped&&longitudinal>0&&speed*SPEED_KMH>=80&&speed*SPEED_KMH<92)longitudinal*=1.05;
  if(c.truckPlayer&&longitudinal>0)longitudinal*=.62+.38*physClamp(speed/210,0,1);
  if(gas<.08&&u>8)longitudinal-=physClamp(u*(ch.driveFront===1?.19:.085),0,ch.driveFront===1?52:22)*(1-gas);
  

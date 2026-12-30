@@ -177,41 +177,39 @@ for(const [key,label] of [['gfxShadows','Тени'],['gfxReflections','Отра�
 const SV79_SNOW_CELL=240,SV79_SNOW_LIMIT=64,SV79_SNOW_MAX_STAGE=8;
 function sv79Detection(){return customRun?.survival&&svWeather()==='blizzard'?.4:1;}
 function sv79AccuracySpread(){return 1/sv79Detection();}
+function iaSnowDirection(r){return (Math.round((r.sv29Wind?.a||0)/(Math.PI/4))+8)%8;}
 function sv79SnowRebuild(r,s){
- const m=r.map,a=Math.round((r.sv29Wind?.a||0)/(Math.PI/8))*Math.PI/8,co=Math.cos(a),si=Math.sin(a),d=mapDims(m);
- s.angle=a;s.offset=m.v34Offset||0;s.patches=[];s.grid=new Map();
- const objects=m.objects;let candidates=[];
- for(let i=0;i<objects.length;i++){
-  const o=objects[i];if(o.destroyed||['tunnel','repair','boost','armor','ball','goal','spawn'].includes(o.type))continue;
-  const hash=sv29Hash(o.x,o.y,79);if(hash>.72&&m.id!==SURV_RANGE)continue;
-  candidates.push({o,hash,order:sv29Hash(o.x,o.y,80)});
+ const m=r.map;s.offset=m.v34Offset||0;s.patches=[];s.grid=new Map();
+ const dir=iaSnowDirection(r);s.layers??=[];
+ if(s.active!==dir){
+  s.active=dir;let l=s.layers.find(l=>l.dir===dir);
+  if(l){s.layers=s.layers.filter(v=>v!==l);l.retire=null;l.alpha=1;}else l={dir,age:0,alpha:1,retire:null};
+  s.layers.push(l);
+  const live=s.layers.filter(v=>v.retire==null);if(live.length>2)live[0].retire=0;
  }
- // Keep coverage bounded even in dense forests; deterministic ordering.
- candidates.sort((a,b)=>a.order-b.order);
- let first=true;for(const {o,hash} of candidates.slice(0,SV79_SNOW_LIMIT)){
-  const delay=first||hash<.30?0:1+Math.floor(hash*3);first=false;const age=s.stage-delay;if(age<0)continue;
-  const base=clamp(MAP_OBJECTS[o.type]?.[1]||25,12,70),rx=base*.65+24+age*12,ry=base*.42+12+age*6,off=base*.7+rx*.50;
-  const x=clamp(o.x+co*off,M+8,d.w-M-8),y=clamp(o.y+si*off,M+8,d.h-M-8);
-  const p={x,y,rx,ry,a,co,si};s.patches.push(p);
-  const ex=Math.hypot(rx*co,ry*si),ey=Math.hypot(rx*si,ry*co);
-  for(let cy=Math.floor((y-ey)/SV79_SNOW_CELL);cy<=Math.floor((y+ey)/SV79_SNOW_CELL);cy++)for(let cx=Math.floor((x-ex)/SV79_SNOW_CELL);cx<=Math.floor((x+ex)/SV79_SNOW_CELL);cx++){
-   const k=cx+cy*65536;let b=s.grid.get(k);if(!b)s.grid.set(k,b=[]);b.push(p);
-  }
+ const candidates=m.objects.filter(o=>!o.destroyed&&!['tunnel','repair','boost','armor','ball','goal','spawn','streetlamp'].includes(o.type)).sort((a,b)=>Math.hypot(a.x-player.x,a.y-player.y)-Math.hypot(b.x-player.x,b.y-player.y)).slice(0,SV79_SNOW_LIMIT);
+ for(const l of s.layers)for(const o of candidates){
+  const wa=l.dir*Math.PI/4,wx=-Math.cos(wa),wy=-Math.sin(wa),b=sv25Shape(o),base=clamp(MAP_OBJECTS[o.type]?.[1]||25,12,70),rot=(o.rot||0)*Math.PI/180,co=Math.cos(rot),si=Math.sin(rot),lx=wx*co+wy*si,ly=-wx*si+wy*co;
+  let nx=wx,ny=wy,edge=base,side=base*.65;
+  if(b){if(Math.abs(lx)>=Math.abs(ly)){nx=Math.sign(lx)*co;ny=Math.sign(lx)*si;edge=b.w;side=b.h;}else{nx=-Math.sign(ly)*si;ny=Math.sign(ly)*co;edge=b.h;side=b.w;}}
+  const growth=clamp((l.age-5)/10,0,1),rx=lerp(SV32_M/2,base*.65+24+SV79_SNOW_MAX_STAGE*12,growth),ry=lerp(side,Math.max(side,base*.42+12+SV79_SNOW_MAX_STAGE*6),growth),x=o.x+nx*(edge+rx*.78),y=o.y+ny*(edge+rx*.78),a=Math.atan2(ny,nx);
+  const p={x,y,rx,ry,a,co:nx,si:ny,alpha:l.alpha};s.patches.push(p);
+  const ex=Math.hypot(rx*nx,ry*ny),ey=Math.hypot(rx*ny,ry*nx);
+  for(let cy=Math.floor((y-ey)/SV79_SNOW_CELL);cy<=Math.floor((y+ey)/SV79_SNOW_CELL);cy++)for(let cx=Math.floor((x-ex)/SV79_SNOW_CELL);cx<=Math.floor((x+ex)/SV79_SNOW_CELL);cx++){const k=cx+cy*65536;let bucket=s.grid.get(k);if(!bucket)s.grid.set(k,bucket=[]);bucket.push(p);}
  }
 }
 function sv79SnowTick(r,dt){
  if(!r?.map)return;const m=r.map,w=svWeather();
  if(w!=='blizzard'&&w!=='snow'){r.sv79Snow=null;return;}
- let s=r.sv79Snow;
- if(!s||s.map!==m){r.sv79Snow=null;if(w!=='blizzard'||m.builtin)return;s=r.sv79Snow={map:m,stage:0,elapsed:0,hour:r.hour};sv79SnowRebuild(r,s);}
- const dh=((r.hour-s.hour)%24+24)%24;s.hour=r.hour;
- if(w==='blizzard'&&s.stage<SV79_SNOW_MAX_STAGE){s.elapsed+=Math.max(dt,dh*120);const n=Math.min(SV79_SNOW_MAX_STAGE-s.stage,Math.floor((s.elapsed+1e-7)/30));if(n){s.elapsed=Math.max(0,s.elapsed-n*30);s.stage+=n;sv79SnowRebuild(r,s);}}
- if(s.offset!==(m.v34Offset||0))sv79SnowRebuild(r,s);
+ let s=r.sv79Snow;if(!s||s.map!==m){s=r.sv79Snow={map:m,layers:[],active:-1,elapsed:0};sv79SnowRebuild(r,s);}
+ for(const l of s.layers){if(l.retire!=null){l.retire+=dt;l.alpha=clamp(1-l.retire/5,0,1);}else if(l.dir===s.active)l.age+=dt;}
+ s.layers=s.layers.filter(l=>l.alpha>0);s.elapsed+=dt;
+ if(s.active!==iaSnowDirection(r)||s.elapsed>=.25||s.offset!==(m.v34Offset||0)){s.elapsed=0;sv79SnowRebuild(r,s);}
 }
 function sv79SnowAt(m,x,y){
  const s=customRun?.sv79Snow;if(!s||s.map!==m)return false;
  const b=s.grid.get(Math.floor(x/SV79_SNOW_CELL)+Math.floor(y/SV79_SNOW_CELL)*65536);if(!b)return false;
- for(const p of b){const dx=x-p.x,dy=y-p.y,u=(dx*p.co+dy*p.si)/p.rx,v=(-dx*p.si+dy*p.co)/p.ry;if(u*u+v*v<=1)return true;}return false;
+ for(const p of b){if(p.alpha<.2)continue;const dx=x-p.x,dy=y-p.y,u=(dx*p.co+dy*p.si)/p.rx,v=(-dx*p.si+dy*p.co)/p.ry;if(u*u+v*v<=1)return true;}return false;
 }
 let sv79SnowSprite=null;
 function sv79SnowTexture(){
@@ -223,15 +221,20 @@ function sv79SnowTexture(){
 function sv79DrawSnow(g){
  const s=customRun?.sv79Snow;if(!s?.patches.length)return;const sprite=sv79SnowTexture(),span=Math.hypot(view.w,view.h)/(2*view.s)+200;
  g.save();g.beginPath();g.rect(M,M,W-2*M,H-2*M);g.clip();
- for(const p of s.patches){const dx=p.x-view.cx,dy=p.y-view.cy;if(dx*dx+dy*dy>span*span)continue;g.save();g.translate(p.x,p.y);g.rotate(p.a);g.drawImage(sprite,-p.rx,-p.ry,p.rx*2,p.ry*2);g.restore();}g.restore();
+ for(const p of s.patches){const dx=p.x-view.cx,dy=p.y-view.cy;if(dx*dx+dy*dy>span*span)continue;g.save();g.translate(p.x,p.y);g.rotate(p.a);g.globalAlpha=p.alpha;g.drawImage(sprite,-p.rx,-p.ry,p.rx*2,p.ry*2);g.restore();}g.restore();
 }
-let sv79FogSprite=null;
-function sv79FogTexture(){if(sv79FogSprite)return sv79FogSprite;const c=document.createElement('canvas');c.width=c.height=128;const q=c.getContext('2d'),h=q.createRadialGradient(64,64,15,64,64,64);h.addColorStop(0,'rgba(191,211,222,0)');h.addColorStop(.50,'rgba(191,211,222,0)');h.addColorStop(.78,'rgba(191,211,222,.65)');h.addColorStop(1,'rgba(191,211,222,.95)');q.fillStyle=h;q.fillRect(0,0,128,128);return sv79FogSprite=c;}
+// Integrate wind displacement instead of reusing absolute time with a new direction.
+let iaSnowFlow={map:null,now:0,x:0,y:0};
+function iaSnowScreenWind(now,storm=false){
+ const r=customRun,f=iaSnowFlow,wind=r.sv29Wind,a=(wind?.a||0)+(view.rotation||0),speed=(storm?85:22)+(wind?.strength??.6)*(storm?160:65);
+ if(f.map!==r.map){f.map=r.map;f.now=now;f.x=f.y=0;}
+ const dt=clamp((now-f.now)/1000,0,.1);f.now=now;f.x+=Math.cos(a)*speed*dt/view.w;f.y+=Math.sin(a)*speed*dt/view.h;return f;
+}
 function sv79BlizzardAir(g,now,dark){
- const w=view.w,h=view.h,t=now/1000,wind=customRun.sv29Wind,a=wind?.a||0,strength=wind?.strength??.6,vx=Math.cos(a)*(.08+strength*.16),vy=Math.sin(a)*(.08+strength*.16)+.075;
- g.save();const b=sv29ScreenRayBasis(player),r=Math.max(1,sv710BlizzardRadius()*view.s),fog=g.createRadialGradient(b.x,b.y,r*.50,b.x,b.y,r*1.30),alpha=1-dark*.45;fog.addColorStop(0,'rgba(158,165,169,'+(.16*alpha)+')');fog.addColorStop(.47,'rgba(158,165,169,'+(.30*alpha)+')');fog.addColorStop(.76,'rgba(158,165,169,'+(.77*alpha)+')');fog.addColorStop(1,'rgba(158,165,169,'+(.97*alpha)+')');g.fillStyle=fog;g.fillRect(0,0,w,h);g.fillStyle='#f0f6fa';
+ const w=view.w,h=view.h,flow=iaSnowScreenWind(now,true);
+ g.save();iaOwlFog(g,q=>{const b=sv29ScreenRayBasis(player),r=Math.max(1,sv710BlizzardRadius()*view.s),fog=q.createRadialGradient(b.x,b.y,r*.50,b.x,b.y,r*1.30),alpha=1-dark*.45;fog.addColorStop(0,'rgba(158,165,169,'+(.16*alpha)+')');fog.addColorStop(.47,'rgba(158,165,169,'+(.30*alpha)+')');fog.addColorStop(.76,'rgba(158,165,169,'+(.77*alpha)+')');fog.addColorStop(1,'rgba(158,165,169,'+(.97*alpha)+')');q.fillStyle=fog;q.fillRect(0,0,w,h);});g.fillStyle='#f0f6fa';
  const count=Math.min(svRainDrops.length,Math.ceil(w*h/1000),850);
- for(let bucket=0;bucket<3;bucket++){g.globalAlpha=(.24+bucket*.16)*(1-dark*.4);g.beginPath();for(let i=bucket;i<count;i+=3){const p=svRainDrops[i],x=((p.x+t*p.v*vx)%1+1)%1*w,y=((p.y+t*p.v*vy)%1+1)%1*h,rad=1+p.phase*1.7;g.moveTo(x+rad,y);g.arc(x,y,rad,0,TAU);}g.fill();}g.restore();
+ for(let bucket=0;bucket<3;bucket++){g.globalAlpha=(.24+bucket*.16)*(1-dark*.4);g.beginPath();for(let i=bucket;i<count;i+=3){const p=svRainDrops[i],x=((p.x+p.v*flow.x)%1+1)%1*w,y=((p.y+p.v*flow.y)%1+1)%1*h,rad=1+p.phase*1.7;g.moveTo(x+rad,y);g.arc(x,y,rad,0,TAU);}g.fill();}g.restore();
 }
 const SV79_WEATHER_NAMES={clear:'Ясно',rain:'Дождь',storm:'Гроза',snow:'Снег',fog:'Туман',heat:'Жара',blizzard:'Метель'};
 const SV79_WIND_NAMES=['Восток →','Юго-восток ↘','Юг ↓','Юго-запад ↙','Запад ←','Северо-запад ↖','Север ↑','Северо-восток ↗'];

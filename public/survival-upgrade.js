@@ -50,7 +50,7 @@ function svRayBlocked(x,y,tx,ty,vision=true){
 }
 function svLampReach(c){return (c.highBeam?315:190)*(1+clamp(c.pitch||0,-.8,.8)*.20)*(typeof sv29WeatherVision==='function'?sv29WeatherVision():1);}
 function svLampOrigins(c){const d=sprungGeometry(c),arr=[-d.B*.66,d.B*.66].map(y=>{const p=d.project(d.L-1.6,y,d.belt);return {x:p[0],y:p[1],reach:svLampReach(c),width:c.highBeam?70:62};});
- if(c.spec.bodyClass==='pickup'&&!c.barDetached||['lightbar','fogBar'].includes(c.equipment?.roof?.id)){const extra=['lightbar','fogBar'].includes(c.equipment?.roof?.id),z=d.roof+2;for(const y of [-d.B*.60,0,d.B*.60]){const p=d.project(extra?d.rhi-3:d.lo-4,y,z);arr.push({x:p[0],y:p[1],reach:svLampReach(c)*(c.equipment?.roof?.id==='fogBar'&&svWeather()==='fog'?3.1:extra?1.65:1.25),width:extra?112:82,yellow:c.equipment?.roof?.id==='fogBar'});}}return arr;
+ if(c.spec.bodyClass==='pickup'&&!c.barDetached||['lightbar','fogBar','owlBar'].includes(c.equipment?.roof?.id)){const extra=['lightbar','fogBar','owlBar'].includes(c.equipment?.roof?.id),z=d.roof+2;for(const y of [-d.B*.60,0,d.B*.60]){const p=d.project(extra?d.rhi-3:d.lo-4,y,z);arr.push({x:p[0],y:p[1],reach:svLampReach(c)*(c.equipment?.roof?.id==='fogBar'&&svWeather()==='fog'?3.1:extra?1.65:1.25),width:extra?112:82,yellow:c.equipment?.roof?.id==='fogBar'});}}return arr;
 }
 function svWorldTransform(q){if(settings.cameraMode==='follow'||matchMode==='highway'){q.translate(view.w/2,view.h/2);q.rotate(view.rotation);q.scale(view.s,view.s);q.translate(-view.cx,-view.cy);}else{q.translate(view.x,view.y);q.scale(view.s,view.s);}}
 function svVisibility(c,v){const dx=v.x-c.x,dy=v.y-c.y;return Math.hypot(dx,dy)<1||sv32Sight(c,v.x,v.y);}
@@ -143,7 +143,7 @@ function svLightHUD(){
  lights.classList.toggle('on',!player.lightsOff);lights.title=player.lightsOff?'Фары выключены (L)':'Фары включены (L)';lights.setAttribute('aria-pressed',String(!player.lightsOff));
  beam.classList.toggle('on',!!player.highBeam);beam.classList.toggle('high',!!player.highBeam);beam.title=player.highBeam?'Дальний (H)':'Ближний (H)';beam.setAttribute('aria-pressed',String(!!player.highBeam));
  bar.hidden=!hasBar;seek.hidden=!hasSeek;more.disabled=!hasBar&&!hasSeek;if(more.disabled){menu.hidden=true;more.setAttribute('aria-expanded','false');}
- if(hasBar){iaHudText(bar,'Люстра '+(svBarOn(player)?'ON':'OFF'));bar.classList.toggle('on',svBarOn(player));}
+ if(hasBar){iaHudText(bar,(svBarItem(player)?.id==='owlBar'?'Сова ':'Люстра ')+(svBarOn(player)?'ON':'OFF'));bar.classList.toggle('on',svBarOn(player));}
  if(hasSeek){iaHudText(seek,'Искатели '+(svSearchOn(player)?'ON':'OFF'));seek.classList.toggle('on',svSearchOn(player));}
  more.classList.toggle('on',hasBar&&svBarOn(player)||hasSeek&&svSearchOn(player));
  const now=performance.now();if(settings.hudLayout?.[layoutOrientation()]?.svLightControls||now<iaLightHudAt&&view.w===iaLightHudW&&view.h===iaLightHudH)return;iaLightHudAt=now+160;iaLightHudW=view.w;iaLightHudH=view.h;

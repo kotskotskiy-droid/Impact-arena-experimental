@@ -54,7 +54,7 @@ function svRackMove(c,from,to,item,old){
  if(inside(from)||inside(to)){svMessage('Сначала перенеси выбранную вещь в другую ячейку');return false;}
  const loaded=(rack,ref)=>ref.kind==='cargo'&&svIsRack(rack)&&(svRackLoaded(rack)||out.some(r=>c.equipment[r.slot]===rack&&c.cargo.slice(r.start,r.start+r.n).some(Boolean)));
  if(loaded(item,to)||(old&&from.kind!=='catalog'&&loaded(old,from))){svMessage('Загруженный багажник нельзя положить внутрь машины');return false;}
- const keepBar=to.kind==='equip'&&to.slot==='roof'&&item.id==='roofRack'&&['lightbar','fogBar'].includes(old?.id)&&!item.rackMounts?.rackBar;
+ const keepBar=to.kind==='equip'&&to.slot==='roof'&&item.id==='roofRack'&&['lightbar','fogBar','owlBar'].includes(old?.id)&&!item.rackMounts?.rackBar;
  // A catalogue replacement cannot discard a removed rack or its fittings.
  let stash=null;
  if(from.kind==='catalog'&&old&&!keepBar&&old.id!=='stockTank'){

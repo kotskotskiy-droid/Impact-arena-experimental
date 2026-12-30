@@ -43,7 +43,7 @@ si('searchlight','Фара-искатель','parts',SV_SEEK_SLOTS,'Один н�
 function svRackParent(slot){if(SV_RACK_MOUNTS.roof.includes(slot))return 'roof';if(SV_RACK_MOUNTS.trunkWeapon.includes(slot))return 'trunkWeapon';return null;}
 function svIsRack(item){return !!SURV_ITEMS[item?.id]?.rackSlots;}
 function svHasRack(c,slot){return svIsRack(c.equipment?.[slot]);}
-function svBarItem(c){const e=c.equipment;return ['lightbar','fogBar'].includes(e?.roof?.id)?e.roof:svHasRack(c,'roof')&&['lightbar','fogBar'].includes(e?.rackBar?.id)?e.rackBar:null;}
+function svBarItem(c){const e=c.equipment;return ['lightbar','fogBar','owlBar'].includes(e?.roof?.id)?e.roof:svHasRack(c,'roof')&&['lightbar','fogBar','owlBar'].includes(e?.rackBar?.id)?e.rackBar:null;}
 function svHasBar(c){return !!svBarItem(c)||c.spec.bodyClass==='pickup'&&!c.barDetached;}
 function svBarOn(c){return c.alive&&svHasBar(c)&&(c.svBarEnabled??(!!svBarItem(c)&&!c.lightsOff));}
 function svHasSearchlight(c){const e=c.equipment;if(!e)return false;for(const slot of SV_SEEK_SLOTS)if(e[slot]?.id==='searchlight'&&svHasRack(c,svRackParent(slot)))return true;return false;}
@@ -113,6 +113,7 @@ si('stockSuspension','Стандарт','parts',['suspension'],'Штатный �
 si('angleSuspension','Выворот','parts',['suspension'],'Выворот +30% на малой скорости · меньше радиус разворота',{steer:1.30});
 
 si('fogBar','Люстра жёлтого света','parts',['roof','rackBar'],'Жёлтые противотуманные фары · отдельная кнопка · повышенная видимость в тумане');
+si('owlBar','Сова','parts',['roof','rackBar'],'Янтарная люстра · немного повышает видимость сквозь метель и туман');
 si('syncFire','Синхронизатор «Дуплет»','parts',['roof'],'Одинаковые пушки на обоих крыльях стреляют одновременно');
 si('tankTurret','Оторванная башня танка','super',['roof'],'Добыча с босса · 50% автоприцел · 5 секунд',{ammo:'tankShellAmmo',mag:1,delay:5,reload:5,range:850,spread:.11,damage:60,rare:true});
 si('tankShellAmmo','Танковые снаряды','other',[],'До 50 в ячейке · редкая добыча',{stack:50,rare:true});
