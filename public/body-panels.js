@@ -1,11 +1,12 @@
 'use strict';
-// Visual panel topology for the three revised shells. X is forward, Y right.
+// Visual panel topology for the revised shells. X is forward, Y right.
 // Coordinates are normalized to the existing half-length and half-width.
 const iaPanelModels=Object.freeze({
  '180sx':{hood:.36,rearHinge:-.37,rearEdge:-.91,roofWidth:.60,frontSeam:.925,rearSeam:-.975},
  stagea:{hood:.44,rearHinge:-.855,rearEdge:-.96,roofWidth:.68,frontSeam:.95,rearSeam:-.99},
  hilux:{hood:.54,rearHinge:-.965,rearEdge:-1,roofWidth:.66,frontSeam:.95,rearSeam:-.97,tailgate:true},
- f250:{hood:.53,rearHinge:-.967,rearEdge:-1,roofWidth:.68,frontSeam:.965,rearSeam:-.975,tailgate:true}
+ f250:{hood:.53,rearHinge:-.967,rearEdge:-1,roofWidth:.68,frontSeam:.965,rearSeam:-.975,tailgate:true},
+ d21:{hood:.52,rearHinge:-.96,rearEdge:-1,roofWidth:.69,frontSeam:.962,rearSeam:-.965,tailgate:true}
 });
 function iaPanelModel(s){return iaPanelModels[s.shape]||null;}
 function iaPanelTopology(s){
@@ -38,8 +39,16 @@ function iaPanelHit(c,point,face=impactFace(c,point)){
 }
 function iaPanelImpact(c,n,point,face,p){
  const hit=iaPanelHit(c,point,face);if(!hit)return false;
- p.zones||={};const increment=k=>p.zones[k]=Math.min(6,(p.zones[k]||0)+1);
- increment(hit.zone);if(hit.secondary)increment(hit.secondary);
+ p.zones||={};
+ // Units of local panel stress, not hit count or HP. Very light taps
+ // leave surface marks but cannot instantly unlatch an intact panel.
+ const stress=Math.min(6,Math.pow(Math.max(0,n-1.5)/12,1.15));
+ const increment=(k,scale=1)=>p.zones[k]=Math.min(6,(p.zones[k]||0)+stress*scale);
+ increment(hit.zone);if(hit.secondary)increment(hit.secondary,.88);
+ if(face==='front')p.hood=Math.max(...['hoodLeft','hoodCenter','hoodRight'].map(k=>p.zones[k]||0));
+ else if(face==='rear')p.rear=p.zones.rearLid||0;
+ else p[face]=Math.max(0,...Object.keys(p.zones).filter(k=>k.startsWith(face)).map(k=>p.zones[k]));
+ if(c.spec.bodyClass==='pickup'&&c.spec.shape!=='d21'&&typeof iaDetachPickupBar==='function'&&((hit.zone==='rearLid'&&p.zones[hit.zone]>=4.3)||(/RearWing$/.test(hit.zone)&&p.zones[hit.zone]>=4.5)))iaDetachPickupBar(c);
  if(/^left\d|^right\d/.test(hit.zone)){c.doorHits||={};c.doorHits[hit.zone]=p.zones[hit.zone];}
  return true;
 }
@@ -57,7 +66,7 @@ function iaSharedBumperTop(g,c,d=null){
   g.save();g.beginPath();g.rect(front?seam:-L-1,-B*1.1,front?L-seam+1:seam+L+1,B*2.2);g.clip();
   // Shape and deformations are identical to the shell; separate material draw.
   bodyContour(g,s,c.marks||[]);const gr=g.createLinearGradient(0,-B,0,B);
-  if(s.shape==='f250'){gr.addColorStop(0,'#67777c');gr.addColorStop(.16,'#dce3e2');gr.addColorStop(.52,'#a7b4b7');gr.addColorStop(1,'#67777c');}else{gr.addColorStop(0,tint(col,'black',.42));gr.addColorStop(.15,tint(col,'white',.26));gr.addColorStop(.52,col);gr.addColorStop(1,tint(col,'black',.45));}g.fillStyle=gr;g.fill();g.strokeStyle='#1e272a';g.lineWidth=.48;g.stroke();g.clip();
+  if(s.shape==='d21'){gr.addColorStop(0,'#252d31');gr.addColorStop(.2,'#5c6365');gr.addColorStop(.58,'#454e52');gr.addColorStop(1,'#202b30');}else if(s.shape==='f250'){gr.addColorStop(0,'#67777c');gr.addColorStop(.16,'#dce3e2');gr.addColorStop(.52,'#a7b4b7');gr.addColorStop(1,'#67777c');}else{gr.addColorStop(0,tint(col,'black',.42));gr.addColorStop(.15,tint(col,'white',.26));gr.addColorStop(.52,col);gr.addColorStop(1,tint(col,'black',.45));}g.fillStyle=gr;g.fill();g.strokeStyle='#1e272a';g.lineWidth=.48;g.stroke();g.clip();
   g.strokeStyle='#d4dddd60';g.lineWidth=.5;g.beginPath();g.moveTo(seam,-B);g.lineTo(seam,B);g.stroke();drawDamage(g,c.marks||[]);g.restore();
  }
  g.restore();
