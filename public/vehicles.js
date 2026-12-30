@@ -68,6 +68,7 @@ function bodyContour(g,spec,marks){
  g.closePath();
 }
 function paintVehicle(g,spec,color,hp=100,alive=true,flash=false,boosting=false,shadow=true,marks=[],bodyOnly=false){
+ if(spec.shape==='hilux'&&typeof iaHiluxPaint==='function'){iaHiluxPaint(g,spec,color,hp,alive,flash,shadow,marks,bodyOnly);return;}
  if(spec.shape==='stagea'&&typeof iaStageaPaint==='function'){iaStageaPaint(g,spec,color,hp,alive,flash,shadow,marks,bodyOnly);return;}
  if(spec.shape==='180sx'&&typeof ia180sxPaint==='function'){ia180sxPaint(g,spec,color,hp,alive,flash,shadow,marks,bodyOnly);return;}
  if(typeof BP!=='undefined'&&BP[spec.shape]){paintBlueprintVehicle(g,spec,color,hp,alive,flash,shadow,marks,bodyOnly);return;}
