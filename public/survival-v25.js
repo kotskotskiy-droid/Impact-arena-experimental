@@ -47,11 +47,12 @@ function sv25WeatherTick(r){
  r.lastHour=r.hour;
 }
 function sv25Shape(o){if(o.iaPrivateGarage)return {w:40,h:66,kind:'garage',private:true};const r=MAP_OBJECTS[o.type]?.[1]||48;return o.role==='fuel'?{w:r*2.90,h:r*2.12,kind:'fuel'}:o.role==='garage'||o.type==='bigGarage'?{w:o.type==='bigGarage'?168:r*1.185,h:o.type==='bigGarage'?105:r*.975,kind:'garage',big:o.type==='bigGarage'}:o.role==='shop'?{w:r*2.37,h:r*1.86,kind:'shop'}:null;}
-function sv711ObjectRadius(o){if(o.iaPrivateGarage)return Math.hypot(40,66);if(o.type==='wreck'){const {hx,hy}=iaWreckGeometry(o);return Math.hypot(hx,hy);}const r=MAP_OBJECTS[o.type]?.[1]||20;return o.role==='fuel'?Math.hypot(r*2.90+98,r*2.12+104):o.role==='hospital'?r*4:o.role==='police'?r*2:o.type==='bigGarage'?199:o.role==='garage'?r*1.535:o.role==='shop'?r*3.013:r;}
+function sv711ObjectRadius(o){if(o.iaRail)return o.iaRail/2+8;if(o.iaPrivateGarage)return Math.hypot(40,66);if(o.type==='wreck'){const {hx,hy}=iaWreckGeometry(o);return Math.hypot(hx,hy);}const r=MAP_OBJECTS[o.type]?.[1]||20;return o.role==='fuel'?Math.hypot(r*2.90+98,r*2.12+104):o.role==='hospital'?r*4:o.role==='police'?r*2:o.type==='bigGarage'?199:o.role==='garage'?r*1.535:o.role==='shop'?r*3.013:r;}
 function sv711MarkerDistance(o){const b=sv25Shape(o);return (b?b.h+(o.role==='fuel'?65:0):(MAP_OBJECTS[o.type]?.[1]||20)*.62*sv713BuildingScale(o))+42;}
 function sv25Local(o,x,y){const a=(o.rot||0)*Math.PI/180,co=Math.cos(a),si=Math.sin(a),dx=x-o.x,dy=y-o.y;return {x:dx*co+dy*si,y:-dx*si+dy*co};}
 function sv25Inside(o,c){const b=sv25Shape(o);if(!b)return false;const p=sv25Local(o,c.x,c.y);return Math.abs(p.x)<b.w&&p.y>-b.h&&p.y<b.h+(b.kind==='garage'&&!b.private?37:0);}
 function sv25Obstacles(o){
+ if(o.iaRail){const hx=o.iaRail/2,hy=4;return [{x:o.x,y:o.y,a:o.rot*Math.PI/180,hx,hy,r:Math.hypot(hx,hy),height:7,custom:true,object:o}];}
  if(o.sv716Welcome)return o.sv716Mounted?[]:[{x:o.x,y:o.y,a:0,hx:83,hy:13,r:85,custom:true,object:o}];
  if(o.sv716Rocket)return [{x:o.x,y:o.y,a:o.rot*Math.PI/180,hx:15,hy:6,r:Math.hypot(15,6),custom:true,object:o}];
 
@@ -134,10 +135,22 @@ function sv25TankerControl(c,dt){
 }
 function sv25TankerHit(c,p,q){if(c.tankerStopped||c.tankerEscaped)return;const local=sv25Local({x:c.x,y:c.y,rot:c.a*180/Math.PI},q.x,q.y);if(local.x>c.spec.length*.12&&local.x<c.spec.length*.53&&Math.abs(local.y)<c.spec.width*.54){c.driverHP-=p.damage;if(c.driverHP<=0)sv25StopTanker(c);}}
 function sv25StopTanker(c){
- if(c.tankerStopped)return;c.tankerStopped=true;c.vx=c.vy=c.yawRate=0;c.driverHP=0;c.lightsOff=true;c.alert=false;c.targetedUntil=0;c.targetedBy=null;sv32LightCache.stamp=-1;
+ if(c.tankerStopped)return;
+ const speed=Math.hypot(c.vx,c.vy);c.tankerStopped=true;c.driverHP=0;c.lightsOff=true;c.alert=false;c.targetedUntil=0;c.targetedBy=null;c.iaCoast={speed,initial:speed,distance:0,total:150*SV32_M,base:c.x-svHighwayCenter(customRun.map,c.y),sign:c.vy<0?-1:1};sv32LightCache.stamp=-1;
+ if(speed<2)iaFinishTankerCoast(c);
+}
+function iaFinishTankerCoast(c){if(c.iaCoastDone)return;c.iaCoastDone=true;c.iaCoast=null;c.vx=c.vy=c.yawRate=0;if(c.trailer)c.trailer.vx=c.trailer.vy=0;
  const m=customRun.map;m.v34TankerWon=true;customRun.forecaster=true;
  if(!survLoot.some(q=>q.car===c&&q.tanker))survLoot.push({x:c.x,y:c.y,car:c,items:[survItem('zbsBat'),survItem('repairkit')],cash:svInt(5,10),fuel:280,weather:true,tanker:true});
  notify('ПОБЕДА · ЦИСТЕРНА ОСТАНОВЛЕНА\nВыход ищи слева по знаку',6500);
+}
+function iaTankerCoastTick(c,dt){
+ const q=c.iaCoast;if(!q)return;
+ const decel=q.initial*q.initial/(2*q.total),v=Math.max(0,q.speed-decel*dt),ds=Math.min(q.total-q.distance,(q.speed+v)*.5*Math.min(dt,q.speed/Math.max(.001,decel))),nx=c.x,ny=c.y;
+ q.distance+=ds;q.speed=v;c.y+=q.sign*ds;const phase=q.distance/q.total,amp=380/4*.65*Math.sin(Math.PI*phase);
+ c.x=svHighwayCenter(customRun.map,c.y)+q.base+amp*Math.sin(phase*TAU*2.5);
+ c.vx=(c.x-nx)/Math.max(dt,.001);c.vy=(c.y-ny)/Math.max(dt,.001);if(ds>.05)c.a=Math.atan2(c.vy,c.vx);
+ if(q.distance>=q.total-.05||v<.1)iaFinishTankerCoast(c);
 }
 function sv25LootActions(actions,p){if(p.tanker&&!p.claimed)csButton('Сесть в грузовик · 20 км',()=>sv27StartDelivery(p),actions);if(p.weather)csButton('Погодный сигнализатор',()=>{customRun.forecaster=true;p.weather=false;svRender();},actions);if(p.fuel>0)csButton('Забрать топливо',()=>{let n=Math.min(p.fuel,survCapacity(player)-customRun.fuel);customRun.fuel+=n;p.fuel-=n;for(const i of player.cargo){if(i?.id==='can'){n=Math.min(20-i.fuel,p.fuel);i.fuel+=n;p.fuel-=n;}}svRender();},actions);}
 function sv25Tick(dt){const m=customRun.map;for(const o of m.objects)if(o.explodeAt&&clock>=o.explodeAt){o.explodeAt=0;o.destroyed=true;sv25Blast(o.x,o.y,null);notify('ВЗРЫВ АЗС');}
@@ -155,7 +168,7 @@ function iaTankerPhysics(dt){
   for(const o of cars){if(o===c||o.tanker||o.spawnShield>0)continue;const ox=v.vx,oy=v.vy;collide(v,o);c.vx+=(v.vx-ox)*.22;c.vy+=(v.vy-oy)*.22;v.hp=1000;v.alive=true;}
   // Obstacles contact the trailer independently; force is transferred to the tractor.
   const ax=v.x,ay=v.y;resolveObstacleCollisions(v);c.x+=(v.x-ax)*.35;c.y+=(v.y-ay)*.35;c.vx+=(v.x-px)*.3;c.vy+=(v.y-py)*.3;v.hp=1000;v.alive=true;
-  if(c.tankerStopped){c.vx=c.vy=0;v.vx=v.vy=0;}const hitch=c.spec.length*.5+3;v.hitchX=c.x-Math.cos(c.a)*hitch;v.hitchY=c.y-Math.sin(c.a)*hitch;v.x=v.hitchX-Math.cos(v.a)*v.spec.length*.5;v.y=v.hitchY-Math.sin(v.a)*v.spec.length*.5;
+  if(c.tankerStopped&&!c.iaCoast){c.vx=c.vy=0;v.vx=v.vy=0;}const hitch=c.spec.length*.5+3;v.hitchX=c.x-Math.cos(c.a)*hitch;v.hitchY=c.y-Math.sin(c.a)*hitch;v.x=v.hitchX-Math.cos(v.a)*v.spec.length*.5;v.y=v.hitchY-Math.sin(v.a)*v.spec.length*.5;
  }
 }
 function sv25DrawTanker(g,c){if(c.tankerEscaped)return;iaTankerTrailer(c);drawHighwayTruck(g,c);}

@@ -301,8 +301,8 @@ function v34RenderCars(visible){
 // World-space point light and finite-height shadows, cached at 10 Hz.
 const iaFlareCache=new WeakMap();
 function iaFlareShadowData(f){
- const r=sv32FlareRad(f),h=Math.max(1,65*(f.age<19?1-(f.age-4)/15:0)),old=iaFlareCache.get(f);
- if(old&&old.map===customRun.map&&Math.abs(old.age-f.age)<.1&&Math.hypot(old.x-f.x,old.y-f.y)<3)return old;
+ const r=sv32FlareRad(f),h=f.iaHeight??Math.max(1,65*(f.age<19?1-(f.age-4)/15:0)),old=iaFlareCache.get(f);
+ if(old&&old.map===customRun.map&&Math.abs(old.age-f.age)<(f.iaRadius?.18:.1)&&Math.hypot(old.x-f.x,old.y-f.y)<3)return old;
  const d={map:customRun.map,age:f.age,x:f.x,y:f.y,r,h,blocks:[],polys:[],mask:old?.mask,tint:old?.tint,painted:false};
  const blockers=r>0?v34Blockers(f.x,f.y,r):[],trucks=new Set(),shapes=[];
  for(const o of blockers){const t=o.vehicle;if(t&&(t.truck||t.tanker)){if(!trucks.has(t)){trucks.add(t);shapes.push(...iaTruckShadowShapes(t));}}else shapes.push(o);}
@@ -313,6 +313,7 @@ function iaFlareShadowData(f){
   return out;
  }
  for(const o of shapes){
+  if(f.iaOwner&&o.object===f.iaOwner)continue;
   const k=o.object?.type||'',rad=o.visionR||o.r||8,co=Math.cos(o.a||0),si=Math.sin(o.a||0);
   const height=o.height??(o.vehicle?(o.vehicle.tanker||o.vehicle.truck?43:22):k&&mapBuilding(k)?(k.startsWith('flat')?70:k.startsWith('house')?52:42)*(o.object?.destroyed?.24:1):k==='tree'?58:k==='bush'?9:k==='streetlamp'||k==='watchtower'?65:/truck|cabover/i.test(k)?43:k==='wreck'?13:k==='cone'?8:14);
   if(Math.hypot(o.x-f.x,o.y-f.y)<2)continue;
@@ -333,7 +334,7 @@ function iaFlareLitAt(f,x,y,target){
 }
 function iaFlarePool(g,f,mask){
  const r=sv32FlareRad(f);if(!r||!v34DiskMayTouchView(f.x,f.y,r))return;
- const d=iaFlareShadowData(f),size=512;
+ const d=iaFlareShadowData(f),size=f.iaRadius?192:512;
  if(!d.painted){
   const cv=d.mask||document.createElement('canvas');d.mask=cv;cv.width=cv.height=size;const q=cv.getContext('2d'),k=size/(2*d.r);
   q.setTransform(k,0,0,k,size/2-d.x*k,size/2-d.y*k);
@@ -347,7 +348,7 @@ function iaFlarePool(g,f,mask){
   }
   const tint=d.tint||document.createElement('canvas');d.tint=tint;tint.width=tint.height=size;const t=tint.getContext('2d');t.drawImage(cv,0,0);t.globalCompositeOperation='source-in';t.fillStyle=f.color||'#ffb55a';t.fillRect(0,0,size,size);d.painted=true;
  }
- g.save();g.globalCompositeOperation=mask?'destination-out':'screen';g.globalAlpha=mask?(f.age>=14?.8:1):.12;g.drawImage(mask?d.mask:d.tint,d.x-d.r,d.y-d.r,d.r*2,d.r*2);g.restore();
+ g.save();g.globalCompositeOperation=mask?'destination-out':'screen';g.globalAlpha=mask?(f.iaAlpha??(f.age>=14?.8:1)):(f.iaTint??.12);g.drawImage(mask?d.mask:d.tint,d.x-d.r,d.y-d.r,d.r*2,d.r*2);g.restore();
 }
 function v34NightMask(q,g,scale,night,flash){
  const dark=v33Darkness(),shade=.02;
@@ -364,15 +365,13 @@ function v34NightMask(q,g,scale,night,flash){
  q.fillStyle='rgba(0,0,0,'+(alpha?1-base/alpha:1)+')';q.fill();
  for(const l of sv32Lights())if(Math.hypot(l.x-view.cx,l.y-view.cy)<span+l.r){v34Beam(q,l,true);if(l.owner===player){const r=l.r>100?24:16;sv32Pool(q,l.x+Math.cos(l.a)*5,l.y+Math.sin(l.a)*5,r,.32*l.alpha);}}
  v34DrawFxLights(q,true,dark);if(svLaserFrame?.hit)sv32Pool(q,svLaserFrame.tx,svLaserFrame.ty,7,.7);
- iaStreetLamps(q,true);
- for(const o of customRun.map.objects){const b=sv25Shape(o);if(b&&b.kind!=='shop'&&!o.destroyed&&Math.hypot(o.x-player.x,o.y-player.y)<350)sv32Pool(q,o.x,o.y,Math.max(b.w,b.h)*1.3,.48);}
  for(const z of customRun.map.zones||[])if(z.faction&&z.faction!=='law'&&z.faction!=='wander'&&z.home){
   // The entire circular pool must be offscreen, accounting for rotating camera.
   if(iaOptLights){const dx=z.home.x-view.cx,dy=z.home.y-view.cy,limit=Math.hypot(view.w,view.h)/(2*view.s)+102;if(dx*dx+dy*dy>limit*limit)continue;}
   sv32Pool(q,z.home.x,z.home.y,100,.85);
  }
- }finally{v34EndPass();q.restore();}for(const f of customRun.sv32Flares||[])iaFlarePool(q,f,true);q.restore();g.drawImage(svDarkCanvas,0,0,view.w,view.h);
- g.save();svWorldTransform(g);v34BeginPass();try{if(v34FxLights.length){g.save();v34SightClip(g,true);v34DrawFxLights(g,false,dark);g.restore();}v34SightClip(g);iaStreetLamps(g,false);for(const l of sv32Lights()){if(Math.hypot(l.x-player.x,l.y-player.y)>span||!v34Clear(player.x,player.y,l.x,l.y,player,l.owner))continue;g.globalCompositeOperation='screen';sv32Pool(g,l.x,l.y,8,dark*.35*l.alpha,l.color);g.fillStyle=l.color;g.globalAlpha=dark*l.alpha*.8;g.beginPath();g.arc(l.x,l.y,1.5,0,TAU);g.fill();g.globalAlpha=1;}}finally{v34EndPass();g.restore();}g.save();svWorldTransform(g);for(const f of customRun.sv32Flares||[])iaFlarePool(g,f,false);for(const t of cars)if((t.tanker||t.truck)&&iaTruckVisible(t))iaTruckMarkers(g,t,true);g.restore();
+ }finally{v34EndPass();q.restore();}iaStreetLamps(q,true);for(const f of customRun.sv32Flares||[])iaFlarePool(q,f,true);q.restore();g.drawImage(svDarkCanvas,0,0,view.w,view.h);
+ g.save();svWorldTransform(g);v34BeginPass();try{if(v34FxLights.length){g.save();v34SightClip(g,true);v34DrawFxLights(g,false,dark);g.restore();}v34SightClip(g);for(const l of sv32Lights()){if(Math.hypot(l.x-player.x,l.y-player.y)>span||!v34Clear(player.x,player.y,l.x,l.y,player,l.owner))continue;g.globalCompositeOperation='screen';sv32Pool(g,l.x,l.y,8,dark*.35*l.alpha,l.color);g.fillStyle=l.color;g.globalAlpha=dark*l.alpha*.8;g.beginPath();g.arc(l.x,l.y,1.5,0,TAU);g.fill();g.globalAlpha=1;}}finally{v34EndPass();g.restore();}g.save();svWorldTransform(g);iaStreetLamps(g,false);for(const f of customRun.sv32Flares||[])iaFlarePool(g,f,false);for(const t of cars)if((t.tanker||t.truck)&&iaTruckVisible(t))iaTruckMarkers(g,t,true);g.restore();
 }
 function v34DrawCanopies(g){const span=Math.hypot(view.w,view.h)/view.s*.72;for(const o of customRun.map.objects){if(!['tree','bush'].includes(o.type)||Math.hypot(o.x-view.cx,o.y-view.cy)>span+(MAP_OBJECTS[o.type]?.[1]||100))continue;g.save();if(Math.hypot(player.x-o.x,player.y-o.y)<(o.type==='tree'?36:MAP_OBJECTS.bush[1]))g.globalAlpha=.75;paintMapObject(g,o,false);g.restore();}}
 function v34Door(c){return {x:c.x+Math.cos(c.a)*c.spec.length*.12-Math.sin(c.a)*(c.spec.width*.5+6),y:c.y+Math.sin(c.a)*c.spec.length*.12+Math.cos(c.a)*(c.spec.width*.5+6)};}
@@ -523,7 +522,16 @@ function v34RoadDetails(g,m){
 }
 function v34HighwayCenter(m,y){const d=mapDims(m),t=(y-(m.v34Offset||0))/1700,p=m.highwayCenter;const k=Math.floor(t),f=t-k,noise=i=>{const v=Math.sin(i*127.1+p.phase*311.7)*43758.5453;return (v-Math.floor(v))*2-1;};return d.w*.5+165*lerp(noise(k),noise(k+1),f*f*(3-2*f));}
 function v34HighwayRows(m){const d=mapDims(m);m.roads=[{type:'asphalt',width:380,p:Array.from({length:Math.ceil(d.h/32)+1},(_,i)=>({x:v34HighwayCenter(m,i*32),y:i*32}))}];if(m.v34TankerStart!=null)for(const o of m.objects)if(o.v34TankerExit){const y=o.y,c=v34HighwayCenter(m,y+160);m.roads.push({type:'asphalt',width:112,p:[{x:c-100,y:y+160},{x:v34HighwayCenter(m,y+80)-215,y:y+80},{x:o.x,y}]});}v34RoadInvalidate(m);m.cells.fill('grass');v34Raster(m);}
-function v34HighwayObjects(m,y0,y1){for(let y=y0;y<y1;y+=72){for(const s of [-1,1]){if(m.v34TankerStart!=null&&s<0&&v34TankerExitNear(m,y))continue;const x=v34HighwayCenter(m,y),dx=v34HighwayCenter(m,y+10)-v34HighwayCenter(m,y-10);sv32Obj(m,'barrier',x+s*242,y,Math.atan2(20,dx)*180/Math.PI);}}for(let y=y0+230;y<y1-100;y+=svInt(320,580)){if((m.v34TankerStart==null||!v34TankerExitNear(m,y))&&iaGameRand()<.6)sv32Obj(m,svPick(['wreck','cone','truckBox']),v34HighwayCenter(m,y)+(iaGameRand()<.5?-1:1)*170,y,90);}}
+function v34HighwayObjects(m,y0,y1){
+ const off=m.v34Offset||0,step=192,first=Math.ceil((y0-off)/step),last=Math.floor((y1-off)/step);
+ for(let k=first;k<=last;k++){const y=off+k*step;if(y<90||y>mapDims(m).h-90)continue;for(const side of [-1,1]){
+  if((k%13+13)%13===5||side<0&&m.v34TankerStart!=null&&[y-96,y,y+96].some(v=>v34TankerExitNear(m,v)))continue;
+  const yA=y-step/2+3,yB=y+step/2-3,xA=v34HighwayCenter(m,yA)+side*230,xB=v34HighwayCenter(m,yB)+side*230;
+  if(m.objects.some(o=>o.iaRail&&o.iaRailKey===k+':'+side))continue;
+  sv32Obj(m,'barrier',(xA+xB)/2,(yA+yB)/2,Math.atan2(yB-yA,xB-xA)*180/Math.PI,{iaRail:Math.hypot(xB-xA,yB-yA),iaRailKey:k+':'+side});
+ }}
+ for(let y=y0+230;y<y1-100;y+=svInt(320,580)){if((m.v34TankerStart==null||!v34TankerExitNear(m,y))&&iaGameRand()<.6)sv32Obj(m,svPick(['wreck','cone','truckBox']),v34HighwayCenter(m,y)+(iaGameRand()<.5?-1:1)*170,y,90);}
+}
 function v34HighwayInit(m,id,from){m.v34Highway=true;m.v34Vector=true;m.v34Offset=0;m.v34ExitTarget='sv-gen-'+((Number(id.split('-').at(-1))||2)+1);m.objects=m.objects.filter(o=>o.type==='tunnel'&&o.target===from);const d=mapDims(m),back=m.objects[0];back.x=v34HighwayCenter(m,back.y);back.v34Locked=true;m.spawn={x:back.x,y:back.y-100};m.v34TankerStart=m.spawn.y;v34TankerExits(m);const z=m.zones[0],y=back.y-(m.encounter.flee?450:20),x=v34HighwayCenter(m,y);Object.assign(z,{x:x-145,y:y-60,home:{x,y}});v34HighwayRows(m);v34HighwayObjects(m,80,d.h-280);return m;}
 // Tanker pursuit uses the existing bounded road window, with global route coordinates.
 const V34_TANKER_EXIT=1000*SV32_M,V34_TANKER_ESCAPE=2000*SV32_M;
@@ -551,7 +559,7 @@ function v34TankerEscape(m,c){
 function v34TankerTick(m,dt){
  if(m.v34TankerEscaped)return;
  let remote=m.v34TankerRemote,c=remote?.car||cars.find(v=>v.tanker);
- if(!c)return;if(c.tankerStopped){m.v34TankerWon=true;return;}if(!c.alive){sv25StopTanker(c);return;}
+ if(!c)return;if(c.tankerStopped){if(!c.iaCoast&&!c.iaCoastDone)iaFinishTankerCoast(c);return;}if(!c.alive){sv25StopTanker(c);return;}
  if(remote){remote.y-=remote.speed*dt;const y=remote.y+m.v34Offset,x=v34HighwayCenter(m,y);
   if(player.y>y&&Math.hypot(player.x-x,player.y-y)>=V34_TANKER_ESCAPE){v34TankerEscape(m,c);return;}
   // Restore the same truck with its damage and driver health as the road window catches up.
@@ -809,7 +817,26 @@ function iaPrivateGaragePrepare(m){
  v34RoadInvalidate(m);if(placed&&!m.sv716Starter)v34Raster(m);
 }
 
-function iaStreetLamps(g,mask){if(customRun?.root!==SURV_RANGE)return;for(const o of customRun.map.objects){if(o.type!=='streetlamp'||o.destroyed)continue;const a=(o.rot||0)*Math.PI/180,x=o.x+15*Math.cos(a),y=o.y+15*Math.sin(a),r=185;g.save();g.globalCompositeOperation=mask?'destination-out':'screen';const grad=g.createRadialGradient(x,y,0,x,y,r);grad.addColorStop(0,mask?'#000f':'#ffbd626e');grad.addColorStop(.35,mask?'#000e':'#ffbb5d39');grad.addColorStop(.72,mask?'#0005':'#ffba5215');grad.addColorStop(1,'#0000');g.fillStyle=grad;g.fillRect(x-r,y-r,r*2,r*2);g.restore();}}
+// Fixed world-space lights: a fixture never occludes itself and shadows originate at the fixture.
+const iaFacilityCache=new WeakMap();
+let iaFacilityFrame={};
+function iaFacilitySources(){
+ const m=customRun?.map;if(!m)return [];if(iaFacilityFrame.map===m&&iaFacilityFrame.clock===clock)return iaFacilityFrame.list;
+ const list=[],phase=clock%60;
+ for(const o of m.objects){if(o.destroyed)continue;const b=sv25Shape(o);if(o.type!=='streetlamp'&&b?.kind!=='fuel'&&b?.kind!=='garage')continue;
+  let fs=iaFacilityCache.get(o);if(!fs){fs=[];iaFacilityCache.set(o,fs);}
+  const a=(o.rot||0)*Math.PI/180,co=Math.cos(a),si=Math.sin(a);
+  const add=(i,x,y,r,h,color,alpha,tint,clip)=>{const f=fs[i]??(fs[i]={});Object.assign(f,{x:o.x+x*co-y*si,y:o.y+x*si+y*co,age:clock,iaOwner:o,iaRadius:r,iaHeight:h,color,iaAlpha:alpha,iaTint:tint,clip});list.push(f);};
+  if(o.type==='streetlamp'){add(0,15,0,185,67,'#ffbd62',.97,.23);continue;}
+  if(b.kind==='fuel'){let i=0;for(const x of [-b.w*.52,b.w*.52])for(const y of [-b.h*.42,b.h*.42]){const j=i++;if(j===0&&clock>=60&&(phase<.2||(phase>=.4&&phase<.6)))continue;add(j,x,y,Math.max(95,b.h*1.17),48,'#e6f3ff',.76,.16);}}
+  else{let i=0;for(const x of b.big?[-b.w*2/3,0]:[0])add(i++,x,b.h-15,Math.max(95,b.h*.94),39,'#fff1cc',.8,.19,{o,x,w:b.big?b.w/3-7:b.w*.68,h:b.h});}
+ }
+ iaFacilityFrame={map:m,clock,list};return list;
+}
+function iaFacilityInClip(f,x,y){if(!f.clip)return true;const {o,w,h,x:cx}=f.clip,a=(o.rot||0)*Math.PI/180,dx=x-o.x,dy=y-o.y;return Math.abs(dx*Math.cos(a)+dy*Math.sin(a)-cx)<w&&(-dx*Math.sin(a)+dy*Math.cos(a))>-h;}
+function iaFacilityLitAt(x,y,target){return iaFacilitySources().some(f=>Math.hypot(x-f.x,y-f.y)<f.iaRadius&&iaFacilityInClip(f,x,y)&&iaFlareLitAt(f,x,y,target));}
+function iaStreetLamps(g,mask){for(const f of iaFacilitySources()){if(!v34DiskMayTouchView(f.x,f.y,f.iaRadius))continue;g.save();if(f.clip){const {o,w,h,x}=f.clip,a=(o.rot||0)*Math.PI/180;g.translate(o.x,o.y);g.rotate(a);g.beginPath();g.rect(x-w,-h,2*w,2*h+f.iaRadius);g.clip();g.rotate(-a);g.translate(-o.x,-o.y);}iaFlarePool(g,f,mask);g.restore();}}
+
 
 // Path around the inflated oriented vehicle rectangle to the driver's door.
 function iaBoardCar(p,c,dt){

@@ -178,7 +178,7 @@ function iaDrawTruckCab(g,t){
  // Cabover: short broad cab, large two-pane windscreen, not a full-length box.
  const gradient=g.createLinearGradient(0,-D,0,D);gradient.addColorStop(0,'#637986');gradient.addColorStop(.18,t.color);gradient.addColorStop(.72,t.color);gradient.addColorStop(1,'#48525a');
  truckBox(g,sleeperBack,-D+2,cabFront-sleeperBack,D*2-4,4,gradient);
- iaTruckTexture(g,hood?1:((t.id??0)%2?3:2),sleeperBack+3,-D+5,Math.max(5,cabFront-sleeperBack-12),D*2-10,.80);
+ if(hood)iaTruckTexture(g,1,sleeperBack+3,-D+5,Math.max(5,cabFront-sleeperBack-12),D*2-10,.80);
  const winX=cabFront-10;truckBox(g,winX,-D+4,9,D*2-8,2,'#233e4d','#6f8790');g.fillStyle='#8fa7b0';g.fillRect(winX+1,-D+7,2,D*2-14);g.fillStyle='#263a46';g.fillRect(winX,-.7,9,1.4);
  g.strokeStyle='#263137';g.lineWidth=.8;g.beginPath();g.moveTo(cabBack,-D+4);g.lineTo(cabBack,D-4);g.stroke();
  if(!hood){truckBox(g,nose-4,-D*.64,4,D*1.28,1,'#8c9a9e');for(let y=-D*.59;y<D*.59;y+=2)g.fillStyle='#414d51',g.fillRect(nose-3,y,2,.65);}

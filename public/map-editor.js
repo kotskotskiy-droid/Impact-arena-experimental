@@ -160,6 +160,7 @@ function paintMapObject(g,o,label=false){
  if(o.sv716Rocket){sv716DrawRocket(g,o);return;}
  if(o.sv717Black){g.save();g.translate(o.x,o.y);g.fillStyle='#100f15';g.fillRect(-78,-60,156,120);g.fillStyle='#241e28';g.fillRect(-78,-60,156,60);g.strokeStyle='#48404a';g.strokeRect(-78,-60,156,120);g.fillStyle='#351a22';g.fillRect(-10,40,20,20);g.restore();return;}
 
+ if(o.iaRail){g.save();g.translate(o.x,o.y);g.rotate((o.rot||0)*Math.PI/180);const l=o.iaRail;for(let x=-l/2+6;x<l/2;x+=35){g.fillStyle='#555c60';g.fillRect(x-2,-5,4,10);}g.fillStyle='#757e81';g.fillRect(-l/2,-3,l,6);g.fillStyle='#b4b9b8';g.fillRect(-l/2,-3,l,1.5);g.fillStyle='#414a4e';g.fillRect(-l/2,1,l,1.7);g.restore();return;}
  if(/^(truck|cabover)(Box|Tank)$/.test(o.type)){drawHighwayTruck(g,iaParkedTruckParts(o));return;}
  if(typeof sv25PaintBuilding==='function'&&sv25PaintBuilding(g,o,label))return;
  const kind=o.type,r=MAP_OBJECTS[kind]?.[1]||20,a=(o.rot||0)*Math.PI/180;g.save();g.translate(o.x,o.y);g.rotate(a);

@@ -76,14 +76,14 @@ function sv32Pool(g,x,y,r,alpha,color='#000000'){
  }
  g.fillStyle=iaPoolGradient(g,x,y,r,color,a,b);g.fillRect(x-r,y-r,r*2,r*2);
 }
-function sv32FlareRad(f){return f.age<4?0:f.age<19?Math.max(30,150-(f.age-4)*8)*SV32_M:f.age<24?15*SV32_M:0;}
+function sv32FlareRad(f){if(f.iaRadius)return f.iaRadius;return f.age<4?0:f.age<19?Math.max(30,150-(f.age-4)*8)*SV32_M:f.age<24?15*SV32_M:0;}
 function sv32LightAt(x,y,c,target=c){
  const darkness=v33Darkness();if(darkness<.03)return true;
  const wv=sv29WeatherVision();
  if(c){const ambient=(20+(1-darkness)**1.5*(c===player?Math.hypot(view.w,view.h)/view.s:490))*wv,dx=c.x-x,dy=c.y-y;if(dx*dx+dy*dy<ambient*ambient)return true;}
  const flares=customRun.sv32Flares;
  if(flares)for(let i=0;i<flares.length;i++){const f=flares[i],fr=sv32FlareRad(f);if(fr<=0)continue;const dx=x-f.x,dy=y-f.y;if(dx*dx+dy*dy<fr*fr&&iaFlareLitAt(f,x,y,target))return true;}
- if(customRun?.root===SURV_RANGE&&customRun.map.objects.some(o=>o.type==='streetlamp'&&Math.hypot(x-o.x,y-o.y)<170))return true;
+ if(iaFacilityLitAt(x,y,target))return true;
  const lights=sv32Lights();
  for(let i=0;i<lights.length;i++){const l=lights[i],dx=x-l.x,dy=y-l.y,maxR=l.r*.94;if(dx*dx+dy*dy>=maxR*maxR)continue;if(Math.abs(angleDiff(Math.atan2(dy,dx),l.a))<l.arc&&v34Clear(l.x,l.y,x,y,l.owner,target))return true;}
  return false;

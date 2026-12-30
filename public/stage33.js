@@ -148,6 +148,7 @@ function iaSolarMapShadows(g,sun,q,opaque=false){
  g.save();g.beginPath();
  for(const o of customRun.map.objects){
   const k=o.type,r=MAP_OBJECTS[k]?.[1]||20,a=(o.rot||0)*Math.PI/180;
+  if(o.iaRail){if(iaSolarInView(o.x,o.y,o.iaRail/2,7,sun))iaSolarBox(g,o.x,o.y,a,o.iaRail/2,3,7,sun);continue;}
   if(['repair','boost','armor','ball','goal','spawn','tunnel'].includes(k))continue;
   const b=mapBuilding(k)?sv25Shape(o):null,scale=mapBuilding(k)?sv713BuildingScale(o):1;
   let rx=b?.w||r*.79*scale,ry=b?.h||r*.62*scale,h=mapBuilding(k)?(k.startsWith('flat')?70:k.startsWith('house')?52:42)*Math.min(2.5,scale):k==='tree'?58:k==='bush'?9:k==='watchtower'?68:k==='statue'?52:/truck|cabover/i.test(k)?44:k==='streetlamp'?65:k==='column'?32:k==='sign'?20:k==='cone'?8:k==='stump'?5:k==='cactus'?23:k==='dryBush'?6:14;
