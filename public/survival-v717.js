@@ -16,7 +16,7 @@ function sv717Choice(r,yes){const e=r.sv717;closeCustomService();$('csBack').hid
 function sv717Build(r){const m={id:SV717_GRAVE,name:'Ночь мертвых живцов',sw:6,sh:6,cells:Array(900).fill('grass'),objects:[],zones:[],roads:[],v34Vector:true,sv717Grave:true,physics:'normal',spawn:{x:220,y:960},graves:[],zombies:[]};
  v34Road(m,[{x:120,y:960},{x:1800,y:960}],118);v34Road(m,[{x:960,y:150},{x:960,y:1770}],105);for(const y of [440,1480])v34Road(m,[{x:260,y},{x:1660,y}],80,'dirt');for(const x of [300,1620])v34Road(m,[{x,y:440},{x,y:1480}],80,'dirt');v34Raster(m);
  m.objects.push({id:'sv717-exit',type:'tunnel',target:r.id,v34Locked:true,x:120,y:960,rot:0,name:'Выход'});m.objects.push({id:'sv717-house',type:'house1',role:'none',x:1090,y:820,rot:0,sv717Black:true});for(let y=220;y<1720;y+=100)for(let x=220;x<1720;x+=105)if(v34RoadDist(m,x,y)>40&&Math.hypot(x-1090,y-820)>100)m.graves.push({x,y,broken:false});r.generated[m.id]=m;r.zoneCache??={};r.zoneCache[m.id]=m;}
-function sv717Enter(r){const e=r.sv717,m=r.map;if(!m.sv717Grave)return;r.hour=0;r.weather='clear';r.nextThunder=null;r.thunder=0;m.sv717Rain=false;sv718Clear(m);sv717WagonRemove(e);e.phase=e.reviveScene?'reviving':'arrival';e.t=0;e.travel=0;e.lastX=player.x;e.lastY=player.y;if(e.reviveScene){m.objects=[];m.zombies=[];m.graveReveal=true;obstacles=[];invalidateObstacleGrid();sv717Approach(e);return;}e.wagon=sv717Wagon(1055,960,Math.PI);}
+function sv717Enter(r){const e=r.sv717,m=r.map;if(!m.sv717Grave)return;r.hour=0;r.weather='clear';r.nextThunder=null;r.thunder=0;m.sv717Rain=false;sv718Clear(m);sv717WagonRemove(e);e.phase=e.reviveScene?'reviving':'arrival';e.t=0;e.travel=0;e.lastX=player.x;e.lastY=player.y;if(e.reviveScene){m.objects=[];m.zombies=[];m.graveReveal=true;obstacles=[];invalidateObstacleGrid();updateCamera(1,true);sv717Approach(e);return;}e.wagon=sv717Wagon(1055,960,Math.PI);}
 function sv717Tear(e){const slots=Object.keys(player.equipment||{}).filter(k=>player.equipment[k]&&!['wheels','tank','engine','gearbox','drive','suspension'].includes(k));if(!slots.length)return;const k=svPick(slots);e.torn??={};e.torn[k]=player.equipment[k];player.equipment[k]=null;survApplySpec(player);notify('МЕРТВЕЦЫ СОРВАЛИ: '+survDef(e.torn[k]).name);}
 function sv717Tick(r,dt,control){const e=r.sv717,m=r.map;if(!e||!m.sv717Grave||!player.alive)return;
  if(e.phase==='arrival'){e.travel+=Math.hypot(player.x-e.lastX,player.y-e.lastY);e.lastX=player.x;e.lastY=player.y;if(!m.sv717Rain&&e.travel>=5*SV32_M){m.sv717Rain=true;r.thunder=.7;svThunder();}if(Math.hypot(player.x-960,player.y-960)<140){e.phase='brief';e.t=0;notify('Мои подопечные совсем обнаглели, поразбегались и не слушаются. Поезжай и верни их на место.',6500);}return;}
@@ -108,9 +108,10 @@ function sv717Restore(r){
 function sv717Map(g,s,ox,oy){const r=customRun,e=r?.sv717;if(!e)return;let p=e.phase==='accepted'&&r.id===e.origin?.id?e.portal:r.map.sv717Grave&&e.phase==='arrival'?{x:960,y:960}:null;if(!p)return;g.fillStyle='#f34b56';g.beginPath();g.arc(ox+p.x*s,oy+p.y*s,4,0,TAU);g.fill();}
 function sv717Ground(g){const m=customRun.map,e=customRun.sv717;if(!m.sv717Grave)return;g.save();if(m.graveReveal)for(const p of m.graves){if(Math.abs(p.x-view.cx)>view.w/view.s*.75||Math.abs(p.y-view.cy)>view.h/view.s*.75)continue;g.fillStyle='#342c26';g.fillRect(p.x-9,p.y-17,18,32);g.strokeStyle='#77716c';g.lineWidth=3;g.beginPath();if(p.broken){g.moveTo(p.x-9,p.y+10);g.lineTo(p.x+4,p.y+3);g.moveTo(p.x-2,p.y+3);g.lineTo(p.x+7,p.y+12);}else{g.moveTo(p.x,p.y-13);g.lineTo(p.x,p.y+10);g.moveTo(p.x-8,p.y+3);g.lineTo(p.x+8,p.y+3);}g.stroke();}
  sv717Glyph(g);g.restore();}
+function sv717GlyphTime(e){if(!customRun?.map?.sv717Grave||!e)return -1;if(e.phase==='thanks')return e.t-6;if(e.phase==='reviving')return (e.t-1.5)*1.9;return -1;}
 function sv717Glyph(g,mask=false){
- const e=customRun?.sv717;if(!customRun?.map?.sv717Grave||e?.phase!=='thanks'||e.t<6)return;
- const t=e.t-6,R=Math.max(85,player.spec.length*.75);
+ const e=customRun?.sv717,t=sv717GlyphTime(e);if(t<0)return;
+ const R=Math.max(85,player.spec.length*.75);
  g.save();g.translate(player.x,player.y);g.strokeStyle=mask?'#fff':'#ff454d';g.lineWidth=mask?14:5;g.lineJoin='round';g.lineCap='round';g.shadowColor=mask?'#fff':'#ff1827';g.shadowBlur=mask?18:27;g.globalAlpha=t>3.5?.8+.2*Math.sin(t*12):1;
  const points=Array.from({length:6},(_,i)=>[-Math.sin(i*TAU*2/5)*R*.78,-Math.cos(i*TAU*2/5)*R*.78]);
  const progress=clamp(t/1.15,0,1)*5;g.beginPath();g.moveTo(...points[0]);for(let i=0;i<5&&i<progress;i++){const k=Math.min(1,progress-i);g.lineTo(lerp(points[i][0],points[i+1][0],k),lerp(points[i][1],points[i+1][1],k));}g.stroke();
@@ -119,7 +120,7 @@ function sv717Glyph(g,mask=false){
  for(let i=0;i<12&&i<(t-2.1)*10;i++){const a=i*TAU/12;g.save();g.translate(Math.cos(a)*(R+19),Math.sin(a)*(R+19));g.rotate(a+Math.PI/2);g.beginPath();runes[i%runes.length].forEach(([x,y],j)=>j?g.lineTo(x,y):g.moveTo(x,y));g.stroke();g.restore();}g.restore();
 }
 function sv717GlyphGlow(g){
- const e=customRun?.sv717;if(!customRun?.map?.sv717Grave||e?.phase!=='thanks'||e.t<6)return;
+ const e=customRun?.sv717;if(sv717GlyphTime(e)<0)return;
  g.save();g.translate(player.x,player.y);g.rotate(player.a);g.beginPath();g.rect(-250,-250,500,500);g.rect(-player.spec.length*.51,-player.spec.width*.55,player.spec.length*1.02,player.spec.width*1.10);g.clip('evenodd');g.rotate(-player.a);g.translate(-player.x,-player.y);g.globalCompositeOperation='screen';sv717Glyph(g);g.restore();
 }
 function sv717Flash(g){const e=customRun?.sv717;if(!e)return;let a=0,color='white';if(e.phase==='thanks'&&e.t>11.5){a=clamp((e.t-11.5)/1.7,0,1);color=e.t>13.4?'white':'black';}if(e.phase==='reviving'&&e.t>3.8)a=clamp((e.t-3.8)/.6,0,1);if(!a)return;g.save();g.globalAlpha=a;g.fillStyle=color;g.fillRect(0,0,view.w,view.h);g.restore();}

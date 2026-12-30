@@ -1,6 +1,7 @@
 'use strict';
 // Local, free loadout presets, available only on the test range.
 const IA_RANGE_SPEC_KEY='impact-range-spec-v1';
+let iaSpecLastRejected=[];
 function iaSpecClone(item){if(!item||!SURV_ITEMS[item.id]||['trunkReserved','gordonCylinder'].includes(item.id))return null;return JSON.parse(JSON.stringify(item));}
 function iaReadRangeSpec(){try{const p=JSON.parse(coopStorage.getItem(IA_RANGE_SPEC_KEY)||'null');return p?.version===1&&p.equipment&&Array.isArray(p.cargo)?p:null;}catch{return null;}}
 function iaSaveRangeSpec(c){if(customRun?.id!==SURV_RANGE)return null;const p={version:1,model:c.spec.model,equipment:Object.fromEntries(Object.keys(SURV_SLOTS).map(k=>[k,iaSpecClone(c.equipment[k])])),cargo:c.cargo.map(iaSpecClone).filter(Boolean)};coopStorage.setItem(IA_RANGE_SPEC_KEY,JSON.stringify(p));return p;}
@@ -44,4 +45,4 @@ function iaSpecResult(p,rejected=[]){
  if(!rejected.length)csText('Все детали установлены.',rs);
  for(const f of rejected)row(rs,f.reason,f.item,'ia-spec-'+f.kind);
 }
-function iaSpecStationOpen(){const p=iaReadRangeSpec();iaSpecResult(p,p?iaApplyRangeSpec(player,p):[]);}
+function iaSpecStationOpen(){const p=iaReadRangeSpec();iaSpecLastRejected=p?iaApplyRangeSpec(player,p):[];iaSpecEdit();}

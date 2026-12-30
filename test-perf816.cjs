@@ -15,7 +15,7 @@ check("p816.equipment.left.id==='shotgun'&&!p816.equipment.trunkWeapon");
 check("rejects816.some(x=>x.kind==='incompatible'&&x.item.id==='deckRack')&&rejects816.some(x=>x.kind==='capacity'&&x.item.id==='shell')");
 check("p816.cargo.filter(Boolean).length===p816.cargo.length");
 r("openCustomService(customRun.map.objects.find(o=>o.role==='specStation'));");
-check("customServiceOpen&&$('csTitle').textContent.includes('станция спека')");
+check("customServiceOpen&&$('csTitle').textContent.includes('Сборка спека')");
 r("iaSpecEdit();");
 check("svTargetKind==='specStation'&&$('csTitle').textContent.includes('Сборка спека')");
 r("closeCustomService();startCustomTest(SURV_CITY,true,false);");
