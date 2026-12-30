@@ -220,13 +220,24 @@ function v34DiskMayTouchView(x,y,r,pad=4){
 }
 function v34Beam(g,l,mask=false,surfaceOnly=false){
  g.save();if(!v34BeamClip(g,l,surfaceOnly?'surfaceOnly':mask?'full':'ground')){g.restore();return;}
- g.translate(l.x,l.y);g.rotate(l.a);g.globalAlpha=l.alpha*(mask?1:(l.color==='#ff2724'?.75:.56)*(.20+.80*v33Darkness()));
+ g.translate(l.x,l.y);g.rotate(l.a);g.globalAlpha=l.alpha*(mask?1:(l.color==='#ff2724'?.75:l.kind==='head'?.37:.56)*(.20+.80*v33Darkness()));
  if(!mask)g.globalCompositeOperation=l.color==='#ff2724'?'source-over':'screen';
- const w=Math.tan(l.arc)*l.r*2;g.drawImage(l.search?sv712SearchTexture(mask?'#000000':l.color):sv32BeamTexture(l.arc,mask?'#000000':l.color),0,-w/2,l.r,w);g.restore();
+ const w=Math.tan(l.arc)*l.r*2;g.translate(0,-w/2);g.drawImage(l.search?sv712SearchTexture(mask?'#000000':l.color):sv32BeamTexture(l.arc,mask?'#000000':l.color,l.profile),0,0,l.r,w);g.restore();
 }
-function v34GroundLights(g){g.save();v34BeginPass();try{v34SightClip(g);const span=Math.hypot(view.w,view.h)/view.s*.65;for(const l of sv32Lights())if(Math.hypot(l.x-view.cx,l.y-view.cy)<span+l.r&&v34DiskMayTouchView(l.x,l.y,l.r*1.05))v34Beam(g,l);sv710WaterLights(g);}finally{v34EndPass();g.restore();}}
+function iaPlayerHeadlight(l){return l.owner===player&&l.kind==='head';}
+function v34GroundLights(g){
+ const span=Math.hypot(view.w,view.h)/view.s*.65,lights=sv32Lights(),visible=l=>Math.hypot(l.x-view.cx,l.y-view.cy)<span+l.r&&v34DiskMayTouchView(l.x,l.y,l.r*1.05);
+ g.save();v34BeginPass();try{
+  g.save();v34SightClip(g);for(const l of lights)if(!iaPlayerHeadlight(l)&&visible(l))v34Beam(g,l);sv710WaterLights(g);g.restore();
+  for(const l of lights)if(iaPlayerHeadlight(l)&&visible(l))v34Beam(g,l);
+ }finally{v34EndPass();g.restore();}
+}
 // Draw only the added surface strip after vehicles and objects have been painted.
-function v34SurfaceLights(g){if(!v34SightCache?.surface)return;g.save();v34Path(g,v34SightCache.surface);g.clip();const span=Math.hypot(view.w,view.h)/(2*view.s);for(const l of sv32Lights()){if(!l.v34SurfaceClip?.hit)continue;if(iaOptV34&&Math.hypot(l.x-view.cx,l.y-view.cy)>span+l.r*1.05+8)continue;v34Beam(g,l,false,true);}g.restore();}
+function v34SurfaceLights(g){
+ if(!v34SightCache?.surface)return;const span=Math.hypot(view.w,view.h)/(2*view.s),lights=sv32Lights(),visible=l=>l.v34SurfaceClip?.hit&&(!iaOptV34||Math.hypot(l.x-view.cx,l.y-view.cy)<=span+l.r*1.05+8);
+ g.save();v34Path(g,v34SightCache.surface);g.clip();for(const l of lights)if(!iaPlayerHeadlight(l)&&visible(l))v34Beam(g,l,false,true);g.restore();
+ for(const l of lights)if(iaPlayerHeadlight(l)&&visible(l))v34Beam(g,l,false,true);
+}
 // Transient visual light: bounded, reused textures and data. Never queried by AI,
 // weapon targeting, map discovery or other simulation rules.
 const v34FxLights=[],v34FxPool=[],v34FxTextures=new Map();
@@ -363,14 +374,14 @@ function v34NightMask(q,g,scale,night,flash){
  iaRevealPlayerBody(q,scale);sv717Glyph(q,true);sv717WagonPool(q,true);
  q.save();const span=Math.hypot(view.w,view.h)/view.s*.65;v34BeginPass();try{v34SightClip(q,true);
  q.fillStyle='rgba(0,0,0,'+(alpha?1-base/alpha:1)+')';q.fill();
- for(const l of sv32Lights())if(Math.hypot(l.x-view.cx,l.y-view.cy)<span+l.r){v34Beam(q,l,true);if(l.owner===player){const r=l.r>100?24:16;sv32Pool(q,l.x+Math.cos(l.a)*5,l.y+Math.sin(l.a)*5,r,.32*l.alpha);}}
+ for(const l of sv32Lights())if(!iaPlayerHeadlight(l)&&Math.hypot(l.x-view.cx,l.y-view.cy)<span+l.r){v34Beam(q,l,true);if(l.owner===player){const r=l.r>100?24:16;sv32Pool(q,l.x+Math.cos(l.a)*5,l.y+Math.sin(l.a)*5,r,.32*l.alpha);}}
  v34DrawFxLights(q,true,dark);if(svLaserFrame?.hit)sv32Pool(q,svLaserFrame.tx,svLaserFrame.ty,7,.7);
  for(const z of customRun.map.zones||[])if(z.faction&&z.faction!=='law'&&z.faction!=='wander'&&z.home){
   // The entire circular pool must be offscreen, accounting for rotating camera.
   if(iaOptLights){const dx=z.home.x-view.cx,dy=z.home.y-view.cy,limit=Math.hypot(view.w,view.h)/(2*view.s)+102;if(dx*dx+dy*dy>limit*limit)continue;}
   sv32Pool(q,z.home.x,z.home.y,100,.85);
  }
- }finally{v34EndPass();q.restore();}iaStreetLamps(q,true);for(const f of customRun.sv32Flares||[])iaFlarePool(q,f,true);q.restore();g.drawImage(svDarkCanvas,0,0,view.w,view.h);
+ }finally{v34EndPass();q.restore();}for(const l of sv32Lights())if(iaPlayerHeadlight(l)&&v34DiskMayTouchView(l.x,l.y,l.r*1.05)){v34Beam(q,l,true);sv32Pool(q,l.x+Math.cos(l.a)*5,l.y+Math.sin(l.a)*5,18,.33*l.alpha);}iaStreetLamps(q,true);for(const f of customRun.sv32Flares||[])iaFlarePool(q,f,true);q.restore();g.drawImage(svDarkCanvas,0,0,view.w,view.h);
  g.save();svWorldTransform(g);v34BeginPass();try{if(v34FxLights.length){g.save();v34SightClip(g,true);v34DrawFxLights(g,false,dark);g.restore();}v34SightClip(g);for(const l of sv32Lights()){if(Math.hypot(l.x-player.x,l.y-player.y)>span||!v34Clear(player.x,player.y,l.x,l.y,player,l.owner))continue;g.globalCompositeOperation='screen';sv32Pool(g,l.x,l.y,8,dark*.35*l.alpha,l.color);g.fillStyle=l.color;g.globalAlpha=dark*l.alpha*.8;g.beginPath();g.arc(l.x,l.y,1.5,0,TAU);g.fill();g.globalAlpha=1;}}finally{v34EndPass();g.restore();}g.save();svWorldTransform(g);iaStreetLamps(g,false);for(const f of customRun.sv32Flares||[])iaFlarePool(g,f,false);for(const t of cars)if((t.tanker||t.truck)&&iaTruckVisible(t))iaTruckMarkers(g,t,true);g.restore();
 }
 function v34DrawCanopies(g){const span=Math.hypot(view.w,view.h)/view.s*.72;for(const o of customRun.map.objects){if(!['tree','bush'].includes(o.type)||Math.hypot(o.x-view.cx,o.y-view.cy)>span+(MAP_OBJECTS[o.type]?.[1]||100))continue;g.save();if(Math.hypot(player.x-o.x,player.y-o.y)<(o.type==='tree'?36:MAP_OBJECTS.bush[1]))g.globalAlpha=.75;paintMapObject(g,o,false);g.restore();}}
@@ -829,13 +840,33 @@ function iaFacilitySources(){
   const add=(i,x,y,r,h,color,alpha,tint,clip)=>{const f=fs[i]??(fs[i]={});Object.assign(f,{x:o.x+x*co-y*si,y:o.y+x*si+y*co,age:clock,iaOwner:o,iaRadius:r,iaHeight:h,color,iaAlpha:alpha,iaTint:tint,clip});list.push(f);};
   if(o.type==='streetlamp'){add(0,15,0,185,67,'#ffbd62',.97,.23);continue;}
   if(b.kind==='fuel'){let i=0;for(const x of [-b.w*.52,b.w*.52])for(const y of [-b.h*.42,b.h*.42]){const j=i++;if(j===0&&clock>=60&&(phase<.2||(phase>=.4&&phase<.6)))continue;add(j,x,y,Math.max(95,b.h*1.17),48,'#e6f3ff',.76,.16);}}
-  else{let i=0;for(const x of b.big?[-b.w*2/3,0]:[0])add(i++,x,b.h-15,Math.max(95,b.h*.94),39,'#fff1cc',.8,.19,{o,x,w:b.big?b.w/3-7:b.w*.68,h:b.h});}
+  else{let i=0;for(const x of b.big?[-b.w*2/3,0,b.w*2/3]:[0])for(const y of [-b.h*.46,b.h*.46])add(i++,x,y,Math.max(105,b.h*1.38,b.w*.62),48,'#e6f3ff',.92,.18,{o,x:0,w:b.w-6,h:b.h-6});}
  }
  iaFacilityFrame={map:m,clock,list};return list;
 }
-function iaFacilityInClip(f,x,y){if(!f.clip)return true;const {o,w,h,x:cx}=f.clip,a=(o.rot||0)*Math.PI/180,dx=x-o.x,dy=y-o.y;return Math.abs(dx*Math.cos(a)+dy*Math.sin(a)-cx)<w&&(-dx*Math.sin(a)+dy*Math.cos(a))>-h;}
+function iaFacilityInClip(f,x,y){if(!f.clip)return true;const {o,w,h}=f.clip,a=(o.rot||0)*Math.PI/180,dx=x-o.x,dy=y-o.y;return Math.abs(dx*Math.cos(a)+dy*Math.sin(a))<w&&Math.abs(-dx*Math.sin(a)+dy*Math.cos(a))<h;}
 function iaFacilityLitAt(x,y,target){return iaFacilitySources().some(f=>Math.hypot(x-f.x,y-f.y)<f.iaRadius&&iaFacilityInClip(f,x,y)&&iaFlareLitAt(f,x,y,target));}
-function iaStreetLamps(g,mask){for(const f of iaFacilitySources()){if(!v34DiskMayTouchView(f.x,f.y,f.iaRadius))continue;g.save();if(f.clip){const {o,w,h,x}=f.clip,a=(o.rot||0)*Math.PI/180;g.translate(o.x,o.y);g.rotate(a);g.beginPath();g.rect(x-w,-h,2*w,2*h+f.iaRadius);g.clip();g.rotate(-a);g.translate(-o.x,-o.y);}iaFlarePool(g,f,mask);g.restore();}}
+function iaStreetLamps(g,mask){
+ const garageEntrances=new Set();
+ for(const f of iaFacilitySources()){
+  if(!v34DiskMayTouchView(f.x,f.y,f.iaRadius))continue;
+  if(f.clip){const {o,w,h}=f.clip,b=sv25Shape(o),a=(o.rot||0)*Math.PI/180;
+   // Outside, the opaque roof cannot be lit by a lamp beneath it. Show only the open doorway.
+   if(!sv25Inside(o,player)){
+    if(garageEntrances.has(o))continue;garageEntrances.add(o);
+    g.save();g.translate(o.x,o.y);g.rotate(a);
+    const edge=b.h+(b.private?0:37),doors=b.big?[-b.w*2/3,0]:[0],doorW=b.big?25:b.w*.65;
+    g.globalCompositeOperation=mask?'destination-out':'screen';g.fillStyle=mask?'rgba(0,0,0,.76)':'rgba(221,240,255,.12)';
+    for(const x of doors)g.fillRect(x-doorW,edge-3,doorW*2,2.5);
+    g.restore();continue;
+   }
+   g.save();g.translate(o.x,o.y);g.rotate(a);g.beginPath();g.rect(-w,-h,2*w,2*h);g.clip();g.rotate(-a);g.translate(-o.x,-o.y);iaFlarePool(g,f,mask);
+   if(!mask){g.globalCompositeOperation='screen';g.save();g.translate(f.x,f.y);g.rotate(a);g.fillStyle='#e6f3ff60';g.fillRect(-8,-1.6,16,3.2);g.restore();}
+   g.restore();
+  }else iaFlarePool(g,f,mask);
+ }
+}
+
 
 
 // Path around the inflated oriented vehicle rectangle to the driver's door.

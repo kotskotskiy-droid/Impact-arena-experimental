@@ -94,8 +94,8 @@ function drawSprungCar(g,c,sprite,now){
  if(c.flash>0){g.save();bodyContour(g,c.spec,c.marks);g.fillStyle='rgba(231,247,255,'+(c.flash*.95)+')';g.fill();g.restore();}g.restore();
  if(c.sv32Chupa){const fill=(a,b)=>{g.beginPath();for(const [i,x,y] of [[0,a,-B*.74],[1,b,-B*.74],[2,b,B*.74],[3,a,B*.74]]){const p=project(x,y,heightAt(x));i?g.lineTo(...p):g.moveTo(...p);}g.closePath();g.fillStyle='#a30d23b8';g.fill();g.strokeStyle='#f44d5459';g.stroke();};fill(rhi,hi);fill(lo,rlo);}
  if(c.faction&&typeof svFactionBody==='function')svFactionBody(g,c,d);
- if(typeof v33PickupBar==="function")v33PickupBar(g,c,d);if(typeof v33BodyFinish==="function")v33BodyFinish(g,c,d);if(c.equipment&&typeof drawSurvivalEquipment==='function')drawSurvivalEquipment(g,c,d);
- iaDrawWipers(g,c,d,rb);drawVehicleLamps(g,c,now,d);
+ if(typeof v33PickupBar==="function")v33PickupBar(g,c,d);if(typeof v33BodyFinish==="function")v33BodyFinish(g,c,d);iaDrawWipers(g,c,d,rb);if(c.equipment&&typeof drawSurvivalEquipment==='function')drawSurvivalEquipment(g,c,d);
+ drawVehicleLamps(g,c,now,d);
 }
 function lampGlow(g,x,y,r,color,core){const grad=g.createRadialGradient(x,y,0,x,y,r);grad.addColorStop(0,core);grad.addColorStop(.25,color);grad.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=grad;g.fillRect(x-r,y-r,r*2,r*2);}
 function drawVehicleLamps(g,c,now,d=sprungGeometry(c)){
@@ -109,7 +109,7 @@ function drawVehicleLamps(g,c,now,d=sprungGeometry(c)){
 // Paired conventional wipers: pivots stay on the cowl, blades sweep on the glass.
 function iaWiperPose(span,half,phase){
  const radius=Math.min(half*.88,Math.max(1.5,span*1.25)),max=Math.asin(Math.min(.97,Math.max(.18,(span-.65)/radius)));
- const angle=.05+(max-.05)*phase,ux=-Math.sin(angle),uy=Math.cos(angle);
+ const rest=Math.min(.24,max*.65),angle=rest+(max-rest)*phase,ux=-Math.sin(angle),uy=Math.cos(angle);
  return {ux,uy,radius};
 }
 function iaWiperPhase(weather,time){
@@ -123,7 +123,7 @@ function iaDrawWipers(g,c,d,rb){
  const {rhi,hi,project,heightAt,B}=d,span=hi-rhi;if(span<.65)return;
  const half=Math.min(B*.83,rb*1.21),p=(x,y)=>project(x,y,heightAt(x)+.32),phase=iaWiperPhase(w,clock);
  // At rest the flexible blade follows the curved cowl. At full sweep it is straight.
- const point=(y,z,ph)=>{const {ux,uy,radius}=iaWiperPose(span,half,ph),bend=Math.min(span*.32,half*.27)*(1-ph)*Math.sin(Math.PI*z);return p(hi-.22+ux*radius*z-bend,y+uy*radius*z);};
+ const point=(y,z,ph)=>{const {ux,uy,radius}=iaWiperPose(span,half,ph),bend=Math.min(span*.26,half*.19)*(1-ph)*Math.sin(Math.PI*z);return p(hi-.55+ux*radius*z+bend,y+uy*radius*z);};
  const line=(y,a,b,color,width)=>{g.beginPath();for(let i=0;i<=8;i++){const xy=point(y,a+(b-a)*i/8,phase);i?g.lineTo(...xy):g.moveTo(...xy);}g.strokeStyle=color;g.lineWidth=width;g.stroke();};
  g.save();g.lineCap='round';g.lineJoin='round';
  g.beginPath();[[rhi,-half],[hi+.8,-half],[hi+.8,half],[rhi,half]].forEach(([x,y],i)=>i?g.lineTo(...p(x,y)):g.moveTo(...p(x,y)));g.closePath();g.clip();

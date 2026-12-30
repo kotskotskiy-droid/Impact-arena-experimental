@@ -523,7 +523,7 @@ function iaRevealPlayerBody(q,scale){
  for(const l of [iaPlayerLayer,iaMateLayer,iaStoryLayer]){const t=l.transform;if(!t)continue;
  // Use the precise transform, including camera shake, and preserve actual sprite alpha.
  const f=scale/view.dpr;q.save();q.setTransform(t.a*f,t.b*f,t.c*f,t.d*f,t.e*f,t.f*f);q.globalAlpha=.94;
- q.drawImage(l.canvas,-l.w/2,-l.h/2,l.w,l.h);q.restore();}
+ q.translate(-l.w/2,-l.h/2);q.drawImage(l.canvas,0,0,l.w,l.h);q.restore();}
 }
 function iaDrawCarTag(c){ctx.save();ctx.translate(c.x,c.y);ctx.rotate(-view.rotation);let y=-c.spec.length*.48-8;rect(-25,y,50,5,2,'#121c24');rect(-25,y,50*c.hp/(c.maxHp||100),5,2,matchMode==='football'?(c.team?'#ef665b':'#62a8ff'):c===player?'#61e6fa':c.coopHuman?'#81f3a9':c.hp<35?'#ff6b61':'#dbd8bd');if(c.v33BlindUntil>clock||c.v33PanicUntil>clock||c.sv32Scared)v33StatusIcon(ctx,c,y-10);if(c===player||c.testDummy||c.coopHuman){ctx.font='800 13px system-ui';ctx.textAlign='center';ctx.fillStyle=c===player?'#b7f5ff':'#d8d6ca';ctx.fillText(c.testDummy?'МИШЕНЬ':c===player?'ТЫ':'НАПАРНИК',0,y-7);}ctx.restore();}
 function iaDrawTruckTag(c){ctx.save();ctx.translate(c.x,c.y);ctx.rotate(-view.rotation);const y=-c.spec.length*.48-9;rect(-25,y,50,5,2,'#121c24');rect(-25,y,50*c.hp/(c.maxHp||100),5,2,'#61e6fa');ctx.font='800 12px system-ui';ctx.fillStyle='#b7f5ff';ctx.textAlign='center';ctx.fillText('ТЫ',0,y-7);ctx.restore();}

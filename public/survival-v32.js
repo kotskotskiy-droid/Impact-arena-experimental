@@ -3,12 +3,22 @@
 // are clipped against nearby physical geometry, not projected from the player's eyes.
 const SV32_M=3.6/SPEED_KMH,SV32_ARC={beamPoint:.15,beamStock:.34,beamWide:.60};
 const sv32BeamTextures=new Map();
-function sv32BeamTexture(angle,color='#ffffff'){
- const key=angle+'|'+color;if(sv32BeamTextures.has(key))return sv32BeamTextures.get(key);
+function sv32BeamTexture(angle,color='#ffffff',profile='spot'){
+ const key=angle+'|'+color+'|'+profile;if(sv32BeamTextures.has(key))return sv32BeamTextures.get(key);
  const cv=document.createElement('canvas');cv.width=220;cv.height=160;const g=cv.getContext('2d'),im=g.createImageData(220,160),rgb=color.slice(1).match(/../g).map(x=>parseInt(x,16));
- for(let x=0;x<220;x++){const t=x/219,edge=.035+.965*t,fade=Math.exp(-1.35*t)*(1-v33Smooth(clamp((t-.57)/.43,0,1)));for(let y=0;y<160;y++){const d=Math.abs(y-79.5)/79.5/edge,soft=(.52*Math.exp(-8*d*d)+.48*Math.exp(-2.7*d*d))*(1-v33Smooth(clamp((d-.55)/.45,0,1))),i=(y*220+x)*4;im.data[i]=rgb[0];im.data[i+1]=rgb[1];im.data[i+2]=rgb[2];im.data[i+3]=Math.round(255*soft*fade);}}
+ for(let x=0;x<220;x++){
+  const t=x/219,head=profile==='low'||profile==='high',edge=.035+.965*t;
+  const fade=head?Math.exp(-(profile==='low'?.57:.48)*t)*(1-v33Smooth(clamp((t-(profile==='low'?.50:.62))/(profile==='low'?.50:.38),0,1))):Math.exp(-1.35*t)*(1-v33Smooth(clamp((t-.57)/.43,0,1)));
+  for(let y=0;y<160;y++){
+   const d=Math.abs(y-79.5)/79.5/edge,shoulder=head?(profile==='low'?.83+.17*Math.exp(-3*d*d):.74*Math.exp(-1.05*d*d)+.26*Math.exp(-3.2*d*d)):(.52*Math.exp(-8*d*d)+.48*Math.exp(-2.7*d*d));
+   const soft=shoulder*(1-v33Smooth(clamp((d-(head?.53:.55))/(head?.47:.45),0,1))),i=(y*220+x)*4;
+   im.data[i]=rgb[0];im.data[i+1]=rgb[1];im.data[i+2]=rgb[2];im.data[i+3]=Math.round(255*soft*fade);
+  }
+ }
  g.putImageData(im,0,0);sv32BeamTextures.set(key,cv);return cv;
 }
+// Low beam covers the road shoulders, high beam keeps a substantial central field.
+function iaHeadArc(c,high){const id=c.equipment?.headlights?.id;return id==='beamPoint'?(high?.22:.33):id==='beamWide'?(high?.54:.68):(high?.39:.53);}
 function sv32Emitters(c){
  const a=SV32_ARC[c.equipment?.headlights?.id||'beamStock']||.4,out=[],reach=svLampReach(c)*(c.equipment?.headlights?.id==='beamPoint'?1.24:c.equipment?.headlights?.id==='beamWide'?.85:1),co=Math.cos(c.a),si=Math.sin(c.a);
  function lamp(x,y,dir,r,arc,color,alpha=1){out.push({x:c.x+x*co-y*si,y:c.y+x*si+y*co,a:c.a+dir,r,arc,color,alpha,owner:c});}
@@ -16,14 +26,14 @@ function sv32Emitters(c){
   if(c.tankerEscaped)return out;
   const running=iaTruckRunning(c),high=iaTruckHighBeam(c),hazard=iaTruckHazardOn(c),v=c.trailer;
   for(const side of [-1,1]){
-   if(running){lamp(c.spec.length*.494,side*c.spec.width*.30,0,(high?315:190)*sv29WeatherVision(),high?a*.82:a,'#eaf5ff',high?1:.86);out.at(-1).kind='head';out.at(-1).truckPart=c;}
+   if(running){lamp(c.spec.length*.494,side*c.spec.width*.30,0,(high?315:190)*sv29WeatherVision(),iaHeadArc(c,high),'#eaf5ff',high?1:.98);out.at(-1).kind='head';out.at(-1).profile=high?'high':'low';out.at(-1).truckPart=c;}
    else if(hazard){lamp(c.spec.length*.494,side*c.spec.width*.40,0,32,.65,'#ffb13b',.56);out.at(-1).truckPart=c;}
    const brake=c.brakeLights||0;if(running||hazard||c.alive&&!c.tankerStopped&&brake>.05){const p=v||c,co=Math.cos(p.a),si=Math.sin(p.a),x=-p.spec.length*.494,y=side*p.spec.width*.37;out.push({x:p.x+x*co-y*si,y:p.y+x*si+y*co,a:p.a+Math.PI,r:hazard?32:brake>.1?65:45,arc:.68,color:hazard?'#ffb13b':'#ff4341',alpha:hazard?.56:.55+brake*.35,owner:c,truckPart:p});}
   }return out;
  }
  const d=sprungGeometry(c);
  if(c.alive&&!c.lightsOff&&!(c.equipment?.headlights?.id==='darkEyes'&&!sv717Eyes(c))){
-  for(const side of [-1,1]){const p=d.project(d.L-1.6,side*d.B*.62,d.belt);lamp(p[0],p[1],0,reach,c.highBeam?a*.82:a,c.sv32Chupa||c.sv717Wagon||sv717Eyes(c)?'#ff2724':'#eaf5ff',.94);out.at(-1).kind='head';}
+  for(const side of [-1,1]){const p=d.project(d.L-1.6,side*d.B*.62,d.belt);lamp(p[0],p[1],0,reach,iaHeadArc(c,c.highBeam),c.sv32Chupa||c.sv717Wagon||sv717Eyes(c)?'#ff2724':'#eaf5ff',.98);out.at(-1).kind='head';out.at(-1).profile=c.highBeam?'high':'low';}
  }
  if(svBarOn(c)){
   const id=svBarItem(c)?.id,extra=!!id,yellow=id==='fogBar',r=reach*(yellow&&svWeather()==='fog'?2.7:extra?2.35:1.65);
@@ -39,8 +49,8 @@ function sv32Emitters(c){
 }
 let sv32LightCache={stamp:-1,map:undefined,emit:[]};
 function sv32Lights(){
- const map=customRun?.id;
- if(sv32LightCache.stamp===clock&&sv32LightCache.map===map)return sv32LightCache.emit;
+ const map=customRun?.id,p=player;
+ if(sv32LightCache.stamp===clock&&sv32LightCache.map===map&&sv32LightCache.cars===cars&&sv32LightCache.count===cars.length&&sv32LightCache.player===p&&sv32LightCache.px===p?.x&&sv32LightCache.py===p?.y&&sv32LightCache.pa===p?.a&&sv32LightCache.off===p?.lightsOff&&sv32LightCache.high===p?.highBeam)return sv32LightCache.emit;
  const emit=sv32LightCache.emit;emit.length=0;
  for(let i=0;i<cars.length;i++){
   const c=cars[i];if(c.sv32Gone)continue;
@@ -48,7 +58,7 @@ function sv32Lights(){
   for(let k=0;k<list.length;k++)emit.push(list[k]);
  }
  const scene=typeof sv717SceneLight==='function'?sv717SceneLight():null;if(scene?.emitter){const l={...scene.emitter};delete l.v34Clip;delete l.v34SurfaceClip;emit.push(l);}
- sv32LightCache.stamp=clock;sv32LightCache.map=map;
+ Object.assign(sv32LightCache,{stamp:clock,map,cars,count:cars.length,player:p,px:p?.x,py:p?.y,pa:p?.a,off:p?.lightsOff,high:p?.highBeam});
  return emit;
 }
 // Preserve the original quantised alpha at BOTH gradient stops. The original

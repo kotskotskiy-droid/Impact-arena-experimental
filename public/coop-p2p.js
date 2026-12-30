@@ -1,6 +1,6 @@
 'use strict';
-// Perf8.1.18: isolated two-player arena experiment. No survival state is sent or modified.
-const COOP_VERSION=8,COOP_BUILD='Perf8.1.18',COOP_NS='impact-arena-perf815-',COOP_RATE=15,COOP_TIMEOUT=60000;
+// Perf8.1.19: isolated two-player arena experiment. No survival state is sent or modified.
+const COOP_VERSION=8,COOP_BUILD='Perf8.1.19',COOP_NS='impact-arena-perf815-',COOP_RATE=15,COOP_TIMEOUT=60000;
 const COOP_ICE={iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'}],iceTransportPolicy:'all'};
 const coopIdle=()=>({gas:0,brake:0,steer:0,boost:false,handbrake:0});
 let coop=null,coopLoader=null,coopHistory=[];
@@ -140,7 +140,7 @@ async function coopManual(create){
 async function coopManualAnswer(){const s=coop;if(!s||s.transport!=='manual'||s.slot!==0||s.phase!=='manual-wait-answer'){coopStatus('Сначала создай ручное предложение.');return;}try{const answer=coopParseSdp($('coopManualIn').value,'answer');if(answer.room!==s.code)throw Error('Ответ относится к другой комнате');coopRecord(s,'manual.answer.accepted');coopPhase(s,'ice','Ответ принят. Проверяем прямой канал…');await s.nativePc.setRemoteDescription({type:'answer',sdp:answer.sdp});if(coop===s&&!s.channelOpened)coopDeadline(s,45000,()=>coopFail(s,coopIceFailure(s)));}catch(e){coopRecord(s,'manual.answer.error',coopErrorInfo(e));if(!s.channelOpened)s.phase='manual-wait-answer';coopStatus('Ответ не принят: '+e.message);}}
 function coopReceive(s,m){
  if(!m||typeof m.t!=='string')return;
- if(m.t==='hello'&&!s.running){if(m.v!==COOP_VERSION||!coopValidProfile(m.profile)){coopFail(s,'Несовместимая сборка или профиль. Оба откройте Perf8.1.18.');return;}s.other=m.profile;s.lastRx=coopNow();if(s.slot===0){if(!s.setup){s.profiles=[s.profile,s.other];const roles=s.kind==='survival'?{authority:0,ai:0}:coopRole(s.mode,s.profile,s.other);s.setup={t:'setup',v:COOP_VERSION,profiles:s.profiles,...roles,kind:s.kind||'arena',mode:s.mode,bots:s.bots,round:1};}coopSend(s,s.setup,true);}return;}
+ if(m.t==='hello'&&!s.running){if(m.v!==COOP_VERSION||!coopValidProfile(m.profile)){coopFail(s,'Несовместимая сборка или профиль. Оба откройте Perf8.1.19.');return;}s.other=m.profile;s.lastRx=coopNow();if(s.slot===0){if(!s.setup){s.profiles=[s.profile,s.other];const roles=s.kind==='survival'?{authority:0,ai:0}:coopRole(s.mode,s.profile,s.other);s.setup={t:'setup',v:COOP_VERSION,profiles:s.profiles,...roles,kind:s.kind||'arena',mode:s.mode,bots:s.bots,round:1};}coopSend(s,s.setup,true);}return;}
  if(m.t==='setup'&&s.slot===1&&!s.running&&m.v===COOP_VERSION&&Array.isArray(m.profiles)&&m.profiles.length===2&&m.profiles.every(coopValidProfile)&&[0,1].includes(m.authority)&&[0,1].includes(m.ai)){if(m.profiles[1].model!==s.profile.model||m.profiles[1].score!==s.profile.score){coopFail(s,'Получены параметры другого игрока.');return;}s.setup=m;coopSend(s,{t:'ready'},true);return;}
  if(m.t==='ready'&&s.slot===0&&s.setup){if(coopSend(s,{t:'start'},true)&&!s.running)coopStart(s,s.setup);return;}
  if(m.t==='start'&&s.slot===1&&!s.running&&s.setup){coopStart(s,s.setup);return;}
