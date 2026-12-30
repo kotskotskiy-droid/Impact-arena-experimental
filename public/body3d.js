@@ -12,7 +12,7 @@ function sprungGeometry(c){
  function project(x,y,z){z-=lift;return [x*cp-z*sp,y*cr-(x*sp+z*cp)*sr];}
  return {s,m,L,B,belt,roof,lo,hi,rlo,rhi,rocker,widthAt,heightAt,project,roll,pitch,cr,sr,cp,sp,lift};
 }
-const iaBlueprintRoofWidth={'180sx':.60,stagea:.68,e30:.612,focus:.602,caprice:.725,squire:.739};
+const iaBlueprintRoofWidth={'180sx':.60,stagea:.68,hilux:.66,e30:.612,focus:.602,caprice:.725,squire:.739};
 function drawSprungCar(g,c,sprite,now){
  const d=sprungGeometry(c),{L,B,belt,roof,lo,hi,rlo,rhi,rocker,widthAt,heightAt,project,roll,pitch,cp,sp,cr,sr,lift}=d,s=c.spec,m=d.m;
  const col=c.alive?c.color:'#54575b',dark=tint(col,'black',.52),mid=tint(col,'black',.25),light=tint(col,'white',.25);
@@ -24,15 +24,15 @@ function drawSprungCar(g,c,sprite,now){
  function sideFace(side){
   const axles=[-L*s.wheelbase,L*s.wheelbase],radius=s.bodyClass==='suv'?10.3:s.bodyClass==='pickup'?9.4:s.bodyClass==='van'?9.3:8.25;
   const lower=x=>{let z=rocker;for(let w of axles){let dx=x-w;if(Math.abs(dx)<radius+1.1)z=Math.max(z,Math.min(belt-1.7,5.5+Math.sqrt((radius+1.1)**2-dx*dx)));}return z;};
-  const is180=s.shape==='180sx',isStagea=s.shape==='stagea';
-  const py=(x,z)=>{const y=side*(widthAt(x)-(z<rocker+1?1.1:.18));const p=(is180||isStagea)?dentPoint(x,y,c.marks||[]):[x,y];return project(...p,z);};
-  const stations=[-L,-L*.98,-L*.9,lo,rlo,rhi,hi,L*.9,L*.98,L,...axles.flatMap(x=>[x-radius-1.1,x-radius*.87,x-radius*.55,x,x+radius*.55,x+radius*.87,x+radius+1.1])].filter(x=>x>=-L&&x<=L).sort((a,b)=>a-b);
+  const is180=s.shape==='180sx',isStagea=s.shape==='stagea',isHilux=s.shape==='hilux';
+  const py=(x,z)=>{const y=side*(widthAt(x)-(z<rocker+1?1.1:.18));const p=(is180||isStagea||isHilux)?dentPoint(x,y,c.marks||[]):[x,y];return project(...p,z);};
+  const stations=[-L,-L*.98,-L*.9,lo,rlo,rhi,hi,L*.9,L*.98,L,...((is180||isStagea||isHilux)?(c.marks||[]).filter(m=>m.face===(side===-1?"left":"right")).flatMap(m=>[m.x-3,m.x,m.x+3,...(m.panelBounds?[m.panelBounds[0],m.panelBounds[2]]:[])]):[]),...axles.flatMap(x=>[x-radius-1.1,x-radius*.87,x-radius*.55,x,x+radius*.55,x+radius*.87,x+radius+1.1])].filter(x=>x>=-L&&x<=L).sort((a,b)=>a-b);
   // The actual four wheels are rendered once on the unsprung chassis in drawWheels.
   const top=stations.map(x=>py(x,belt)),bottom=[...stations].reverse().map(x=>py(x,lower(x)));
   const grad=g.createLinearGradient(...project(0,side*B,rocker),...project(0,side*B,belt));
   grad.addColorStop(0,dark);grad.addColorStop(.40,mid);grad.addColorStop(.80,col);grad.addColorStop(1,light);
   polygon([...top,...bottom],grad,'#111c22',.55);
-  if(is180||isStagea){
+  if(is180||isStagea||isHilux){
    // Lower skirt, sculpted wide-body side surface, door crease and marker.
    const a=axles[0]+radius+1.3,b=axles[1]-radius-1.3;
    polygon([py(a,rocker+.4),py(b,rocker+.4),py(b,rocker+2.3),py(a,rocker+2.3)],tint(col,'black',.19),'#253038',.38);
@@ -44,7 +44,7 @@ function drawSprungCar(g,c,sprite,now){
    g.save();g.beginPath();[...top,...bottom].forEach((p,i)=>i?g.lineTo(...p):g.moveTo(...p));g.closePath();g.clip();
    for(const mark of c.marks||[]){if(mark.face!==(side===-1?'left':'right'))continue;
     const a=py(mark.x,belt-.5),b=py(mark.x,rocker+.4),w=mark.w*.60,dy=Math.hypot(b[0]-a[0],b[1]-a[1]);
-    if(dy>.12){if(!mark.texture)damageTexture(mark);g.save();g.translate((a[0]+b[0])/2,(a[1]+b[1])/2);g.globalAlpha=.76;g.drawImage(mark.texture,-w*.5,-dy*.75,w,dy*1.5);g.restore();}
+    if(dy>.12){if(!mark.texture)damageTexture(mark);g.save();if(mark.panelBounds){const [x0,,x1]=mark.panelBounds;g.beginPath();[py(x0,belt),py(x1,belt),py(x1,rocker),py(x0,rocker)].forEach((p,i)=>i?g.lineTo(...p):g.moveTo(...p));g.closePath();g.clip();}g.translate((a[0]+b[0])/2,(a[1]+b[1])/2);g.globalAlpha=.76;g.drawImage(mark.texture,-w*.5,-dy*.75,w,dy*1.5);g.restore();}
    }g.restore();
   }
   // Door panels, visible shutlines, handles, running-board and wheel-arch lip.
@@ -64,6 +64,7 @@ function drawSprungCar(g,c,sprite,now){
  function endFace(front){
   if(s.shape==='180sx'){ia180sxFascia(g,c,d,front);return;}
   if(s.shape==='stagea'){iaStageaFascia(g,c,d,front);return;}
+  if(s.shape==='hilux'){iaHiluxFascia(g,c,d,front);return;}
   const x=front?L:-L,w=widthAt(x),z0=rocker+.3,inner=x-(front?1:-1)*2.2;
   polygon([project(inner,-w*.94,z0),project(inner,w*.94,z0),project(x,w,belt),project(x,-w,belt)],mid,'#101b21',.45);
  }
@@ -73,7 +74,7 @@ function drawSprungCar(g,c,sprite,now){
  // No second windows are drawn on top of the texture.
  const left=-sprite.w/2,right=sprite.w/2,half=sprite.h/2,scaleX=sprite.image.width/sprite.w,scaleY=sprite.image.height/sprite.h;
  const bpRoof=iaBlueprintRoofWidth,rb=B*(bpRoof[s.shape]??(s.bodyClass==='van'?.86:s.bodyClass==='suv'||s.bodyClass==='wagon'?.73:m.style==='round'?.68:.63));
- const gb=s.shape==='stagea'?B*.92:s.shape==='180sx'?B*.86:Math.min(B*.98,Math.max(rb+1.5,B*(bpRoof[s.shape]!==undefined?.91:.82)));
+ const gb=s.shape==='hilux'?B*.85:s.shape==='stagea'?B*.92:s.shape==='180sx'?B*.86:Math.min(B*.98,Math.max(rb+1.5,B*(bpRoof[s.shape]!==undefined?.91:.82)));
  function patch(a,b,y0,y1,z00,z10,z11,z01){
   if(b-a<.03||y1-y0<.03)return;
   const ps=[[a,y0],[b,y0],[b,y1],[a,y1]],zs=[z00,z10,z11,z01],ds=ps.map(([x,y],i)=>project(x,y,zs[i]));
@@ -94,7 +95,7 @@ function drawSprungCar(g,c,sprite,now){
    g.drawImage(sprite.image,left,-half,sprite.w,sprite.h);g.restore();
   }
  }
- if(tilt<.009){g.save();g.fillStyle=col;if(s.shape==='180sx'){}else if(typeof Path2D==='function')g.fill(iaCarShadowPath(c));else{bodyContour(g,s,c.marks);g.fill();}g.restore();g.drawImage(sprite.image,left,-half,sprite.w,sprite.h);}
+ if(tilt<.009){g.save();g.fillStyle=col;if(iaPanelModel(s)){}else if(typeof Path2D==='function')g.fill(iaCarShadowPath(c));else{bodyContour(g,s,c.marks);g.fill();}g.restore();g.drawImage(sprite.image,left,-half,sprite.w,sprite.h);}
  else {
   patch(left,lo,-half,half,belt,belt,belt,belt);patch(hi,right,-half,half,belt,belt,belt,belt);
   patch(lo,hi,-half,-gb,belt,belt,belt,belt);patch(lo,hi,gb,half,belt,belt,belt,belt);
@@ -106,7 +107,8 @@ function drawSprungCar(g,c,sprite,now){
    patch(a,b,-rb,rb,za,zb,zb,za);
   }
  }
- if(s.shape==='180sx')ia180sxBumperTop(g,c,d);
+ if(s.shape==='180sx')ia180sxBumperTop(g,c,d);else if(iaPanelModel(s))iaSharedBumperTop(g,c,d);
+ if(iaPanelModel(s))iaDrawRearPanel(g,c,d,now);
  // Detached panels are attached to the belt/bonnet plane so their position
  // follows the same projection as the engine bay, not the tyre contact plane.
  g.save();g.transform(cp,-sp*sr,0,cr,-sp*(belt-lift),-cp*sr*(belt-lift));drawArticulatedPanels(g,c,now);
@@ -119,6 +121,7 @@ function drawSprungCar(g,c,sprite,now){
 }
 function lampGlow(g,x,y,r,color,core){const grad=g.createRadialGradient(x,y,0,x,y,r);grad.addColorStop(0,core);grad.addColorStop(.25,color);grad.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=grad;g.fillRect(x-r,y-r,r*2,r*2);}
 function drawVehicleLamps(g,c,now,d=sprungGeometry(c)){
+ if(c.spec.shape==='hilux'){iaHiluxLamps(g,c,now,d);return;}
  if(c.spec.shape==='stagea'){iaStageaLamps(g,c,now,d);return;}
  if(c.spec.shape==='180sx'){ia180sxBrakeLamps(g,c,now,d);return;}
  const {L,B,belt,project}=d,brake=c.brakeLights||0,hazard=!c.alive&&Math.floor(now/450)%2===0;
