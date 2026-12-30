@@ -12,12 +12,12 @@ function sprungGeometry(c){
  function project(x,y,z){z-=lift;return [x*cp-z*sp,y*cr-(x*sp+z*cp)*sr];}
  return {s,m,L,B,belt,roof,lo,hi,rlo,rhi,rocker,widthAt,heightAt,project,roll,pitch,cr,sr,cp,sp,lift};
 }
+const iaBlueprintRoofWidth={e30:.612,focus:.602,caprice:.725,squire:.739};
 function drawSprungCar(g,c,sprite,now){
  const d=sprungGeometry(c),{L,B,belt,roof,lo,hi,rlo,rhi,rocker,widthAt,heightAt,project,roll,pitch,cp,sp,cr,sr,lift}=d,s=c.spec,m=d.m;
  const col=c.alive?c.color:'#54575b',dark=tint(col,'black',.52),mid=tint(col,'black',.25),light=tint(col,'white',.25);
  function polygon(points,fill,stroke,sw=.55){g.beginPath();points.forEach((p,i)=>i?g.lineTo(...p):g.moveTo(...p));g.closePath();g.fillStyle=fill;g.fill();if(stroke){g.lineWidth=sw;g.strokeStyle=stroke;g.stroke();}}
  function stroke(points,color,width=.65){g.beginPath();points.forEach((p,i)=>i?g.lineTo(...p):g.moveTo(...p));g.strokeStyle=color;g.lineWidth=width;g.lineCap='round';g.stroke();}
- function dot(p,r,color){g.beginPath();g.arc(...p,r,0,Math.PI*2);g.fillStyle=color;g.fill();}
  const tilt=Math.abs(roll)+Math.abs(pitch);
  // Real faces on the side exposed by suspension roll. Body panels go from
  // rockers to beltline; the cabin above has pillars and glass, not a colour smear.
@@ -26,14 +26,13 @@ function drawSprungCar(g,c,sprite,now){
   const lower=x=>{let z=rocker;for(let w of axles){let dx=x-w;if(Math.abs(dx)<radius+1.1)z=Math.max(z,Math.min(belt-1.7,5.5+Math.sqrt((radius+1.1)**2-dx*dx)));}return z;};
   const py=(x,z)=>project(x,side*(widthAt(x)-(z<rocker+1?1.1:.18)),z);
   const stations=[-L,-L*.98,-L*.9,lo,rlo,rhi,hi,L*.9,L*.98,L,...axles.flatMap(x=>[x-radius-1.1,x-radius*.87,x-radius*.55,x,x+radius*.55,x+radius*.87,x+radius+1.1])].filter(x=>x>=-L&&x<=L).sort((a,b)=>a-b);
-  // Disc and tyre are separately projected in their vertical plane; the arch cuts around them.
-  for(let x of axles){let tire=[],hub=[],rim=[];const y=side*(B-.55);for(let i=0;i<20;i++){let t=i*Math.PI/10;tire.push(project(x+Math.cos(t)*radius,y,6.0+Math.sin(t)*radius*.78));hub.push(project(x+Math.cos(t)*radius*.45,y,6+Math.sin(t)*radius*.39));rim.push(project(x+Math.cos(t)*radius*.27,y,6+Math.sin(t)*radius*.23));}polygon(tire,'#0b1014','#3f494d',.4);polygon(hub,'#a2abae','#414b51',.4);polygon(rim,'#39434b');}
+  // The actual four wheels are rendered once on the unsprung chassis in drawWheels.
   const top=stations.map(x=>py(x,belt)),bottom=[...stations].reverse().map(x=>py(x,lower(x)));
   const grad=g.createLinearGradient(...project(0,side*B,rocker),...project(0,side*B,belt));
   grad.addColorStop(0,dark);grad.addColorStop(.40,mid);grad.addColorStop(.80,col);grad.addColorStop(1,light);
   polygon([...top,...bottom],grad,'#111c22',.55);
   // Door panels, visible shutlines, handles, running-board and wheel-arch lip.
-  const profiles=doorsFor(s,side),doors=profiles.filter(d=>d.type==='hinge').length;
+  const profiles=doorsFor(s,side);
   for(const door of profiles){const front=door.front*s.length,rear=door.rear*s.length,open=doorLevel(c,door,side)>=2;
    if(open)polygon([py(rear,belt-.1),py(front,belt-.1),py(front,lower(front)+.9),py(rear,lower(rear)+.9)],'#121c22','#080d12',.6);
    for(const x of [front,rear])stroke([py(x,belt-.5),py(x,lower(x)+.6)],'#17262f',.65);
@@ -42,47 +41,49 @@ function drawSprungCar(g,c,sprite,now){
   if(s.bodyClass==='suv'||s.bodyClass==='pickup')stroke([py(axles[0]+radius+2,rocker+.9),py(axles[1]-radius-2,rocker+.9)],'#222d32',1.8);
   else stroke([py(-L*.80,belt-4),py(L*.84,belt-4)],m.belt?'#24333aa8':'#23404c60',m.belt?1.0:.5);
   for(let w of axles){const pts=[];for(let i=0;i<=8;i++){const x=w-radius-1.1+2*(radius+1.1)*i/8;pts.push(py(x,lower(x)+.45));}stroke(pts,'#14232b',.8);stroke(pts.map(([x,y])=>[x,y-Math.sign(roll)*.45]),'#c8d0ce46',.45);}
-  // Real cabin side glazing above the beltline, connecting to the higher roof.
-  const roofSpan=rhi-rlo,topPoints=[lo,rlo,rhi,hi].map(x=>py(x,heightAt(x)));
-  if(roofSpan>1){polygon([...topPoints,py(hi,belt),py(lo,belt)],mid,'#12222b',.45);
-   if(s.bodyClass==='van'){polygon([py(Math.max(rlo,rhi-roofSpan*.19),belt+.7),py(rhi,belt+.7),py(rhi,roof-1),py(Math.max(rlo,rhi-roofSpan*.19),roof-1)],'#274656','#172a34',.55);}
-   else {
-    const left=Math.max(lo+.8,rlo+.7),right=Math.min(hi-.8,rhi-.7);
-    const windowFill=g.createLinearGradient(...py(left,belt),...py(left,roof));windowFill.addColorStop(0,'#172b37');windowFill.addColorStop(.65,'#456476');windowFill.addColorStop(1,'#7c9bad');
-    let sections=(s.bodyClass==='wagon'||s.bodyClass==='suv')?3:Math.max(1,doors);
-    for(let j=0;j<sections;j++){let a=left+(right-left)*j/sections+.7,b=left+(right-left)*(j+1)/sections-.7;if(b>a)polygon([py(a,belt+.8),py(a,roof-1.1),py(b,roof-1.1),py(b,belt+.8)],windowFill,'#14212c',.5);}
-    if(hi-rhi>1)polygon([py(rhi+.6,belt+.7),py(rhi+.6,heightAt(rhi+.6)-.6),py(hi-.8,belt+.7)],windowFill,'#172730',.5);
-    if(rlo-lo>1)polygon([py(lo+.8,belt+.7),py(rlo-.6,heightAt(rlo-.6)-.6),py(rlo-.6,belt+.7)],windowFill,'#172730',.5);
-   }
-   stroke(topPoints,'#a5b9be77',.55);
-  }
+
  }
+ // The nose and tail art already contains each model's bumper, lights and grille.
+ // Only draw the lower metal continuation, tapered inwards rather than a second fascia.
  function endFace(front){
-  const x=front?L:-L,w=widthAt(x),z0=rocker+.3,z1=belt, P=(y,z)=>project(x,y,z);
-  polygon([P(-w,z0),P(w,z0),P(w,z1),P(-w,z1)],mid,'#101b21',.7);
-  polygon([P(-w*.92,z0+1),P(w*.92,z0+1),P(w*.92,z0+3.5),P(-w*.92,z0+3.5)],m.belt?'#9ca9ad':'#263740','#28353b',.5);
-  if(front){
-   polygon([P(-w*.47,z0+4),P(w*.47,z0+4),P(w*.47,z1-1),P(-w*.47,z1-1)],'#18252d','#687c85',.6);
-   for(let y=-w*.4;y<w*.4;y+=2.5)stroke([P(y,z0+4.3),P(y,z1-1.5)],'#839398',.45);
-   for(let s of [-1,1]){let y=s*w*.69;polygon([P(y-w*.19,z0+4.5),P(y+w*.19,z0+4.5),P(y+w*.19,z1-1),P(y-w*.19,z1-1)],'#e5e5cf','#889797',.6);}
-  }else{
-   const brake=c.alive?(c.brakeLights||0):0;
-   for(let s of [-1,1]){let y=s*w*.72;polygon([P(y-w*.19,z0+3.7),P(y+w*.19,z0+3.7),P(y+w*.19,z1-1),P(y-w*.19,z1-1)],brake>.25?'#ff533e':'#a83633','#602827',.5);}
-   polygon([P(-w*.19,z0+3.6),P(w*.19,z0+3.6),P(w*.19,z0+6.3),P(-w*.19,z0+6.3)],'#bac6c8','#303d42',.45);
-   if(c.panels?.rear>=3)polygon([P(-w*.75,z0+3.7),P(w*.75,z0+3.7),P(w*.75,z1-1),P(-w*.75,z1-1)],'#101820','#313c41');
-  }
+  const x=front?L:-L,w=widthAt(x),z0=rocker+.3,inner=x-(front?1:-1)*2.2;
+  polygon([project(inner,-w*.94,z0),project(inner,w*.94,z0),project(x,w,belt),project(x,-w,belt)],mid,'#101b21',.45);
  }
  if(tilt>.014){if(pitch>0.012)endFace(true);else if(pitch<-.012)endFace(false);if(Math.abs(roll)>.009)sideFace(roll>0?1:-1);}
- // Project the actual top texture as a series of affine planes (deck, slope,
- // roof, slope, hood). All plane edges share exact 3-D endpoints.
- const left=-sprite.w/2,right=sprite.w/2,knots=[left,-L,lo,rlo,rhi,hi,L,right].filter(x=>x>=left&&x<=right).sort((a,b)=>a-b);
- const baseZ=x=>heightAt(clamp(x,-L,L))-lift;
- if(tilt<.009){g.drawImage(sprite.image,left,-sprite.h/2,sprite.w,sprite.h);}
- else for(let i=0;i<knots.length-1;i++){
-  const a=knots[i],b=knots[i+1],span=b-a;if(span<.06)continue;
-  const za=baseZ(a),zb=baseZ(b),slope=(zb-za)/span,k=za-slope*a,sw=sprite.image.width*span/sprite.w,sx=sprite.image.width*(a-left)/sprite.w;
-  g.save();g.transform(cp-sp*slope,-sr*(sp+cp*slope),0,cr,-sp*k,-sr*cp*k);
-  g.drawImage(sprite.image,sx,0,sw,sprite.image.height,a,-sprite.h/2,span+.04,sprite.h);g.restore();
+ // Map the existing top artwork onto a raised roof, sloping windscreens and
+ // sloping side glass. A far-side pane whose normal points away is culled.
+ // No second windows are drawn on top of the texture.
+ const left=-sprite.w/2,right=sprite.w/2,half=sprite.h/2,scaleX=sprite.image.width/sprite.w,scaleY=sprite.image.height/sprite.h;
+ const bpRoof=iaBlueprintRoofWidth,rb=B*(bpRoof[s.shape]??(s.bodyClass==='van'?.86:s.bodyClass==='suv'||s.bodyClass==='wagon'?.73:m.style==='round'?.68:.63));
+ const gb=Math.min(B*.98,Math.max(rb+1.5,B*(bpRoof[s.shape]!==undefined?.91:.82)));
+ function patch(a,b,y0,y1,z00,z10,z11,z01){
+  if(b-a<.03||y1-y0<.03)return;
+  const ps=[[a,y0],[b,y0],[b,y1],[a,y1]],zs=[z00,z10,z11,z01],ds=ps.map(([x,y],i)=>project(x,y,zs[i]));
+  // Flat / planar patches need only one draw. Twisted windscreen corners
+  // use two triangles, with shared vertices and back-face culling.
+  const triangles=Math.abs(z00+z11-z10-z01)<1e-5?[[0,1,3,2]]:[[0,1,2],[0,2,3]];
+  for(const tri of triangles){
+   const [i,j,k]=tri,P=ps[i],Q=ps[j],R=ps[k],A=ds[i],D=ds[j],E=ds[k];
+   const ux=Q[0]-P[0],uy=Q[1]-P[1],vx=R[0]-P[0],vy=R[1]-P[1],det=ux*vy-uy*vx;
+   const dx=D[0]-A[0],dy=D[1]-A[1],ex=E[0]-A[0],ey=E[1]-A[1];
+   if((dx*ey-dy*ex)/det<=.0001)continue;
+   const aa=(dx*vy-ex*uy)/det,bb=(dy*vy-ey*uy)/det,cc=(ex*ux-dx*vx)/det,dd=(ey*ux-dy*vx)/det;
+   g.save();g.transform(aa,bb,cc,dd,A[0]-aa*P[0]-cc*P[1],A[1]-bb*P[0]-dd*P[1]);
+   if(tri.length===3){g.beginPath();for(let n=0;n<3;n++){const q=ps[tri[n]];n?g.lineTo(...q):g.moveTo(...q);}g.closePath();g.clip();}
+   g.drawImage(sprite.image,(a-left)*scaleX,(y0+half)*scaleY,(b-a)*scaleX,(y1-y0)*scaleY,a,y0,b-a,y1-y0);g.restore();
+  }
+ }
+ if(tilt<.009)g.drawImage(sprite.image,left,-half,sprite.w,sprite.h);
+ else {
+  patch(left,lo,-half,half,belt,belt,belt,belt);patch(hi,right,-half,half,belt,belt,belt,belt);
+  patch(lo,hi,-half,-gb,belt,belt,belt,belt);patch(lo,hi,gb,half,belt,belt,belt,belt);
+  const knots=[lo,rlo,rhi,hi];
+  for(let i=0;i<3;i++){
+   const a=knots[i],b=knots[i+1],za=heightAt(a),zb=heightAt(b);
+   patch(a,b,-gb,-rb,belt,belt,zb,za);
+   patch(a,b,rb,gb,za,zb,belt,belt);
+   patch(a,b,-rb,rb,za,zb,zb,za);
+  }
  }
  // Detached panels are attached to the belt/bonnet plane so their position
  // follows the same projection as the engine bay, not the tyre contact plane.

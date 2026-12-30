@@ -5,7 +5,7 @@ const SV718_Z_SCALE=1.2,SV718_TRACK_CAP=160,SV718_BURST_CAP=24,SV718_TRAIL_LIFE=
 si('darkEyes','Глаза в темноте','parts',['headlights'],'Брут +30% · красные контуры скрытых врагов ночью · снять только днём · гаснут при 10% HP',{rare:true});
 function sv717Start(r){r.sv717={rolled:[],reward:false,revive:false,phase:'idle'};if(r.root===SURV_RANGE)return;try{const n=Math.max(0,Number(coopStorage.getItem(SV717_COOLDOWN))||0);r.sv717.blocked=n>0;if(n)coopStorage.setItem(SV717_COOLDOWN,String(n-1));}catch{}}
 function sv717Clone(v,seen=new Map()){if(!v||typeof v!=='object')return v;if(seen.has(v))return seen.get(v);if(v instanceof Set){const n=new Set();seen.set(v,n);for(const x of v)n.add(sv717Clone(x,seen));return n;}if(v instanceof Map){const n=new Map();seen.set(v,n);for(const [k,x] of v)n.set(sv717Clone(k,seen),sv717Clone(x,seen));return n;}const n=Array.isArray(v)?[]:{};seen.set(v,n);for(const k of Object.keys(v)){if(['_v34RoadIdx','v33Nav','sv29Terrain','sprite'].includes(k))continue;n[k]=sv717Clone(v[k],seen);}return n;}
-const SV717_RES=['fuel','money','tires','tireType','canister','inventory','warehouse','arsenal','parts','hour','weather','nextWeather','weatherTimer','wetness','svNightNumber','sv29Wind','sv32Flares','collected','discovered','seenCars','sv714Law','sv714Trades','hostage','forecaster','v33WeatherWeights','v33WeatherTarget','sv29StormClock','sv29Snow','thunder','nextThunder','svRangeWeather','heroOfferUsed','v33RedFlare'];
+const SV717_RES=['fuel','money','tires','tireType','canister','inventory','warehouse','arsenal','parts','hour','weather','nextWeather','weatherTimer','wetness','svNightNumber','sv29Wind','sv32Flares','collected','discovered','seenCars','sv714Law','sv714Trades','hostage','forecaster','v33WeatherWeights','v33WeatherTarget','sv29StormClock','sv29Snow','thunder','nextThunder','svRangeWeather','heroOfferUsed','v33RedFlare','v33PerceptionAt','revealTick','svRangeWind','sv29Test','sv719PlayerFireCool'];
 function sv717Checkpoint(r){if(!r.sv717||r.map?.sv717Grave||r.sv717.suppress||r.sv717.blocked||r.sv717.phase==='done'&&!r.sv717.revive)return;const res={};for(const k of SV717_RES)res[k]=r[k];r.sv717.checkpoint=sv717Clone({id:r.id,map:r.map,cars,pickups,loot:survLoot,res,clock});}
 function sv717Wagon(x,y,a=0){const c=makeCar(917,x,y,a,'wagon');survEquip(c);c.color='#231e28';c.storyParked=true;c.sv717Wagon=true;c.lightsOff=false;c.highBeam=true;c.spawnShield=99999;cars.push(c);return c;}
 function sv717WagonRemove(e){if(e.wagon)cars=cars.filter(c=>c!==e.wagon);e.wagon=null;}
@@ -23,10 +23,10 @@ function sv717Tick(r,dt,control){const e=r.sv717,m=r.map;if(!e||!m.sv717Grave||!
  if(e.phase==='leaveHouse'){if(Math.hypot(player.x-960,player.y-960)>260){sv717WagonRemove(e);m.objects=[];obstacles=[];invalidateObstacleGrid();m.graveReveal=true;e.phase='fight';e.t=0;e.kills=0;e.spawnAt=0;sv718Clear(m);notify('ВЫХОДА НЕТ, ПОКА БЕСПОКОЙНЫЕ ДУШИ НЕ ОБРЕТУТ ПОКОЙ');}return;}
  if(e.phase!=='fight')return;e.t+=dt;
  // Count each killed zombie once, then release it immediately; effects are independent.
- let n=0;for(const z of m.zombies){if(z.dead){if(!z.counted){z.counted=true;e.kills++;sv718QueueLightning(m);if(!z.sv718Burst)sv718Burst(z,false);}continue;}m.zombies[n++]=z;}m.zombies.length=n;
  sv718FeedbackTick(m,dt);
+ let n=0;for(const z of m.zombies){if(z.dead){if(!z.counted){z.counted=true;if(e.kills<66){e.kills++;sv718DeathLightning(m,e.kills);}if(!z.sv718Burst)sv718Burst(z,false);}continue;}m.zombies[n++]=z;}m.zombies.length=n;
  const living=m.zombies;sv719ZombieStatus(r,living,dt);
- if(e.kills>=66&&!living.length){if((m.sv718Fx?.lightningQueue||0)>0)return;e.phase='thanks';e.t=0;sv717Approach(e);return;}
+ if(e.kills>=66&&!living.length){e.phase='thanks';e.t=0;sv717Approach(e);return;}
  if(e.kills+living.length<66&&living.length<10&&e.t>=e.spawnAt){const available=m.graves.filter(g=>Math.hypot(g.x-player.x,g.y-player.y)>95&&Math.abs(g.x-view.cx)<view.w/view.s*.55&&Math.abs(g.y-view.cy)<view.h/view.s*.55&&!living.some(z=>Math.hypot(z.x-g.x,z.y-g.y)<35));if(available.length){const g=svPick(available);living.push({x:g.x,y:g.y,a:0,hp:14,sv717Zombie:true,dead:false,rise:0,hits:0,nextHit:0});}e.spawnAt=e.t+.36;}
  let contact=0;
  for(const z of living){
@@ -95,6 +95,27 @@ function sv717Revive(r){
  const old=player;player=sv717Clone(e.checkpoint.cars[0]);Object.assign(player,{alive:true,hp:Math.max(1,player.hp),vx:0,vy:0,yawRate:0,spawnShield:99999});cars=cars.map(c=>c===old?player:c);delete player.sprite;
  try{if(!customLoadMap(SV717_GRAVE,r.id))throw Error('grave map missing');}catch(error){return sv717Recover(r,error);}e.suppress=false;e.phase='reviving';e.t=0;e.reviveSaid=false;player.spawnShield=99999;resetDeath();state='playing';sv32LightCache.stamp=-1;return true;
 }
+// Checkpoint actors are new objects. Drop stale decision/path caches and
+// reconnect persistent actor references to the restored map's live collection.
+function sv717RestoreBots(r){
+ r.v33Nav=null;r.v33PerceptionAt=0;r.revealTick=0;r.v33LastEntry={x:player.x,y:player.y};
+ const byId=new Map(cars.map(c=>[c.id,c]));
+ for(const c of cars){
+  delete c.sprite;delete c.v33Nav;
+  for(const k of ['factionTarget','targetedBy','burnSource']){
+   if(c[k]&&typeof c[k]==='object')c[k]=byId.get(c[k].id)||null;
+  }
+  if(c===player)continue;
+  if(c.zoneId)c.zone=r.map.zones?.find(z=>z.id===c.zoneId)||c.zone;
+  c.ai??={};Object.assign(c.ai,{target:-1,retarget:0,reverse:0,stuck:0,homeX:Number.isFinite(c.ai.homeX)?c.ai.homeX:c.x,homeY:Number.isFinite(c.ai.homeY)?c.ai.homeY:c.y});
+  delete c.ai.brain;c.v33DetectAt=0;c.v33Encounter=null;c.v33AmbushWaiting=false;c.v33PanicUntil=0;c.v33BlindUntil=0;c.scan=0;
+  delete c.svWander;delete c.sv714SearchGoal;delete c.sv713AimSince;
+  if(!c.alive||c.storyParked||c.sv714Stock||c.bossTank||c.tanker||c.sv32Bigfoot||c.sv32Chupa)continue;
+  // Do not invent a target or revive a car that was already wrecked.
+  c.stunnedUntil=0;c.factionTarget=null;c.alert=false;c.fleeing=false;c.v33Contact=-Infinity;
+  if(r.root===SURV_RANGE&&!c.faction){c.v33GraceUntil=0;c.sv32Gone=false;}
+ }
+}
 function sv717Restore(r){
  const e=r.sv717,cp=sv717Clone(e.checkpoint);
  if(!cp?.cars?.[0]||!cp.map)return sv717Recover(r,Error('invalid second-chance checkpoint'));
@@ -150,7 +171,7 @@ function sv717EyeDraw(g,visible){if(!svNight()||!sv717Eyes(player))return;const 
 function sv717Range(r){closeCustomService();sv717Start(r);const e=r.sv717;e.origin={id:r.id,shop:null,x:player.x,y:player.y,a:player.a};e.phase='accepted';sv717Checkpoint(r);sv717Build(r);sv711StartLoad(SV717_GRAVE);}
 
 // Perf7.18: collision feedback and vehicle-local climbing. Never use the gameplay RNG for art.
-function sv718Clear(m){if(!m?.sv717Grave)return;return m.sv718Fx={bursts:[],tracks:[],ink:0,inkTime:0,carry:0,last:null,lightningQueue:0,lightningCooldown:0,lightningCount:0};}
+function sv718Clear(m){if(!m?.sv717Grave)return;return m.sv718Fx={bursts:[],tracks:[],ink:0,inkTime:0,carry:0,last:null,lightningCooldown:0,lightningCount:0};}
 function sv718Fx(m){return m.sv718Fx??sv718Clear(m);}
 function sv718Burst(z,runover=false){
  const m=customRun?.map;if(!m?.sv717Grave||z.sv718Burst)return;z.sv718Burst=true;
@@ -168,12 +189,17 @@ function sv718TrackPair(f,x,y,a,c,alpha){
  if(f.tracks.length+2>SV718_TRACK_CAP)f.tracks.splice(0,2);
  for(const k of [-1,1])f.tracks.push({x:x-co*rear-si*side*k,y:y-si*rear+co*side*k,a,t:0,alpha,w:Math.max(4,c.spec.width*.13)});
 }
-function sv718QueueLightning(m){const f=sv718Fx(m);f.lightningQueue=(f.lightningQueue||0)+1;}
+// A death either triggers a flash immediately or is suppressed by the cooldown.
+ // Never accumulate deferred flashes; only the first 66 counted deaths qualify.
+function sv718DeathLightning(m,kills){
+ const f=sv718Fx(m);
+ if(customRun?.map!==m||customRun.sv717?.phase!=='fight'||kills<1||kills>66||f.lightningCount>=66||f.lightningCooldown>1e-6)return false;
+ f.lightningCount++;f.lightningCooldown=.6;customRun.thunder=.30;
+ try{svThunder();}catch(error){iaLoopError('grave thunder',error);}return true;
+}
 function sv718LightningTick(m,dt){
  const f=m.sv718Fx;if(!f)return;
- // Real-time spacing: simulated clock runs faster at game speeds above 1x.
  f.lightningCooldown=Math.max(0,(f.lightningCooldown||0)-dt/Math.max(1,Number(settings.gameSpeed)||1));
- if(f.lightningQueue>0&&f.lightningCooldown<=1e-6){f.lightningQueue--;f.lightningCount++;f.lightningCooldown=.6;customRun.thunder=.30;try{svThunder();}catch(error){iaLoopError('grave thunder',error);}}
 }
 function sv718FeedbackTick(m,dt){
  const f=m.sv718Fx;if(!f)return;sv718LightningTick(m,dt);
@@ -327,4 +353,4 @@ const sv718TestButton=document.createElement('button');
 sv718TestButton.id='sv718KillVisible';sv718TestButton.type='button';sv718TestButton.className='secondary';sv718TestButton.textContent='УБИТЬ ЗОМБИ НА ЭКРАНЕ';sv718TestButton.hidden=true;
 Object.assign(sv718TestButton.style,{position:'fixed',top:'max(86px, calc(env(safe-area-inset-top) + 86px))',right:'12px',zIndex:'9',fontSize:'12px',padding:'8px 10px',maxWidth:'175px',pointerEvents:'auto'});
 sv718TestButton.onclick=sv718KillVisible;document.body.appendChild(sv718TestButton);
-function sv718TestHUD(){sv718TestButton.hidden=!sv718TestActive();if(!sv718TestButton.hidden)sv718TestButton.textContent=customRun.sv717.kills>=66?'МОЛНИИ · '+(customRun.map.sv718Fx?.lightningQueue||0):'УБИТЬ ЗОМБИ · '+customRun.sv717.kills+'/66';}
+function sv718TestHUD(){sv718TestButton.hidden=!sv718TestActive();if(!sv718TestButton.hidden)sv718TestButton.textContent='УБИТЬ ЗОМБИ · '+customRun.sv717.kills+'/66';}
