@@ -237,8 +237,10 @@ button[hidden],div[hidden]{display:none!important}
 </style>
 <link rel="stylesheet" href="map-editor.css?v=33.1.1-perf7.2"><link rel="stylesheet" href="highway-hud.css?v=8.1.6">
 <link rel="stylesheet" href="survival.css?v=33.1.1-perf7.3"><link rel="stylesheet" href="settings-menu.css?v=33.1.1"><link rel="stylesheet" href="v25.css?v=33.1.1"><link rel="stylesheet" href="v29.css?v=33.1.1"><link rel="stylesheet" href="v32.css?v=33.1.1"><link rel="stylesheet" href="stage33.css?v=33.1.1"><link rel="stylesheet" href="hud-perf74.css?v=33.1.1-perf7.7"><link rel="stylesheet" href="hero.css?v=perf715">
+<link rel="stylesheet" href="home-intro.css?v=8.1.8">
 </head>
 <body>
+<div id="iaIntroCurtain" aria-hidden="true"></div><h1 id="iaIntroLogo" aria-hidden="true"></h1>
 <canvas id="game" aria-label="Автомобильная боевая арена"></canvas>
 <div id="hud">
 
@@ -255,7 +257,11 @@ button[hidden],div[hidden]{display:none!important}
 </div>
 <div id="sportNotice" hidden></div><div id="onlineHud" hidden><span id="roomNetwork">●</span><span>Комната</span><button id="copyRoom" title="Копировать код"><span id="roomCode"></span> ⧉</button><span id="roomPlayers">1/6</span><button id="coopReset" hidden>↻</button><button id="coopLiveLogs">Лог</button></div><div id="toast" aria-live="polite"></div><div id="testInfo" hidden><b>ПОЛИГОН</b><span id="testTelemetry"></span><button id="testReset">Сбросить тест</button></div>
 <div id="coopMetrics" hidden style="position:absolute;top:64px;left:50%;transform:translateX(-50%);z-index:8;background:#112331dd;color:#a9edda;padding:5px 9px;border-radius:6px;font:11px sans-serif;pointer-events:none;white-space:nowrap"></div><div id="spectateBanner" hidden role="status">ТЫ ВЫБЫЛ · НАБЛЮДЕНИЕ</div><div id="respawnBanner" hidden role="status">ВОЗРОЖДЕНИЕ<span id="respawnTime">2.0 с</span></div><div id="wasted" hidden role="status"><strong>ПОТРАЧЕНО</strong></div>
-<div id="overlay" class="overlay"><div class="panel">
+<div id="overlay" class="overlay">
+  <div id="iaHomeAudio">
+    <button type="button" id="iaHomeSound" aria-label="Отключить звуки" aria-pressed="false" title="Отключить звуки"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z"/><path class="ia-audio-waves" d="M15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/><path class="ia-audio-slash" d="M4 3l16 18"/></svg></button>
+    <button type="button" id="iaHomeMusic" aria-label="Отключить музыку" aria-pressed="false" title="Отключить музыку"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l11-2v13M9 9l11-2"/><ellipse cx="5.5" cy="18.5" rx="3.5" ry="2.5"/><ellipse cx="16.5" cy="16.5" rx="3.5" ry="2.5"/><path class="ia-audio-slash" d="M3 3l18 18"/></svg></button>
+  </div><div class="panel">
   <div class="eyebrow" id="eyebrow">АВТОМОБИЛЬНАЯ АРЕНА</div>
   <h1 id="heading">IMPACT <em>ARENA</em></h1>
   <div id="iaPerfBox"><button type="button" class="secondary" id="iaPerfDownload">Скачать журнал FPS · 0/3</button><span id="iaPerfStatus" role="status"></span></div>
@@ -306,15 +312,16 @@ button[hidden],div[hidden]{display:none!important}
 <script src="engine-bays.js?v=33.1.1"></script>
 <script src="door-layouts.js?v=33.1.1"></script><script src="panels.js?v=33.1.1-perf7.10"></script>
 <script src="body3d.js?v=33.1.1"></script>
-<script src="arenas.js?v=33.1.1"></script><script src="soccer-ball.js?v=33.1.1"></script><script src="sports.js?v=33.1.1"></script><script src="controls.js?v=8.1.6"></script><script src="mode-ui.js?v=33.1.1-perf80"></script>
+<script src="arenas.js?v=33.1.1"></script><script src="soccer-ball.js?v=33.1.1"></script><script src="sports.js?v=33.1.1"></script><script src="controls.js?v=8.1.8"></script><script src="mode-ui.js?v=33.1.1-perf80"></script>
 <script src="hud-editor.js?v=33.1.1-perf5.1"></script>
 <script src="audio.js?v=8.1.7"></script>
 <script src="online.js?v=33.1.1-perf80"></script>
 <script src="match.js?v=33.1.1"></script>
 <script src="hit-effects.js?v=33.1.1"></script>
-<script src="hud-layout.js?v=33.1.1"></script><script src="extra-audio.js?v=8.1.7"></script><script src="bot-ai.js?v=33.1.1-perf80"></script><script src="football-ai.js?v=33.1.1"></script><script src="bomb-mode.js?v=33.1.1-rngfix1"></script><script src="highway-traffic.js?v=8.1.4"></script><script src="highway-world.js?v=33.1.1"></script><script src="highway.js?v=33.1.1-perf80"></script><script src="highway-events.js?v=33.1.1-rngfix1"></script><script src="highway-hud.js?v=8.1.6"></script><script src="perf-log.js?v=8.1.7"></script><script src="gpu-diag.js?v=33.1.1-perf6.1"></script><script src="game.js?v=8.1.7"></script><script src="map-editor.js?v=8.1.6"></script><script src="map-runtime.js?v=8.1.7"></script><script src="survival-data.js?v=33.1.1-perf7.13"></script><script src="survival-maps.js?v=8.1.6"></script><script src="survival-art.js?v=8.1.6"></script><script src="survival-combat.js?v=33.1.1-perf812"></script><script src="survival-ui.js?v=8.1.6"></script><script src="survival-world.js?v=33.1.1-perf812"></script><script src="survival-upgrade.js?v=8.1.5"></script><script src="survival-v25.js?v=8.1.7"></script><script src="survival-v27.js?v=8.1.6"></script><script src="survival-v29.js?v=8.1.4"></script><script src="survival-v32.js?v=8.1.7"></script><script src="stage33.js?v=33.1.1-perf717"></script><script src="stage34.js?v=8.1.7"></script><script src="settings-menu.js?v=33.1.1"></script>
+<script src="hud-layout.js?v=33.1.1"></script><script src="extra-audio.js?v=8.1.7"></script><script src="bot-ai.js?v=33.1.1-perf80"></script><script src="football-ai.js?v=33.1.1"></script><script src="bomb-mode.js?v=33.1.1-rngfix1"></script><script src="highway-traffic.js?v=8.1.4"></script><script src="highway-world.js?v=33.1.1"></script><script src="highway.js?v=33.1.1-perf80"></script><script src="highway-events.js?v=33.1.1-rngfix1"></script><script src="highway-hud.js?v=8.1.6"></script><script src="perf-log.js?v=8.1.8"></script><script src="gpu-diag.js?v=33.1.1-perf6.1"></script><script src="game.js?v=8.1.8"></script><script src="map-editor.js?v=8.1.6"></script><script src="map-runtime.js?v=8.1.7"></script><script src="survival-data.js?v=33.1.1-perf7.13"></script><script src="survival-maps.js?v=8.1.6"></script><script src="survival-art.js?v=8.1.6"></script><script src="survival-combat.js?v=33.1.1-perf812"></script><script src="survival-ui.js?v=8.1.6"></script><script src="survival-world.js?v=33.1.1-perf812"></script><script src="survival-upgrade.js?v=8.1.5"></script><script src="survival-v25.js?v=8.1.7"></script><script src="survival-v27.js?v=8.1.6"></script><script src="survival-v29.js?v=8.1.4"></script><script src="survival-v32.js?v=8.1.7"></script><script src="stage33.js?v=33.1.1-perf717"></script><script src="stage34.js?v=8.1.7"></script><script src="settings-menu.js?v=33.1.1"></script>
 <script src="survival-heroes.js?v=33.1.1-perf717"></script><script src="survival-v717.js?v=8.1.7"></script>
 <script src="range-spec.js?v=8.1.6"></script>
-<script src="coop-p2p.js?v=8.1.7"></script>
+<script src="coop-p2p.js?v=8.1.8"></script>
 <script src="coop-survival.js?v=8.1.2"></script>
+<script src="home-intro.js?v=8.1.8"></script>
 </body></html>

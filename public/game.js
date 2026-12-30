@@ -606,7 +606,7 @@ function iaEnsureLoop(){if(iaRafId===null)iaRafId=requestAnimationFrame(loop);}
 function loop(now){
  iaRafId=null;
  if(typeof coopActive==="function"&&coopActive()){iaEnsureLoop();coopFrame(now);return;}
- readPad();if(typeof sv711LoadFrame==='function'&&sv711LoadFrame(now)){prev=performance.now();accum=0;iaEnsureLoop();return;}const measure=iaPerfBeginFrame(now);let dt=Math.min(.05,Math.max(0,(now-prev)/1000));prev=now;
+ readPad();if(typeof iaHomeFxTick==='function')iaHomeFxTick(now);if(typeof sv711LoadFrame==='function'&&sv711LoadFrame(now)){prev=performance.now();accum=0;iaEnsureLoop();return;}const measure=iaPerfBeginFrame(now);let dt=Math.min(.05,Math.max(0,(now-prev)/1000));prev=now;
  accum+=dt*((typeof coopActive==="function"&&coopActive())||onlineSession||matchMode==='highway'&&highway?.intro?.time<highway?.intro?.duration?1:Math.max(1,Math.min(4,Number(settings.gameSpeed)||1.2)));
  let ticks=0,t=measure?performance.now():0,maxTick=0;
  while(accum>=1/60){const tickStart=measure?performance.now():0;update(1/60);if(measure)maxTick=Math.max(maxTick,performance.now()-tickStart);accum-=1/60;ticks++;}

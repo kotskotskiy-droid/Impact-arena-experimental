@@ -1,0 +1,22 @@
+/* Boot curtains are independent of gameplay lighting and camera. */
+#iaIntroCurtain{position:fixed;inset:0;background:#000;z-index:10000;opacity:1;visibility:visible;animation:iaIntroFallback 0s 15s forwards;touch-action:none}
+#iaIntroLogo{position:fixed;z-index:10001;pointer-events:none;margin:0;opacity:0;text-align:center}
+#iaIntroCurtain[hidden],#iaIntroLogo[hidden]{display:none!important}
+html.ia-intro-running #heading{visibility:hidden}
+html.ia-intro-running #iaIntroCurtain{animation:iaIntroCurtain 1s linear both}
+html.ia-intro-running #iaIntroLogo{animation:iaIntroLogo .5s linear both}
+@keyframes iaIntroCurtain{0%,50%{opacity:1}100%{opacity:0}}
+@keyframes iaIntroLogo{from{opacity:0}to{opacity:1}}
+@keyframes iaIntroFallback{to{visibility:hidden;pointer-events:none}}
+#overlay[data-screen=home] #heading.ia-idle-glow{animation:iaHomeGlow 2.8s ease-in-out infinite}
+@keyframes iaHomeGlow{0%,100%{text-shadow:0 0 2px #5fe1f622}50%{text-shadow:0 0 10px #5fe1f6cc}}
+#iaHomeAudio{position:fixed;top:max(10px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right));display:flex;gap:6px;z-index:20}
+#overlay:not([data-screen=home]) #iaHomeAudio{display:none}
+#iaHomeAudio button{display:grid;place-items:center;box-sizing:border-box;width:44px;height:44px;min-height:44px;padding:8px;border:1px solid #6fa8b6;border-radius:8px;background:#152733;color:#e8f6fa;cursor:pointer}
+#iaHomeAudio button svg{width:25px;height:25px}
+#iaHomeAudio button[aria-pressed=true]{color:#879ba4;border-color:#536b77;background:#14202a}
+#iaHomeAudio .ia-audio-slash{display:none;stroke:#f08b83;stroke-width:2}
+#iaHomeAudio button[aria-pressed=true] .ia-audio-slash{display:block}
+#iaHomeAudio button[aria-pressed=true] .ia-audio-waves{display:none}
+#iaHomeAudio button:focus-visible{outline:2px solid #5fe1f6;outline-offset:2px}
+@media(prefers-reduced-motion:reduce){#overlay[data-screen=home] #heading.ia-idle-glow{animation:none;text-shadow:0 0 10px #5fe1f6aa}}

@@ -20,7 +20,7 @@ function loadSettings(){
  if(!s.weatherV25){s.survWeather='auto';s.weatherV25=true;}s.bombVariant=s.bombVariant==='timer'?'timer':'last';s.bombSeconds=Math.max(10,Math.min(600,Math.round(Number(s.bombSeconds)||60)));s.gameSpeed=Math.round(Math.max(1,Math.min(4,Number(s.gameSpeed)||1.2))*5)/5;s.cameraMode=s.cameraMode==='follow'?'follow':'world';s.cameraSafeEdges=s.cameraSafeEdges!==false;for(const [key,min,max] of [["steerAnglePct",50,150],["steerResponsePct",50,200],["steerEquipmentPct",0,100],["steerReturnPct",25,200]])s[key]=Math.max(min,Math.min(max,Number(s[key])|| (key==="steerEquipmentPct"?0:100)));for(const n of ["Shadows","Reflections","Shaders"]){const key="quality"+n;s[key]=s["gfx"+n]===false?0:Math.max(0,Math.min(3,Number(s[key])||0));}s.botLearning=s.botLearning!==false;s.botSpecial=s.botSpecial===true;return s;
 }
 function persistSettings(){try{coopStorage.setItem('impact-arena-settings-v2',JSON.stringify(settings));}catch{}}
-function iaVolumeUI(){for(const [id,key,out] of [['soundVolume','soundVolume','volumeValue'],['effectsVolume','effectsVolume','effectsValue'],['musicVolume','musicVolume','musicValue'],['raceMusicVolume','musicVolume','raceVolumeValue']]){if($(id))$(id).value=settings[key];if($(out))$(out).textContent=settings[key]+'%';}}
+function iaVolumeUI(){for(const [id,key,out] of [['soundVolume','soundVolume','volumeValue'],['effectsVolume','effectsVolume','effectsValue'],['musicVolume','musicVolume','musicValue'],['raceMusicVolume','musicVolume','raceVolumeValue']]){if($(id))$(id).value=settings[key];if($(out))$(out).textContent=settings[key]+'%';}if(typeof iaHomeAudioRefresh==='function')iaHomeAudioRefresh();}
 function iaSetVolume(key,value){settings[key]=Math.max(0,Math.min(100,Number(value)||0));iaVolumeUI();persistSettings();if(typeof updateRaceMusic==='function')updateRaceMusic();if(typeof updateMenuMusic==='function')updateMenuMusic();}
 for(const [id,key] of [['soundVolume','soundVolume'],['effectsVolume','effectsVolume'],['musicVolume','musicVolume'],['raceMusicVolume','musicVolume']])$(id)?.addEventListener('input',e=>iaSetVolume(key,e.target.value));
 function applySettings(){
@@ -107,6 +107,7 @@ function readPad(){
  if(!connectedPad||p.index!==lastPadIndex){connectedPad=p;lastPadIndex=p.index;lastPadButtons=[];lastMenuAxis=0;refreshPad(p);}
  const values=Array.from(p.buttons||[],b=>typeof b==='number'?b:(b?.pressed?Math.max(.5,b.value||0):b?.value||0));
  const pressed=values.map(v=>v>.5),edge=i=>pressed[i]&&!lastPadButtons[i];
+ if(state==='menu'&&typeof iaHomeActivity==='function'&&(pressed.some(Boolean)||Array.from(p.axes||[]).some(v=>Math.abs(v)>.3)))iaHomeActivity();
  let raw=Number(p.axes?.[settings.stick]||0),dz=settings.deadzone/100;
  let steer=Math.abs(raw)<=dz?0:Math.sign(raw)*Math.min(1,(Math.abs(raw)-dz)/(1-dz));
  const inSurvival=typeof customRun!=='undefined'&&customRun?.survival;
