@@ -506,7 +506,7 @@ const iaPlayerLayer={canvas:document.createElement('canvas'),transform:null,w:0,
 function iaDrawCarBody(g,c){
   drawWheels(c,g);
   const sprite=getCarSprite(c);
-  drawSprungCar(g,c,sprite,performance.now());if(c.alive&&c.vx*Math.cos(c.a)+c.vy*Math.sin(c.a)<-3){const d=sprungGeometry(c);g.fillStyle='#fff8db';for(const y of [-d.B*.53,d.B*.53]){const p=d.project(-d.L+1,y,d.belt);g.fillRect(p[0]-1.5,p[1]-2,3,4);}}drawVehicleExtras(g,c);
+  drawSprungCar(g,c,sprite,performance.now());if(c.spec.shape!=='180sx'&&c.alive&&c.vx*Math.cos(c.a)+c.vy*Math.sin(c.a)<-3){const d=sprungGeometry(c);g.fillStyle='#fff8db';for(const y of [-d.B*.53,d.B*.53]){const p=d.project(-d.L+1,y,d.belt);g.fillRect(p[0]-1.5,p[1]-2,3,4);}}drawVehicleExtras(g,c);
   if(c.boosting){let L=c.spec.length/2;g.fillStyle='#72eaff';g.beginPath();g.moveTo(-L,-5);g.lineTo(-L-17-iaVfxRand()*12,0);g.lineTo(-L,5);g.fill();}
 }
 const iaSolarCarLayer={canvas:document.createElement('canvas'),transform:null,w:0,h:0};
