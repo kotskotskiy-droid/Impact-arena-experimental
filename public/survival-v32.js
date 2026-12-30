@@ -34,7 +34,7 @@ function sv32Emitters(c){
  }
  const d=sprungGeometry(c);
  if(c.alive&&!c.lightsOff&&!(c.equipment?.headlights?.id==='darkEyes'&&!sv717Eyes(c))){
-  for(const side of [-1,1]){const p=d.project(d.L-1.6,side*d.B*.62,d.belt);lamp(p[0],p[1],0,reach,iaHeadArc(c,c.highBeam),c.sv32Chupa||c.sv717Wagon||sv717Eyes(c)?'#ff2724':'#eaf5ff',.98);out.at(-1).kind='head';out.at(-1).profile=c.highBeam?'high':'low';}
+  for(const side of [-1,1]){const p=c.spec.shape==='180sx'?ia180sxLampOrigin(c,d,side):c.spec.shape==='stagea'?d.project(d.L*.93,side*d.B*.66,d.belt):d.project(d.L-1.6,side*d.B*.62,d.belt);lamp(p[0],p[1],0,reach,iaHeadArc(c,c.highBeam),c.sv32Chupa||c.sv717Wagon||sv717Eyes(c)?'#ff2724':'#eaf5ff',.98);out.at(-1).kind='head';out.at(-1).profile=c.highBeam?'high':'low';}
  }
  if(svBarOn(c)){
   const id=svBarItem(c)?.id,extra=!!id,yellow=id==='fogBar',owl=id==='owlBar',r=reach*(owl&&['fog','blizzard'].includes(svWeather())?3.0:yellow&&svWeather()==='fog'?2.7:extra?2.35:1.65);
