@@ -69,11 +69,11 @@ function drawSprungCar(g,c,sprite,now){
    if((dx*ey-dy*ex)/det<=.0001)continue;
    const aa=(dx*vy-ex*uy)/det,bb=(dy*vy-ey*uy)/det,cc=(ex*ux-dx*vx)/det,dd=(ey*ux-dy*vx)/det;
    g.save();g.transform(aa,bb,cc,dd,A[0]-aa*P[0]-cc*P[1],A[1]-bb*P[0]-dd*P[1]);
-   if(tri.length===3){g.beginPath();for(let n=0;n<3;n++){const q=ps[tri[n]];n?g.lineTo(...q):g.moveTo(...q);}g.closePath();g.clip();}
-   // Render a matching, source-space undercoat inside this very same patch.
-   // It cannot extend beyond the projected panel or expose a second bumper.
-   g.save();g.beginPath();g.rect(a,y0,b-a,y1-y0);g.clip();g.fillStyle=col;if(typeof Path2D==='function')g.fill(iaCarShadowPath(c));else{bodyContour(g,s,c.marks);g.fill();}g.restore();
-   g.drawImage(sprite.image,(a-left)*scaleX,(y0+half)*scaleY,(b-a)*scaleX,(y1-y0)*scaleY,a,y0,b-a,y1-y0);g.restore();
+   // Paint the original image through a slightly overlapping source-space
+   // clip, not a second coloured undercoat on every individual mesh patch.
+   const shape=tri.length===3?tri:[0,1,2,3],cx=shape.reduce((v,k)=>v+ps[k][0],0)/shape.length,cy=shape.reduce((v,k)=>v+ps[k][1],0)/shape.length;
+   g.beginPath();shape.forEach((k,n)=>{const p=ps[k],dx=p[0]-cx,dy=p[1]-cy,len=Math.hypot(dx,dy)||1,x=p[0]+dx/len*.40,y=p[1]+dy/len*.40;n?g.lineTo(x,y):g.moveTo(x,y);});g.closePath();g.clip();
+   g.drawImage(sprite.image,left,-half,sprite.w,sprite.h);g.restore();
   }
  }
  if(tilt<.009){g.save();g.fillStyle=col;if(typeof Path2D==='function')g.fill(iaCarShadowPath(c));else{bodyContour(g,s,c.marks);g.fill();}g.restore();g.drawImage(sprite.image,left,-half,sprite.w,sprite.h);}
@@ -95,7 +95,7 @@ function drawSprungCar(g,c,sprite,now){
  if(c.sv32Chupa){const fill=(a,b)=>{g.beginPath();for(const [i,x,y] of [[0,a,-B*.74],[1,b,-B*.74],[2,b,B*.74],[3,a,B*.74]]){const p=project(x,y,heightAt(x));i?g.lineTo(...p):g.moveTo(...p);}g.closePath();g.fillStyle='#a30d23b8';g.fill();g.strokeStyle='#f44d5459';g.stroke();};fill(rhi,hi);fill(lo,rlo);}
  if(c.faction&&typeof svFactionBody==='function')svFactionBody(g,c,d);
  if(typeof v33PickupBar==="function")v33PickupBar(g,c,d);if(typeof v33BodyFinish==="function")v33BodyFinish(g,c,d);if(c.equipment&&typeof drawSurvivalEquipment==='function')drawSurvivalEquipment(g,c,d);
- drawVehicleLamps(g,c,now,d);
+ iaDrawWipers(g,c,d,rb);drawVehicleLamps(g,c,now,d);
 }
 function lampGlow(g,x,y,r,color,core){const grad=g.createRadialGradient(x,y,0,x,y,r);grad.addColorStop(0,core);grad.addColorStop(.25,color);grad.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=grad;g.fillRect(x-r,y-r,r*2,r*2);}
 function drawVehicleLamps(g,c,now,d=sprungGeometry(c)){
@@ -104,4 +104,15 @@ function drawVehicleLamps(g,c,now,d=sprungGeometry(c)){
   if(!c.lightsOff)for(let sy of [-B*.62,B*.62]){const p=project(L-1.6,sy,belt);lampGlow(g,...p,4.8,c.sv32Chupa?'rgba(255,28,25,.55)':'rgba(225,245,255,.38)',c.sv32Chupa?'#ff2727':'rgba(249,253,255,.92)');g.fillStyle=c.sv32Chupa?'#ff2828':'#f2fbff';g.fillRect(p[0]-1,p[1]-1.4,2,2.8);}
   if(!c.lightsOff||brake>.05)for(let sy of [-B*.72,B*.72]){let p=project(-L+1.4,sy,belt);lampGlow(g,...p,5+brake*6,'rgba(255,34,25,'+(.25+brake*.48)+')','rgba(255,107,78,'+(.70+brake*.25)+')');g.fillStyle=brake>.3?'#ffd2ae':'#fa4741';g.fillRect(p[0]-1.1,p[1]-1.25,2.2,2.5);}
  }else if(hazard){for(let x of [-L+1.7,L-1.7])for(let sy of [-B*.73,B*.73]){const p=project(x,sy,belt);lampGlow(g,...p,10,'rgba(255,165,28,.60)','rgba(255,235,153,.95)');g.fillStyle='#ffe2a0';g.fillRect(p[0]-1.4,p[1]-1.5,2.8,3);}}
+}
+
+// Two linked wipers sweep the front glass in its own projected plane.
+function iaDrawWipers(g,c,d,rb){
+ if(!c.alive||matchMode!=='custom'||!customRun?.survival)return;
+ const w=svWeather();if(!['rain','storm','snow','blizzard'].includes(w))return;
+ const {rhi,hi,project,heightAt}=d,span=hi-rhi;if(span<2)return;
+ const half=rb*.88,p=(x,y)=>project(x,y,heightAt(x)+.18),cycle=(clock*(w==='storm'||w==='blizzard'?2.0:w==='snow'?.75:1.25)+c.id*.13)%1,phase=.5-.5*Math.cos(cycle*TAU);
+ g.save();g.beginPath();[[rhi,-half],[hi,-half],[hi,half],[rhi,half]].forEach(([x,y],i)=>i?g.lineTo(...p(x,y)):g.moveTo(...p(x,y)));g.closePath();g.clip();g.lineCap='round';
+ for(const side of [-1,1]){const x=hi-span*.08,y=side*half*.44,a=Math.PI/2+phase*1.24,tipX=x-Math.sin(a)*span*.78,tipY=y+Math.cos(a)*half*.77,tip=p(tipX,tipY),base=p(x,y);g.beginPath();g.moveTo(...base);g.lineTo(...tip);g.strokeStyle='#19252c';g.lineWidth=1.35;g.stroke();const tail=p(tipX+Math.cos(a)*span*.18,tipY+Math.sin(a)*half*.35),head=p(tipX-Math.cos(a)*span*.18,tipY-Math.sin(a)*half*.35);g.beginPath();g.moveTo(...tail);g.lineTo(...head);g.lineWidth=1.9;g.stroke();}
+ g.restore();
 }

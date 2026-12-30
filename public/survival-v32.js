@@ -17,7 +17,7 @@ function sv32Emitters(c){
   // Truck art: cab front +92, lamp centres y +/-13. No pickup roof bar.
   for(const side of [-1,1]){
    if(c.alive&&!c.lightsOff)lamp(c.spec.length*.494,side*c.spec.width*.30,0,reach,c.highBeam?a*.82:a,'#eaf5ff',.86);
-   const brake=c.brakeLights||0;if(c.alive&&(!c.lightsOff||brake>.05))lamp(-c.spec.length*.494,side*c.spec.width*.32,Math.PI,brake>.1?65:45,.68,'#ff4341',.55+brake*.35);
+   const brake=c.brakeLights||0;if(c.alive&&(!c.lightsOff||brake>.05)){const v=c.trailer;if(v){const co=Math.cos(v.a),si=Math.sin(v.a),x=-v.spec.length*.494,y=side*v.spec.width*.32;out.push({x:v.x+x*co-y*si,y:v.y+x*si+y*co,a:v.a+Math.PI,r:brake>.1?65:45,arc:.68,color:'#ff4341',alpha:.55+brake*.35,owner:c});}else lamp(-c.spec.length*.494,side*c.spec.width*.32,Math.PI,brake>.1?65:45,.68,'#ff4341',.55+brake*.35);}
   }return out;
  }
  const d=sprungGeometry(c);

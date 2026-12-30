@@ -136,7 +136,7 @@ function iaDrawWreck(g,o){
   const marks=[];for(let k=0;k<5;k++){const side=k%2?1:-1,front=k>=3;
    const m={x:front?side*(L-2):(rng()-.5)*L*1.4,y:front?(rng()-.5)*B*1.4:side*(B-1),nx:front?-side:0,ny:front?0:-side,angle:front?Math.PI/2:0,severity:.68+rng()*.32,dent:5+rng()*4,w:28+rng()*15,h:14+rng()*10,seed:Math.floor(rng()*0xffffffff),paint:co};marks.push(m);
   }
-  paintVehicle(q,v,co,6,true,false,false,true,marks,false);
+  paintVehicle(q,v,co,6,true,false,false,false,marks,false);
   function polygon(pts,color,stroke='#262725'){q.beginPath();pts.forEach(([x,y],j)=>j?q.lineTo(x,y):q.moveTo(x,y));q.closePath();q.fillStyle=color;q.fill();q.strokeStyle=stroke;q.lineWidth=1.2;q.stroke();}
   // Exposed interior and hinged, bent outer panel.
   function lid(front){const s=front?1:-1,x=s*L*.59; q.fillStyle='#23292a';q.fillRect(s>0?x:-L+3,-B*.72,L*.37,B*1.44);
@@ -176,7 +176,7 @@ function paintMapObject(g,o,label=false){
  else if(kind==='dozer'||kind==='tow'){box(-r,-r*.45,2*r,r*.9,'#292e2c');box(-r*.87,-r*.6,r*1.74,r*.25,'#242b2d');box(-r*.87,r*.35,r*1.74,r*.25,'#242b2d');box(-r*.7,-r*.34,r*1.4,r*.68,'#c99b36');box(0,-r*.27,r*.57,r*.54,'#42616b');box(r*.78,-r*.7,9,r*1.4,'#a88948');}
  else if(['truckBox','truckTank','caboverBox','caboverTank'].includes(kind)){
  const tank=kind.endsWith('Tank'),cab=kind.startsWith('cabover'),B=26,C=cab?86:112;
- box(-r,-B,2*r-C-5,B*2,'#79878d');if(tank){g.fillStyle='#c4d1d4';g.beginPath();g.roundRect(-r+3,-B+3,2*r-C-12,B*2-6,15);g.fill();for(let i=0;i<5;i++)box(-r+25+i*(2*r-C-40)/5,-B+4,3,B*2-8,'#66747b',null);}else box(-r+2,-B+2,2*r-C-9,B*2-4,'#c0c3b9');box(r-C,-B,C,B*2,cab?'#8b6d54':'#78878e');box(r-(cab?22:C*.56),-B+2,14,B*2-4,'#19323d');g.fillStyle='#e3e8dd';g.fillRect(r-3,-B+3,3,6);g.fillRect(r-3,B-9,3,6);
+ box(r-C-13,-6,18,12,'#566167');box(-r,-B,2*r-C-11,B*2,'#79878d');if(tank){g.fillStyle='#c4d1d4';g.beginPath();g.roundRect(-r+3,-B+3,2*r-C-18,B*2-6,15);g.fill();for(let i=0;i<5;i++)box(-r+25+i*(2*r-C-40)/5,-B+4,3,B*2-8,'#66747b',null);}else box(-r+2,-B+2,2*r-C-15,B*2-4,'#c0c3b9');box(r-C,-B,C,B*2,cab?'#8b6d54':'#78878e');box(r-(cab?22:C*.56),-B+2,14,B*2-4,'#19323d');g.fillStyle='#e3e8dd';g.fillRect(r-3,-B+3,3,6);g.fillRect(r-3,B-9,3,6);
  }
  else if(kind==='wreck'){if(o.sv713Wreck==='ambulance'){box(-r,-r*.55,r*2,r*1.1,'#e2e4df');box(r*.18,-r*.45,r*.35,r*.9,'#34505c');box(-r*.6,-r*.13,r*.6,r*.26,'#c45449',null);box(-r*.42,-r*.30,r*.22,r*.6,'#c45449',null);box(-r-19,-r*.56,19,5,'#e4e7de');box(-r-19,r*.42,19,5,'#e4e7de');}else{iaDrawWreck(g,o);}}
  else if(kind==='cone'){disc(0,0,r+2,'#343635');disc(0,0,r,'#ee8c35');disc(0,0,r*.55,'#e7e7d9');disc(0,0,r*.25,'#f3943c');}

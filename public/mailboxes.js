@@ -43,7 +43,7 @@ function iaMailboxTick(m,dt){
 }
 function iaMailboxDraw(g,m){
  const span=Math.hypot(view.w,view.h)/view.s*.65+100;
- const body=(color,broken)=>{g.fillStyle='#0005';g.fillRect(-8,-5,19,12);g.fillStyle=color;g.fillRect(-8,-6,16,11);g.strokeStyle='#233139';g.lineWidth=1;g.strokeRect(-8,-6,16,11);g.fillStyle=broken?'#18232b':'#b7c0c5';g.fillRect(4,-5,4,9);if(broken){g.fillStyle=color;g.fillRect(8,-5,5,10);g.strokeRect(8,-5,5,10);}g.strokeStyle='#f53639';g.lineWidth=2;g.beginPath();g.moveTo(-4,-6);g.lineTo(-4,broken?-13:-9);g.lineTo(2,broken?-13:-9);g.stroke();};
+ const body=(color,broken)=>{if(settings.gfxShadows!==false&&!iaSolarMaskReady){g.fillStyle='#0005';g.fillRect(-5,-2,16,11);}g.fillStyle=color;g.fillRect(-8,-6,16,11);g.strokeStyle='#233139';g.lineWidth=1;g.strokeRect(-8,-6,16,11);g.fillStyle=broken?'#18232b':'#b7c0c5';g.fillRect(4,-5,4,9);if(broken){g.fillStyle=color;g.fillRect(8,-5,5,10);g.strokeRect(8,-5,5,10);}g.strokeStyle='#f53639';g.lineWidth=2;g.beginPath();g.moveTo(-4,-6);g.lineTo(-4,broken?-13:-9);g.lineTo(2,broken?-13:-9);g.stroke();};
  for(const o of m.mailboxes||[]){if(Math.abs(o.x-view.cx)>span||Math.abs(o.y-view.cy)>span)continue;g.save();if(!o.broken){g.translate(o.x,o.y);g.rotate(o.a);g.fillStyle='#9a7853';g.fillRect(-2,-2,4,13);body(o.color,false);}else for(const p of o.parts){g.save();g.translate(p.x,p.y);g.rotate(p.a);
   if(p.kind==='box')body(p.color,true);
   else if(p.kind==='post'){g.fillStyle='#8c6845';g.fillRect(-2,-6,4,12);g.strokeStyle='#c6a27a';g.strokeRect(-2,-6,4,12);}

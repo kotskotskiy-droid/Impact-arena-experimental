@@ -18,10 +18,9 @@ function highwayWorldGenerate(h,until){
   b.parked=makeHighwayTruck(-2000-n,b.truckX,side>0?4:0,n%2?'hood':'cabover',n%2?'box':'tank','#aebec4');b.parked.x=b.truckX;b.parked.y=b.truckY;b.parked.a=Math.atan(roadSlope(b.truckX));b.parked.vx=b.parked.vy=0;const v=b.parked.trailer,L=b.parked.spec.length*.5+3+v.spec.length*.5;v.x=b.truckX-Math.cos(b.parked.a)*L;v.y=b.truckY-Math.sin(b.parked.a)*L;v.a=b.parked.a;v.vx=v.vy=0;
   h.stations.push(b);
  }
- while(h.start+(100+h.nextDetour*1000)*ROAD_KM/1000<until){
-  const n=h.nextDetour++,x0=h.start+(100+n*1000)*ROAD_KM/1000,x1=x0+5760+(n%3)*480,side=n%2?1:-1;
-  // Avoid overlap with a station's entrance.
-  const k=Math.max(1,Math.floor((x0-h.start)/(HW_STATION_STEP*ROAD_KM/1000)));if([k,k+1,k+2].some(j=>{const sx=h.start+j*HW_STATION_STEP*ROAD_KM/1000;return (j%2?1:-1)===side&&(Math.abs(sx-x0)<1050||Math.abs(sx-x1)<1050);}))continue;
+ while(h.start+((h.nextDetour+1)*1000)*ROAD_KM/1000<until){
+  const n=h.nextDetour++,x0=h.start+((n+1)*1000)*ROAD_KM/1000,x1=x0+5760+(n%3)*480,side=1;
+  // Each kilometre has one signed village exit; station on the opposite verge.
   const b={kind:'village',number:n,x0,x1,x:(x0+x1)/2,side,offset:640+(n%3)*30,width:70,objects:[]};
   b.y=branchY(b,b.x);
   for(let j=0;j<18;j++){const x=x0+(x1-x0)*(.27+j*.026),y=branchY(b,x),outer=side*(b.width+62+(j%2)*18);b.objects.push({type:'house',x,y:y+outer,r:33,w:58+(j%3)*10,h:43,side,variant:j});if(j%2===0)b.objects.push({type:'house',x:x+26,y:y-side*(b.width+60),r:30,w:55,h:39,side:-side,variant:j+1});}
@@ -82,7 +81,7 @@ function drawHighwaySite(g,b){
 function drawHighwayBranches(g,x0,x1){
  for(const b of highwayBranches()){if(b.x1<x0-250||b.x0>x1+250)continue;
   g.lineJoin='round';g.lineCap='round';const path=()=>{g.beginPath();for(let x=b.x0;x<=b.x1+1;x+=18){const xx=Math.min(x,b.x1);x===b.x0?g.moveTo(xx,branchY(b,xx)):g.lineTo(xx,branchY(b,xx));}g.lineTo(b.x1,branchY(b,b.x1));};
-  path();g.strokeStyle=b.kind==='station'?'#9b9278':'#665f44';g.lineWidth=b.width*2+22;g.stroke();path();g.strokeStyle=b.kind==='station'?'#535b5d':'#9b8054';g.lineWidth=b.width*2;g.stroke();
+  if(b.kind==='village'){path();g.strokeStyle='#a7a59a';g.lineWidth=b.width*2+38;g.stroke();}path();g.strokeStyle=b.kind==='station'?'#9b9278':'#665f44';g.lineWidth=b.width*2+22;g.stroke();path();g.strokeStyle=b.kind==='station'?'#535b5d':'#9b8054';g.lineWidth=b.width*2;g.stroke();
   if(b.kind==='village'){for(let k=0;k<2;k++){g.beginPath();for(let x=b.x0+60;x<b.x1-40;x+=22){const y=branchY(b,x)+(k?19:-19);x===b.x0+60?g.moveTo(x,y):g.lineTo(x,y);}g.strokeStyle='#6e593c50';g.lineWidth=6;g.stroke();}}
   drawHighwaySite(g,b);
  }

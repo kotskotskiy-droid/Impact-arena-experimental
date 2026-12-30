@@ -57,7 +57,10 @@ function makeCar(i,x,y,a,type){
   return {id:i,x,y,a,stats:freshStats(),spawn:{x,y,a},respawnAt:0,spawnShield:0,spec:VEHICLES[type]||VEHICLES.sedan,suspension:i===0?suspensionSetting(type)/100:.50,marks:[],doorHits:{},panels:freshPanels(),gear:1,rpm:880,redline:7000,damageVersion:0,vx:0,vy:0,hp:100,boost:100,color:palette[i],alive:true,cool:0,lastHit:-1,lastHitAt:-99,yawRate:0,steerAngle:0,pitch:0,pitchVel:0,roll:0,rollVel:0,slip:0,traction:1,loadFront:.5,ai:{target:-1,retarget:0,reverse:0,stuck:0,arrived:false,rallyX:W/2,rallyY:H/2},flash:0,boosting:false};
 }
 function resetDeath(){deathElapsed=0;$('wasted').hidden=true;$('respawnBanner').hidden=true;$('spectateBanner').hidden=true;document.body.classList.remove('wreck-view','respawning','spectating');}
+let iaTripMeters=0;
+function iaTripTick(dt){if(state==='playing'&&player?.alive)iaTripMeters+=Math.hypot(player.vx||0,player.vy||0)*SPEED_KMH/3.6*dt;}
 function newRound(practice=false){
+  iaTripMeters=0;
   iaPerfStop("restart");
   resetDeath();
   testMode=practice;configureMatch(practice,false);activateArena(practice?"impact":matchMode==="football"?"stadium":matchMode==="race"?"oval":matchMode==="drift"?"eight":matchMode==="highway"?"highway":settings.arena||"impact",practice);lastTestHit=lastTestSpeed=testBestSpeed=0;gameAudioReset();
@@ -379,7 +382,7 @@ function collide(a,b){
   }
 }
 function update(dt){
-  if(state!=='playing'&&state!=='wreck')return;if(onlineSession)syncRemoteCars(dt);clock+=dt;if(matchMode==='custom'&&typeof customRun!=='undefined'&&customRun){tickCustomMap(dt);return;}if(matchMode==='highway'){shake=0;if(highway&&!highway.ended){highwayTick(dt);tickHitBadges(dt);updateDebris(dt);updateHUD();}return;}if(!sportBefore(dt)){updateHUD();return;}tickHitBadges(dt);if(isTimedMatch()&&clock>=matchDuration){clock=matchDuration;if(player.alive||isDeathmatch()||deathElapsed>=8){updateHUD();finishMatch('timeout');return;}deathElapsed+=dt;if(deathElapsed>=5)$('wasted').hidden=false;updateHUD();return;}spawnTimer-=dt;shake*=Math.pow(.002,dt);
+  if(state!=='playing'&&state!=='wreck')return;iaTripTick(dt);if(onlineSession)syncRemoteCars(dt);clock+=dt;if(matchMode==='custom'&&typeof customRun!=='undefined'&&customRun){tickCustomMap(dt);return;}if(matchMode==='highway'){shake=0;if(highway&&!highway.ended){highwayTick(dt);tickHitBadges(dt);updateDebris(dt);updateHUD();}return;}if(!sportBefore(dt)){updateHUD();return;}tickHitBadges(dt);if(isTimedMatch()&&clock>=matchDuration){clock=matchDuration;if(player.alive||isDeathmatch()||deathElapsed>=8){updateHUD();finishMatch('timeout');return;}deathElapsed+=dt;if(deathElapsed>=5)$('wasted').hidden=false;updateHUD();return;}spawnTimer-=dt;shake*=Math.pow(.002,dt);
   if(rallyActive){
     for(let c of cars.slice(1))if(c.alive&&Math.hypot(c.x-W/2,c.y-H/2)<220)c.ai.arrived=true;
     if(cars.slice(1).every(c=>!c.alive||c.ai.arrived)||clock>9){rallyActive=false;for(let c of cars.slice(1)){c.ai.target=-1;c.ai.retarget=0;c.ai.stuck=0;}notify('БОЙ!');}

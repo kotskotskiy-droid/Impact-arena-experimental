@@ -80,7 +80,7 @@ function highwayHUD(){
  const h=highway;if(!h)return;if(h.delivery){sv27DeliveryHUD(h);return;}
  $('countLabel').textContent='Путь';$('left').textContent=formatRoadDistance(h.distance);$('killLabel').textContent='Рекорд';$('kills').textContent=formatRoadDistance(h.best);
  $('roundTimeStat').hidden=false;$('roundTime').textContent=formatMatchTime(h.seconds);$('roundTime').classList.toggle('urgent',false);$('damageStat').hidden=true;
- $('sportNotice').hidden=!['playing','wreck'].includes(state);$('sportNotice').textContent=h.rescue?'БЕГИ К ТЯГАЧУ':player.truckPlayer?'ПОЛИЦИЯ · ПРИЖМИСЬ К ОБОЧИНЕ':h.intro?.time<h.intro?.duration?'ПОЛИЦЕЙСКИЙ РАДАР':h.police?.phase==='chase'||h.police?.phase==='backoff'?'ПОЛИЦИЯ · УХОДИ ОТ ПОГОНИ':h.police?.stopped>0?'НЕ СТОЙ · '+Math.max(0,1-h.police.stopped).toFixed(1)+' с':'ШОССЕ · '+formatRoadDistance(h.distance);
+ $('sportNotice').hidden=!['playing','wreck'].includes(state);$('sportNotice').textContent=h.rescue?'БЕГИ К ТЯГАЧУ':player.truckPlayer?'ПОЛИЦИЯ · ПРИЖМИСЬ К ОБОЧИНЕ':h.intro?.time<h.intro?.duration?'ПОЛИЦЕЙСКИЙ РАДАР':h.police?.phase==='chase'||h.police?.phase==='backoff'?'ПОЛИЦИЯ · УХОДИ ОТ ПОГОНИ':h.police?.stopped>0?'НЕ СТОЙ · '+Math.max(0,1-h.police.stopped).toFixed(1)+' с':'ШОССЕ · '+formatRoadDistance(h.distance);const exit=h.detours?.find(b=>b.x0>=player.x);if(exit){const d=Math.round((exit.x0-player.x)/ROAD_KM*1000);if(d<=500)$('sportNotice').textContent+=' · Съезд '+Math.max(0,d)+' м';}
 }
 function drawHighway(g){
  const h=highway;if(!h)return;

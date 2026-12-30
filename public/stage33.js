@@ -152,13 +152,16 @@ function iaSolarMapShadows(g,sun,q,opaque=false){
   const b=mapBuilding(k)?sv25Shape(o):null,scale=mapBuilding(k)?sv713BuildingScale(o):1;
   let rx=b?.w||r*.79*scale,ry=b?.h||r*.62*scale,h=mapBuilding(k)?(k.startsWith('flat')?70:k.startsWith('house')?52:42)*Math.min(2.5,scale):k==='tree'?58:k==='bush'?9:k==='watchtower'?68:k==='statue'?52:/truck|cabover/i.test(k)?44:k==='column'?32:k==='sign'?20:k==='cone'?8:k==='stump'?5:k==='cactus'?23:k==='dryBush'?6:14;
   let x=o.x,y=o.y;
-  if(b){rx+=6;ry+=b.kind==='garage'?21:7;const ext=b.kind==='garage'?18:3;x-=Math.sin(a)*ext;y+=Math.cos(a)*ext;if(o.destroyed)h*=.24;}
+  if(b){rx+=6;ry+=b.private?3:b.kind==='garage'?21:7;const ext=b.private?2:b.kind==='garage'?18:3;x-=Math.sin(a)*ext;y+=Math.cos(a)*ext;if(o.destroyed)h*=.24;}
   else if(!mapBuilding(k)){
    rx=r;ry=/truck|cabover/i.test(k)?26:k==='dumpster'?r*.62:k==='bench'?r*.48:k==='statue'||k==='watchtower'?r*.8:r*.6;
    if(k==='bush'||k==='tree')rx=ry=r;
   }
+  if(k==='wreck'){const f=iaWreckGeometry(o);rx=f.hx;ry=f.hy;h=13;}
   if(!iaSolarInView(x,y,Math.hypot(rx,ry),h,sun))continue;
   if(opaque)iaSolarAddBounds(x,y,Math.hypot(rx,ry),h,sun);
+  if(k==='wreck'){iaSolarWreck(g,o,sun);continue;}
+  if(/truck|cabover/i.test(k)){const cab=k.startsWith('cabover')?86:112,co=Math.cos(a),si=Math.sin(a),box=(u,l,z)=>iaSolarBox(g,x+u*co,y+u*si,a,l/2,26,z,sun);box(r-cab/2,cab,37);box(-cab/2-4,2*r-cab-8,43);continue;}
   if(k==='tree'){
    // Trunk joins the displaced crown shadow; no fake giant circular trunk.
    const dx=sun.dx*h,dy=sun.dy*h,angle=Math.atan2(dy,dx);
@@ -169,6 +172,7 @@ function iaSolarMapShadows(g,sun,q,opaque=false){
    iaSolarDisc(g,x+dx*.5,y+dy*.5,rx+len*.5,k==='bush'?ry*.9:rx*.75,angle);
   }else iaSolarBox(g,x,y,a,rx,ry,h,sun);
  }
+ for(const o of customRun.map.mailboxes||[]){if(!o.broken&&iaSolarInView(o.x,o.y,10,12,sun)){if(opaque)iaSolarAddBounds(o.x,o.y,12,12,sun);iaSolarBox(g,o.x,o.y,o.a,1.8,1.8,10,sun);const dx=sun.dx*10,dy=sun.dy*10;iaSolarBox(g,o.x+dx,o.y+dy,o.a,8,5,3,sun);}else if(o.broken)for(const p of o.parts||[]){if(p.kind==='letter'||!iaSolarInView(p.x,p.y,10,3,sun))continue;iaSolarBox(g,p.x,p.y,p.a,p.kind==='box'?8:2,p.kind==='box'?5:6,3,sun);}}
  // Unattached arena obstacles are not duplicated by the map-object path.
  for(const o of obstacles){if(o.custom||o.noCollision)continue;const rx=o.hx||o.r,ry=o.hy||o.r;if(iaSolarInView(o.x,o.y,Math.hypot(rx,ry),20,sun)){if(opaque)iaSolarAddBounds(o.x,o.y,Math.hypot(rx,ry),20,sun);iaSolarBox(g,o.x,o.y,o.a||0,rx,ry,20,sun);}}
  g.fillStyle=opaque?'#0f1721':'rgba(15,23,33,'+((.22+.045*q)*sun.strength)+')';g.fill();g.restore();
@@ -178,7 +182,7 @@ function iaSolarCarShadows(g,list,opaque=false){
  g.save();g.beginPath();
  for(const c of list){if(c.sv32Gone||c.tankerEscaped)continue;const s=c.spec,r=s.length*.5,b=s.width*.5,h=c.truck||c.tanker?40:c.bossTank?33:Math.min(45,20*s.height+5);
   if(!iaSolarInView(c.x,c.y,Math.hypot(r,b),h,sun))continue;
-  if(c.truck||c.tanker||c.bossTank||!modelShapes[s.shape]){iaSolarBox(g,c.x,c.y,c.a,r,b,h,sun);continue;}
+  if(c.truck||c.tanker||c.bossTank||!modelShapes[s.shape]){iaSolarBox(g,c.x,c.y,c.a,r,b,h,sun);if(c.trailer){const v=c.trailer;iaSolarBox(g,v.x,v.y,v.a,v.spec.length/2,v.spec.width/2,40,sun);}continue;}
   const d=sprungGeometry(c),co=Math.cos(c.a),si=Math.sin(c.a),world=(x,y,z)=>{const p=z?d.project(x,y,z):[x,y];return [c.x+p[0]*co-p[1]*si+sun.dx*z,c.y+p[0]*si+p[1]*co+sun.dy*z];};
   const outline=d.m.outline.map(([x,y])=>dentPoint(x*d.L,y*d.B,c.marks||[]));
   iaSolarSweep(g,outline.map(([x,y])=>world(x,y,0)),outline.map(([x,y])=>world(x,y,d.belt)));
@@ -455,3 +459,13 @@ function v33WorldTick(r,dt){
 }
 // install only once; script runs after all existing extensions and before the settings tab controller.
 v33SettingsUI();
+
+function iaSolarWreck(g,o,sun){
+ const a=(o.rot||0)*Math.PI/180,co=Math.cos(a),si=Math.sin(a);
+ if(o.sv713Wreck==='ambulance'){iaSolarBox(g,o.x,o.y,a,64,25,23,sun);return;}
+ const i=iaWreckVariant(o),v=VEHICLES[IA_WRECK_MODELS[i>>1]],L=v.length/2,B=v.width/2,world=(x,y,z)=>[o.x+x*co-y*si+sun.dx*z,o.y+x*si+y*co+sun.dy*z],sweep=(p,h)=>iaSolarSweep(g,p.map(([x,y])=>world(x,y,0)),p.map(([x,y])=>world(x,y,h)));
+ sweep(modelShapes[v.shape].outline.map(([x,y])=>[x*L,y*B]),12);
+ const m=modelShapes[v.shape];sweep([[m.roof[0]*L,-B*.65],[m.roof[1]*L,-B*.65],[m.roof[1]*L,B*.65],[m.roof[0]*L,B*.65]],20);
+ const door=(side,rear=false)=>{const x=rear?-L*.25:L*.18,y=side*B,l=v.length*.21;sweep([[x,y],[x-l*.55,y+side*l*.83],[x-l*.78,y+side*l*.77],[x-l*.25,y]],12);};
+ if(i%2===0){door(-1);if(i===0||i===8)door(1,true);}else{door(1);if(i===3||i===11)door(-1,true);}
+}

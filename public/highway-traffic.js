@@ -26,7 +26,7 @@ function truckBox(g,x,y,w,h,rad,fill,stroke='#1b2228'){g.beginPath();g.roundRect
 function drawHighwayTruck(g,t){
  const v=t.trailer;if(!v)return;const L=v.spec.length/2,B=v.spec.width/2;
  g.save();g.translate(v.x,v.y);g.rotate(v.a);
- truckBox(g,-L+3,-B+4,L*2,B*2,4,'#10161b75',null);
+ if(!iaSolarMaskReady)truckBox(g,-L+3,-B+4,L*2,B*2,4,'#10161b75',null);
  for(let x of [-L+16,-L+30,-L+44])for(let side of [-1,1])drawTruckWheel(g,x,side*(B-2),13,8);
  if(t.trailerType==='tank'){
   truckBox(g,-L+2,-B+2,L*2-4,B*2-4,4,'#39434b');
@@ -43,7 +43,8 @@ function drawHighwayTruck(g,t){
  g.fillStyle='#d9dce0';g.fillRect(-L-1,-5,2,10);if(v.marks?.length)drawDamage(g,v.marks);
  g.restore();
  const C=t.spec.length/2,D=t.spec.width/2,hood=t.cabType==='hood';g.save();g.translate(t.x,t.y);g.rotate(t.a);
- truckBox(g,-C+2,-D+4,C*2,D*2,4,'#0a101879',null);
+ if(!iaSolarMaskReady)truckBox(g,-C+2,-D+4,C*2,D*2,4,'#0a101879',null);
+ truckBox(g,-C-5,-6,10,12,2,'#555e62');
  for(let x of [C-10,-C+12])for(let side of [-1,1])drawTruckWheel(g,x,side*(D-2),15,8);
  truckBox(g,-C+1,-D+5,C*2-2,D*2-10,5,'#262c31');const roofStart=hood?-C+8:-C+4,roofEnd=hood?C-24:C-7;
  const grad=g.createLinearGradient(0,-D,0,D);grad.addColorStop(0,'#727b81');grad.addColorStop(.17,t.color);grad.addColorStop(.78,t.color);grad.addColorStop(1,'#45505a');

@@ -60,10 +60,10 @@ function survSegment(c,x,y,a,len,ignorePerson=null){
  const dx=Math.cos(a),dy=Math.sin(a);let hit=null,far=len,wall=false,wallObject=null,person=null;
  const tx=x+dx*len,ty=y+dy*len,minX=Math.min(x,tx),maxX=Math.max(x,tx),minY=Math.min(y,ty),maxY=Math.max(y,ty);
  for(const o of obstacles){if(iaOptCombat&&!iaRayCandidate(o,minX,maxX,minY,maxY,false))continue;const t=svRayHit(o,x,y,dx,dy,far,false);if(t<far){far=t;wall=true;wallObject=o.object;}}
- for(const v of cars){if(v===c||!v.alive)continue;const co=Math.cos(v.a),si=Math.sin(v.a),rx=x-v.x,ry=y-v.y,px=rx*co+ry*si,py=-rx*si+ry*co,ux=dx*co+dy*si,uy=-dx*si+dy*co,L=v.spec.length*.47,B=v.spec.width*.48;let t0=0,t1=far;
+ for(const parent of cars){if(parent===c||!parent.alive)continue;for(const v of parent.tanker&&parent.trailer?[parent,parent.trailer]:[parent]){const co=Math.cos(v.a),si=Math.sin(v.a),rx=x-v.x,ry=y-v.y,px=rx*co+ry*si,py=-rx*si+ry*co,ux=dx*co+dy*si,uy=-dx*si+dy*co,L=v.spec.length*.47,B=v.spec.width*.48;let t0=0,t1=far;
   for(const [q,u,r] of [[px,ux,L],[py,uy,B]]){if(Math.abs(u)<1e-7){if(Math.abs(q)>r)t1=-1;}else{let lo=(-r-q)/u,hi=(r-q)/u;if(lo>hi)[lo,hi]=[hi,lo];t0=Math.max(t0,lo);t1=Math.min(t1,hi);}}
-  if(t0<=t1&&t0<far){far=t0;hit=v;wall=false;}
- }
+  if(t0<=t1&&t0<far){far=t0;hit=parent;wall=false;}
+ }}
  for(const p of v34People()){if(p===ignorePerson||p.dead||p.inCar)continue;const rx=p.x-x,ry=p.y-y,t=rx*dx+ry*dy;if(t>=0&&t<far&&Math.abs(rx*dy-ry*dx)<7*(p.sv717Zombie?SV718_Z_SCALE:1)){far=t;hit=null;wall=false;person=p;}}
  let exposedDriver=false;if(c!==player&&customRun?.sv29Push){const gap=player.spec.length*.5+12,rx=player.x-Math.cos(player.a)*gap-x,ry=player.y-Math.sin(player.a)*gap-y,t=rx*dx+ry*dy;if(t>=0&&t<far&&Math.abs(rx*dy-ry*dx)<7){far=t;hit=null;wall=false;person=null;exposedDriver=true;}}
  return {hit,wall,wallObject,person,exposedDriver,x:x+dx*far,y:y+dy*far,distance:far};
