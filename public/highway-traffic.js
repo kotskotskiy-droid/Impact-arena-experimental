@@ -220,7 +220,7 @@ function iaTruckMarkerPoints(t){
  const out=[],add=(p,x,y)=>{const co=Math.cos(p.a),si=Math.sin(p.a);out.push([p.x+x*co-y*si,p.y+x*si+y*co]);};
  const C=t.spec.length/2,D=t.spec.width/2,F=t.cabType==='hood'?C-35:C-3;
  for(const y of [-D*.46,0,D*.46])add(t,F-13,y);
- for(const side of [-1,1]){for(const x of [F-4,-C*.28,-C+12])add(t,x,side*(D-2));const v=t.trailer;if(v){const L=v.spec.length/2,B=v.spec.width/2,count=Math.max(3,Math.round(v.spec.length/42));for(let i=0;i<count;i++)add(v,-L+10+(2*L-20)*i/(count-1),side*(B-2));}}
+ for(const side of [-1,1]){if(t.iaFifthWheel||t.tanker||t.truckPlayer||t.iaDesertChase){const front=t.cabType==='hood'?C-(t.iaTruckStyle==='kenworth'?40:35):C-3,back=front-(t.cabType==='hood'?37:43)-10;add(t,front-4,side*(D-3));add(t,back-16,side*D*.76);}else for(const x of [F-4,-C*.28,-C+12])add(t,x,side*(D-2));const v=t.trailer;if(v){const L=v.spec.length/2,B=v.spec.width/2,count=Math.max(3,Math.round(v.spec.length/42));for(let i=0;i<count;i++)add(v,-L+10+(2*L-20)*i/(count-1),side*(B-2));}}
  return out;
 }
 function iaTruckRunning(t){return t.alive&&!t.tankerStopped&&!t.lightsOff&&!t.tankerEscaped;}

@@ -35,7 +35,7 @@ function customSaveRuntime(){
 function customLoadMap(id,source,first=false,restore=null){
  iaMiniBase=null;
  const r=customRun;let m=restore?.map||customMapRecord(id);if(!m)return false;if(!first&&r.survival&&!r.zoneCache?.[id])svLogClear(r);if(r.survival){r.zoneCache??={};m=restore?(r.zoneCache[id]=m):r.zoneCache[id]??(r.zoneCache[id]=iaOrdinaryMap(sv713FinalizeMap(svPrepareMap(m)),r));if(!restore&&!m.sv717Grave){sv714TradePrepare(r,m);sv716Welcome(m,source);iaMailboxPrepare(m);}}
- if(id===SURV_RANGE&&r.survival&&!coopActive())iaRangePortals(m);
+ if(id===SURV_RANGE&&r.survival&&!coopActive()){m={...m,objects:m.objects.slice()};r.zoneCache[id]=m;iaRangePortals(m);}
  if(!first){if(r.survival)sv32Leave(r,id);customSaveRuntime();}r.seenCars=new Map();r.sv711Dust=[];r.heroTrail=[];r.id=id;r.map=m;if(r.survival&&!m.sv717Grave&&!restore)sv25ClimateEnter(r);r.cool=2;r.serviceLock=null;const saved=r.maps[id];r.collected=saved?.collected||new Set();if(r.survival){survLoot=saved?.loot||[];survShots=[];survFx=[];}
  if(restore){for(const k of SV717_RES)if(Object.prototype.hasOwnProperty.call(restore.res,k))r[k]=restore.res[k];clock=restore.clock;r.v33GraceUntil=clock+3;r.sv29Push=null;r.sv29Raw=null;r.transition=null;r.heroIntro=null;r.heroOffer=null;r.serviceLock=null;sv32LightCache.stamp=-1;v34InvalidateCache();}
  rallyActive=false;sportBall=null;bombState=null;highway=null;particles=[];skids=[];looseParts=[];shake=0;trackNodes=[];hitBadges=[];pickups=[];obstacles=[];arenaKey='custom';
