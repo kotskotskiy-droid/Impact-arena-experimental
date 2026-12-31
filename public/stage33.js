@@ -45,7 +45,7 @@ function svNightNumberInitial(hour){return hour>=SV_DUSK||hour<7?1:0;}
 function svAdvanceHour(r,hours){if(r.map?.sv717Grave)return;const prev=r.hour??12,next=prev+hours;r.svNightNumber??=svNightNumberInitial(prev);r.svNightNumber+=Math.floor((next-SV_DUSK)/24)-Math.floor((prev-SV_DUSK)/24);r.hour=next%24;}
 function v33MoonNight(r=customRun){return !!r?.survival&&r.svNightNumber>0&&r.svNightNumber%4===0;}
 function v33Sun(){const h=customRun?.hour??12;if(settings.survNight)return 0;return v33Smooth((h-4.7)/2.3)*v33Smooth((21-h)/2.7);}
-function v33Darkness(){return customRun?.survival?1-v33Sun():0;}
+function v33Darkness(){return customRun?.survival||customRun?.iaLab?1-v33Sun():0;}
 function v33Twilight(){const h=customRun?.hour??12;return settings.survNight?0:Math.max(0,1-Math.abs(h-6)/1.8,1-Math.abs(h-19.5)/1.8);}
 // Experimental visual-only sun. North is -Y; east is +X, independent
 // of the camera and car heading. Existing night/AI/time rules stay intact.
@@ -82,7 +82,7 @@ function iaSolarAtmosphere(g){
 function v33Atmosphere(g,now){
  const r=customRun,weights=v33WeatherWeights(),dark=v33Darkness(),flash=clamp((r.thunder||0)*2.6,0,1),q=svDarkG,scale=Math.min(1,850/view.w,650/view.h),ww=Math.ceil(view.w*scale),hh=Math.ceil(view.h*scale);
  if(svDarkCanvas.width!==ww||svDarkCanvas.height!==hh){svDarkCanvas.width=ww;svDarkCanvas.height=hh;}q.setTransform(scale,0,0,scale,0,0);
- sv32NightMask(q,g,scale,dark>.01,flash);if(dark>.01&&v33MoonNight(r)){g.fillStyle='rgba(76,116,190,'+(.04*dark)+')';g.fillRect(0,0,view.w,view.h);}
+ if(r.iaLab)iaLabNightMask(q,g,scale,dark,flash);else sv32NightMask(q,g,scale,dark>.01,flash);if(dark>.01&&v33MoonNight(r)){g.fillStyle='rgba(76,116,190,'+(.04*dark)+')';g.fillRect(0,0,view.w,view.h);}
  const twilight=v33Twilight();if(iaSolarEnabled())iaSolarAtmosphere(g);else if(twilight>.01){const glow=g.createLinearGradient(0,0,view.w,view.h);glow.addColorStop(0,'rgba(255,159,83,'+(.19*twilight)+')');glow.addColorStop(1,'rgba(79,101,182,'+(.15*twilight)+')');g.fillStyle=glow;g.fillRect(0,0,view.w,view.h);}
  if(weights.fog>.001)iaOwlFog(g,q=>{q.fillStyle='rgba(160,176,183,'+weights.fog*(.34-.12*dark)+')';q.fillRect(0,0,view.w,view.h);});
  const rain=(weights.rain||0)+(weights.storm||0),snow=svWeather()==='blizzard'?0:weights.snow||0,storm=weights.storm||0,t=now/1000,wind=r.sv29Wind,wa=(wind?.a||0)+(view.rotation||0),wx=(wind?.strength||0)*.30*Math.cos(wa),wy=Math.max(.20,.63+(wind?.strength||0)*.30*Math.sin(wa));
