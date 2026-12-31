@@ -334,7 +334,7 @@ function sv719BulletTick(p,dt){
    if(q.person.sv717Zombie&&!p.sv719Through){p.sv719Through=q.person;p.damage*=.5;continue;}
    p.life=0;break;
   }
-  if(q.hit){if(q.hit.tanker)sv25TankerHit(q.hit,p,q);else survWeaponDamage(p.c,q.hit,p.damage,{...q,sourceWeapon:p.sourceWeapon});spark(q.x,q.y,p.pellet?1:3,'#e9b174',36);p.life=0;break;}
+  if(q.hit){if(!iaBulletCarHit(p,q.hit,q)){p.life=0;break;}if(q.hit.tanker)sv25TankerHit(q.hit,p,q);else survWeaponDamage(p.c,q.hit,p.damage,{...q,sourceWeapon:p.sourceWeapon});spark(q.x,q.y,p.pellet?1:3,'#e9b174',36);p.life=0;break;}
   if(q.wall){sv25PropHit(q.wallObject,p.damage);spark(q.x,q.y,2,'#d8bc8f',32);p.life=0;break;}
   break;
  }

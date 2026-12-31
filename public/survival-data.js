@@ -117,3 +117,7 @@ si('owlBar','Сова','parts',['roof','rackBar'],'Янтарная люстра
 si('syncFire','Синхронизатор «Дуплет»','parts',['roof'],'Одинаковые пушки на обоих крыльях стреляют одновременно');
 si('tankTurret','Оторванная башня танка','super',['roof'],'Добыча с босса · 50% автоприцел · 5 секунд',{ammo:'tankShellAmmo',mag:1,delay:5,reload:5,range:850,spread:.11,damage:60,rare:true});
 si('tankShellAmmo','Танковые снаряды','other',[],'До 50 в ячейке · редкая добыча',{stack:50,rare:true});
+
+// Test hit probability conditional on an actual swept car intersection.
+const IA_HIT_ACCURACY={sniper:.70,rifle:.25,shotgun:.65,sawn:.80,smg:.35,minigun:.60};
+for(const [id,accuracy] of Object.entries(IA_HIT_ACCURACY)){SURV_ITEMS[id].hitAccuracy=accuracy;SURV_ITEMS[id].desc+=' · Точность '+Math.round(accuracy*100)+'%';}

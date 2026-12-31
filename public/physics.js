@@ -291,7 +291,7 @@ function impactZone(c,point){let face=impactFace(c,point);return face==='left'||
 // Dissipated impact energy grows nonlinearly with closing velocity.
  function impactDamage(closingSpeed){return 5.6*Math.pow(Math.max(0,closingSpeed-24)/100,1.80);}
  const IMPACT_FACTORS={front:.72,rear:1,side:1.42};
-function zoneDamageFactor(c,point){return IMPACT_FACTORS[impactZone(c,point)];}
+function zoneDamageFactor(c,point){const zone=impactZone(c,point);return IMPACT_FACTORS[zone]*(zone==='rear'&&['coupe','sedan','hatch','budget'].includes(c.spec.bodyClass)&&!c.truck&&!c.truckTrailer? .65:1);}
 function sameZoneSpeedFactors(a,b,point,speedA,speedB){
  const zoneA=impactZone(a,point),zoneB=impactZone(b,point?.nx===undefined?point:{...point,nx:-point.nx,ny:-point.ny});
  const same=zoneA===zoneB&&a.alive&&b.alive,delta=speedA-speedB;

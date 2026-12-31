@@ -22,8 +22,8 @@ function iaHighwayWrecks(m,y0,y1){
  if(first>5)for(const k in m.iaWreckRolls)if(+k<first-5)delete m.iaWreckRolls[k];
 }
 function iaTankerWreckContact(part,obs,nx,ny){
- const o=obs.object,m=customRun?.map;if(!m?.tankerEvent||o?.type!=='wreck')return false;
- const c=part.tanker?part:part.truckTrailer?cars.find(v=>v.tanker&&v.trailer===part):null;
+ const o=obs.object,m=customRun?.map;if(!(m?.tankerEvent||m?.iaTruckChase)||o?.type!=='wreck')return false;
+ const c=part.tanker||part.truckPlayer&&m.iaTruckChase?part:part.truckTrailer?cars.find(v=>(v.tanker||v.truckPlayer&&m.iaTruckChase)&&v.trailer===part):null;
  if(!c||c.tankerStopped||o.iaFlight)return false;
  const sp=Math.hypot(c.vx,c.vy),km=sp*SPEED_KMH;if(km<6)return false;
  const dot=part.vx*nx+part.vy*ny;if(dot>=0)return false;
@@ -35,7 +35,7 @@ function iaTankerWreckContact(part,obs,nx,ny){
  if(typeof iaCollisionSound==='function')iaCollisionSound(c,obs,o.x,o.y,sp,0);spark(o.x,o.y,12,'#edcc90',100);return true;
 }
 function iaWreckFlightTick(m,dt){
- if(!m.tankerEvent)return;let changed=false;
+ if(!m.tankerEvent&&!m.iaTruckChase)return;let changed=false;
  const moving=m.objects.filter(o=>o.type==='wreck'&&o.iaFlight);
  for(const o of moving){
   const q=o.iaFlight,oldX=o.x,oldY=o.y,ratio=q.travel/q.dist,loss=Math.max(0,Math.floor((q.travel-q.dist*.7)/(2*SV32_M))),km=q.km*.5**loss;

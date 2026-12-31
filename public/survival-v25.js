@@ -112,7 +112,7 @@ function sv25Enter(m,saved){if(saved)return;
  if(m.storyPeople){const group=cars.filter(c=>c.zoneId==='story-scav');group.forEach((c,i)=>{c.storyParked=true;c.lightsOff=true;const h=c.zone.home,a=i*TAU/4; m.storyPeople.push({x:h.x+Math.cos(a)*50,y:h.y+Math.sin(a)*35,car:c.id,hp:14,a,dead:false,inCar:false});});}
  if(m.tankerEvent){const y=player.y-50*SV32_M,x=svHighwayCenter(m,y),a=Math.atan2(-100,svHighwayCenter(m,y-100)-x),c=makeCar(91,x,y,a,'pickup');c.tanker=true;
   // Mass throughout vehicleStep is in tonnes. Use a loaded truck drivetrain, not a 12,000-tonne pickup.
-  c.spec={...c.spec,model:'Цистерна',length:100,width:52,mass:8,armor:2,engine:'truck',drive:'RWD',accel:500,speed:350,boost:350,torqueFactor:1.45,height:1.6,wheelbase:.66};c.cabType='cabover';c.trailerType='tank';c.color='#9babae';iaTankerTrailer(c);c.hp=100;c.driverHP=30;c.lightsOff=false;c.maxHp=100;c.barDetached=true;
+  c.spec={...c.spec,model:'Цистерна',length:132,width:52,mass:8,armor:2,engine:'truck',drive:'RWD',accel:500,speed:350,boost:350,torqueFactor:1.45,height:1.6,wheelbase:.58,turn:c.spec.turn*1.20};c.cabType='cabover';c.trailerType='tank';c.color='#9babae';iaTankerTrailer(c);c.hp=100;c.driverHP=30;c.lightsOff=false;c.maxHp=100;c.barDetached=true;
   const speed=55/SPEED_KMH;c.vx=Math.cos(a)*speed;c.vy=Math.sin(a)*speed;iaTankerAlign(c);cars.push(c);notify('ЦИСТЕРНА · ОСТАНОВИ ВОДИТЕЛЯ');}
 }
 function sv25BossHide(c,dt){const boss=cars.find(v=>v.bossTank&&v.alive);if(!boss||c===boss||!c.faction)return false;const a=Math.atan2(c.y-boss.y,c.x-boss.x),d=Math.hypot(c.x-boss.x,c.y-boss.y);c.alert=false;c.lightsOff=true;c.hideControl=d>500&&svRayBlocked(boss.x,boss.y,c.x,c.y)?{gas:0,brake:.4,steer:0}:botSteer(c,clamp(c.x+Math.cos(a)*300,M+45,W-M-45),clamp(c.y+Math.sin(a)*300,M+45,H-M-45),dt,{speed:165,avoidCars:true});return true;}
@@ -178,15 +178,15 @@ function sv25Tick(dt){const m=customRun.map;for(const o of m.objects)if(o.explod
 function sv25DrawTank(g,c){g.save();g.translate(c.x,c.y);g.rotate(c.a);g.scale(c.spec.length/108,c.spec.width/62);g.fillStyle='#1a221d';for(const y of [-29,19]){g.fillRect(-54,y,108,10);for(let x=-50;x<50;x+=7){g.fillStyle='#566057';g.fillRect(x,y+1,4,8);}}g.fillStyle='#66714c';g.fillRect(-48,-22,96,44);g.strokeStyle='#252e24';g.lineWidth=3;g.strokeRect(-48,-22,96,44);g.fillStyle='#344037';for(let x=-41;x<-12;x+=6)g.fillRect(x,-17,3,34);g.rotate((c.turretA??c.a)-c.a);g.fillStyle='#7c855c';g.beginPath();g.roundRect(-24,-20,50,40,7);g.fill();g.stroke();g.fillStyle='#575f42';g.fillRect(12,-4,56,8);g.fillStyle='#252c25';g.fillRect(59,-5,9,10);g.restore();if(!v34NightBars())sv25DrawTankTag(g,c);}
 function sv25DrawTankTag(g,c){g.save();g.translate(c.x,c.y);g.rotate(-view.rotation);g.fillStyle='#212b2d';g.fillRect(-31,-48,62,5);g.fillStyle='#ee6853';g.fillRect(-31,-48,62*c.hp/99,5);g.restore();}
 function iaTankerTrailer(c){
- if(c.trailer)return c.trailer;const len=250,dist=c.spec.length/2+3+len/2,v=makeCar(-c.id,c.x-Math.cos(c.a)*dist,c.y-Math.sin(c.a)*dist,c.a,'f250');v.spec={...v.spec,length:len,width:51,mass:15,armor:2};v.hp=v.maxHp=1000;v.truckTrailer=true;v.traffic=true;v.color='#b5bec4';v.vx=c.vx;v.vy=c.vy;c.trailer=v;return v;
+ if(c.trailer)return c.trailer;const len=250,dist=iaTruckPin(c)+len/2-22,v=makeCar(-c.id,c.x-Math.cos(c.a)*dist,c.y-Math.sin(c.a)*dist,c.a,'f250');v.spec={...v.spec,length:len,width:51,mass:15,armor:2};v.hp=v.maxHp=1000;v.truckTrailer=true;v.traffic=true;v.color='#b5bec4';v.vx=c.vx;v.vy=c.vy;c.trailer=v;return v;
 }
-function iaTankerAlign(c){const v=iaTankerTrailer(c),dist=c.spec.length/2+3+v.spec.length/2;v.a=c.a;v.x=c.x-Math.cos(c.a)*dist;v.y=c.y-Math.sin(c.a)*dist;v.hitchX=undefined;v.hitchY=undefined;v.vx=c.vx;v.vy=c.vy;}
+function iaTankerAlign(c){iaTankerTrailer(c);iaTruckLink(c,true);}
 function iaTankerPhysics(dt){
  for(const c of cars){if(!c.tanker||c.tankerEscaped)continue;const v=iaTankerTrailer(c);if(!c.tankerStopped){const sp=Math.hypot(c.vx,c.vy),cap=iaTankerSpeedLimit(c);if(sp>cap){c.vx*=cap/sp;c.vy*=cap/sp;}}updateHighwayTrailer(c,dt);const px=v.x,py=v.y;
   for(const o of cars){if(o===c||o.tanker||o.spawnShield>0)continue;const ox=v.vx,oy=v.vy;collide(v,o);c.vx+=(v.vx-ox)*.22;c.vy+=(v.vy-oy)*.22;v.hp=1000;v.alive=true;}
   // Obstacles contact the trailer independently; force is transferred to the tractor.
   const ax=v.x,ay=v.y;resolveObstacleCollisions(v);c.x+=(v.x-ax)*.35;c.y+=(v.y-ay)*.35;c.vx+=(v.x-px)*.3;c.vy+=(v.y-py)*.3;v.hp=1000;v.alive=true;
-  if(c.tankerStopped&&!c.iaCoast){c.vx=c.vy=0;v.vx=v.vy=0;}else if(!c.tankerStopped){const sp=Math.hypot(c.vx,c.vy),cap=iaTankerSpeedLimit(c);if(sp>cap){c.vx*=cap/sp;c.vy*=cap/sp;}}const hitch=c.spec.length*.5+3;v.hitchX=c.x-Math.cos(c.a)*hitch;v.hitchY=c.y-Math.sin(c.a)*hitch;v.x=v.hitchX-Math.cos(v.a)*v.spec.length*.5;v.y=v.hitchY-Math.sin(v.a)*v.spec.length*.5;
+  if(c.tankerStopped&&!c.iaCoast){c.vx=c.vy=0;v.vx=v.vy=0;}else if(!c.tankerStopped){const sp=Math.hypot(c.vx,c.vy),cap=iaTankerSpeedLimit(c);if(sp>cap){c.vx*=cap/sp;c.vy*=cap/sp;}}iaTruckLink(c);
  }
 }
 function sv25DrawTanker(g,c){if(c.tankerEscaped)return;iaTankerTrailer(c);drawHighwayTruck(g,c);}

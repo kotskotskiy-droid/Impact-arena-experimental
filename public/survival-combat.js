@@ -60,7 +60,7 @@ function survSegment(c,x,y,a,len,ignorePerson=null){
  const dx=Math.cos(a),dy=Math.sin(a);let hit=null,far=len,wall=false,wallObject=null,person=null;
  const tx=x+dx*len,ty=y+dy*len,minX=Math.min(x,tx),maxX=Math.max(x,tx),minY=Math.min(y,ty),maxY=Math.max(y,ty);
  for(const o of obstacles){if(iaOptCombat&&!iaRayCandidate(o,minX,maxX,minY,maxY,false))continue;const t=svRayHit(o,x,y,dx,dy,far,false);if(t<far){far=t;wall=true;wallObject=o.object;}}
- for(const parent of cars){if(parent===c||!parent.alive)continue;for(const v of parent.tanker&&parent.trailer?[parent,parent.trailer]:[parent]){const co=Math.cos(v.a),si=Math.sin(v.a),rx=x-v.x,ry=y-v.y,px=rx*co+ry*si,py=-rx*si+ry*co,ux=dx*co+dy*si,uy=-dx*si+dy*co,L=v.spec.length*.47,B=v.spec.width*.48;let t0=0,t1=far;
+ for(const parent of cars){if(parent===c||!parent.alive)continue;for(const v of (parent.tanker||parent.truck&&customRun?.map?.iaTruckChase)&&parent.trailer?[parent,parent.trailer]:[parent]){const co=Math.cos(v.a),si=Math.sin(v.a),rx=x-v.x,ry=y-v.y,px=rx*co+ry*si,py=-rx*si+ry*co,ux=dx*co+dy*si,uy=-dx*si+dy*co,L=v.spec.length*.47,B=v.spec.width*.48;let t0=0,t1=far;
   for(const [q,u,r] of [[px,ux,L],[py,uy,B]]){if(Math.abs(u)<1e-7){if(Math.abs(q)>r)t1=-1;}else{let lo=(-r-q)/u,hi=(r-q)/u;if(lo>hi)[lo,hi]=[hi,lo];t0=Math.max(t0,lo);t1=Math.min(t1,hi);}}
   if(t0<=t1&&t0<far){far=t0;hit=parent;wall=false;}
  }}
@@ -72,7 +72,7 @@ function survTrace(c,x,y,a,d,slot){
  const damageValue=(1+(c.sv29CriticalFire||0))*d.damage/(d.pellets?Math.sqrt(d.pellets):1)*(d.energy?1+(survGet(c,'battery')?.power||0):1);
  if(d.id==='rail'){const q=survSegment(c,x,y,a,d.range);survFx.push({type:'rail',x,y,tx:q.x,ty:q.y,life:.15,max:.15,owner:c});if(q.hit)survWeaponDamage(c,q.hit,damageValue,q);if(q.person)sv25HitPerson(q.person,damageValue);if(q.wall)sv25PropHit(q.wallObject,damageValue);if(q.hit||q.wall)spark(q.x,q.y,8,'#a0ecff',65);return;}
  const speed=d.pellets?650+iaGameRand()*150:d.id==='sniper'?1500:1050+iaGameRand()*160;
- survShots.push({type:'bullet',c,x,y,a,v:speed,remaining:d.range,life:d.range/speed+.03,damage:damageValue,sourceSlot:slot,iaShotToken:c.id+':'+c.iaShotToken,sourceWeapon:d.name,pellet:!!d.pellets,travel:0});
+ survShots.push({type:'bullet',c,x,y,a,v:speed,remaining:d.range,life:d.range/speed+.03,damage:damageValue,sourceSlot:slot,weaponId:d.id,hitChance:iaBulletChanceAtFire(c,d),iaShotToken:c.id+':'+c.iaShotToken,sourceWeapon:d.name,pellet:!!d.pellets,travel:0});
 }
 function survFire(c,slot,dt,held){
  if(c.v33BlindUntil>clock){held=false;}const item=c.equipment?.[slot],d=survDef(item);if(!d?.range||!['weapon','super'].includes(d.cat))return;
@@ -87,7 +87,7 @@ function survFire(c,slot,dt,held){
  if(st.cool>0)return;if(d.id==='tankTurret'&&survTarget(c,d,slot)&&Math.abs(survTarget(c,d,slot).err)>.35)return;
  const target=c.v33Accidental?null:d.id==='flareGun'&&!cars.some(v=>v!==c&&v.alive&&v.alert&&svHostile(v,c)&&Math.hypot(v.x-c.x,v.y-c.y)<340)?null:survTarget(c,d,slot),sight=survGet(c,'sight'),powered=bat?.charge>0,assisted=c===player&&settings.survAutoFire,angle=(target?.base??(slot==='trunkWeapon'?c.a+Math.PI:slot==='window'?c.a-Math.PI/2:c.a))+(target&&d.id!=='rail'?(slot==='window'?target.err*.75:d.id==='rocket'||slot==='trunkWeapon'||assisted||c!==player?target.err:clamp(target.err,-(powered?sight?.aim||0:0)*2-.04,(powered?sight?.aim||0:0)*2+.04)):0);
  if(target){target.v.targetedUntil=clock+.35;target.v.targetedBy=c;}
- let spread=d.spread*(slot==='window'?1/.60:slot==='trunkWeapon'?1/(Math.abs(c.lastSteer||0)>.1||Math.abs(c.slip||0)>.18?.25:.41):1)*(1-(powered?(sight?.accuracy||0)*(1+(bd?.signal||0)):0));if(target&&survGet(target.v,'locator')?.jam&&Math.abs(angleDiff(Math.atan2(c.y-target.v.y,c.x-target.v.x),target.v.a))>Math.PI*.66)spread*=1.25;
+ let spread=d.spread*(slot==='window'?1/.60:slot==='trunkWeapon'?1/(Math.abs(c.lastSteer||0)>.1||Math.abs(c.slip||0)>.18?.25:.41):1)*(1-(powered?(sight?.accuracy||0)*(1+(bd?.signal||0)):0));if(d.hitAccuracy!=null)spread=d.spread;else if(target&&survGet(target.v,'locator')?.jam&&Math.abs(angleDiff(Math.atan2(c.y-target.v.y,c.x-target.v.x),target.v.a))>Math.PI*.66)spread*=1.25;
  spread*=sv79AccuracySpread();if(svWeather()==='blizzard'&&d.id==='rail')spread=Math.max(spread,.025);if(c.v33Accidental)spread=Math.PI;const {x,y}=svMuzzle(c,slot,d,target?.bearing);c.heroFiredWeapon=d.name;
  if(d.id==='flareGun'&&!target&&cars.some(v=>v!==c&&v.alive&&v.alert&&svHostile(v,c)&&Math.hypot(v.x-c.x,v.y-c.y)<340))return;
  if(d.mag!=null)item.ammo=Math.max(0,item.ammo-(d.flame?d.delay:1));if(d.energy)bat.charge=Math.max(0,bat.charge-d.energy);
@@ -139,7 +139,7 @@ function svLaserNotice(observer,target){
  const x=target.x+Math.cos(target.a)*target.spec.length*.49,y=target.y+Math.sin(target.a)*target.spec.length*.49;return v34Clear(observer.x,observer.y,x,y,observer,target);
 }
 function drawSurvivalWorld(g){
- if(!customRun?.survival)return;const c=player,slot=survActiveSlot(),weapon=survGet(c,slot),s=survGet(c,'sight');
+ if(!customRun?.survival&&!customRun?.map?.iaTruckChase)return;const c=player,slot=survActiveSlot(),weapon=survGet(c,slot),s=survGet(c,'sight');
  if(!s?.laser&&c.alive&&weapon&&['weapon','super'].includes(weapon.cat)&&(settings.survAutoFire||s&&c.equipment.battery?.charge>0)){
   const target=survTarget(c,weapon,slot),r=Math.min(weapon.range,s?.range||weapon.range),theta=weapon.area?Math.PI:weapon.id==='rocket'?1.15:weapon.id==='rail'?.055:Math.max(.13,weapon.spread||0)+.10,origin=svMuzzle(c,slot,weapon),color=s?.color||'#9cdda8';
   g.save();g.translate(origin.x,origin.y);g.rotate(target?.base??(slot==='trunkWeapon'?c.a+Math.PI:slot==='window'?c.a-Math.PI/2:c.a));const grad=g.createRadialGradient(0,0,5,0,0,r);grad.addColorStop(0,color+'0b');grad.addColorStop(.50,color+'18');grad.addColorStop(1,color+'00');g.fillStyle=grad;g.beginPath();g.moveTo(0,0);g.arc(0,0,r,-theta,theta);g.closePath();g.fill();g.restore();
@@ -162,3 +162,15 @@ function survDrawFx(g,lights=null){
   g.restore();
  }
 }
+
+function iaBulletChanceAtFire(c,d){
+ if(d.hitAccuracy==null)return null;
+ const bat=survGet(c,'battery'),sight=survGet(c,'sight');
+ return clamp(d.hitAccuracy+(c.equipment?.battery?.charge>0?(sight?.accuracy||0)*(1+(bat?.signal||0)):0),0,1);
+}
+function iaBulletCarChance(p,target,q){
+ if(p.hitChance==null)return 1;
+ const rear=impactZone(target,q)==='rear',jam=rear?survGet(target,'locator')?.jam||0:0;
+ return clamp(p.hitChance*(1-jam),0,1);
+}
+function iaBulletCarHit(p,target,q){const chance=iaBulletCarChance(p,target,q);return chance>=1||chance>0&&iaGameRand()<chance;}
