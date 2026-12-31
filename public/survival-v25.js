@@ -277,4 +277,4 @@ function sv821TankPush(t,c,nx,ny){
  const v=c.vx*nx+c.vy*ny;if(v<push){c.vx+=nx*(push-v);c.vy+=ny*(push-v);}
  if(current<thrust){t.vx+=fx*(thrust-current);t.vy+=fy*(thrust-current);}
 }
-function sv820SetTime(r,h){if(r.root!==SURV_RANGE||r.map.sv717Grave)return;r.hour=(h%24+24)%24;r.svNightNumber=svNightNumberInitial(r.hour);updateHUD();}
+function sv820SetTime(r,h,moon=false){if(r.root!==SURV_RANGE||r.map.sv717Grave)return;r.hour=(h%24+24)%24;r.svNightNumber=moon?4:svNightNumberInitial(r.hour);if(settings.survNight){settings.survNight=false;$('survNight').checked=false;persistSettings();}sv32LightCache.stamp=-1;v34InvalidateCache();updateHUD();}

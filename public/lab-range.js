@@ -1,13 +1,14 @@
 'use strict';
 // Local-only driving laboratory. It is not registered in ARENAS, userMaps,
 // survival progression, matchmaking or saved equipment.
-const IA_LAB_IDS=['ia-lab-asphalt','ia-lab-ice','ia-lab-chase'];
+const IA_LAB_IDS=['ia-lab-asphalt','ia-lab-ice','ia-lab-chase','ia-lab-garage'];
 const IA_LAB_VEHICLES={car:'Выбранная машина',box:'Фура · полуприцеп',tank:'Фура · цистерна',ken:'Капотная фура · полуприцеп'};
 const IA_LAB_HOURS=[['auto','Автоматически'],['5','05:00 · Предрассвет'],['6','06:00 · Рассвет'],['9','09:00 · Утро'],['12','12:00 · Полдень'],['16','16:00 · День'],['19.25','19:15 · Закат'],['20.5','20:30 · Сумерки'],['0','00:00 · Ночь']];
 function iaLabIsId(id){return IA_LAB_IDS.includes(id);}
 function iaLabMapRecord(id){
  if(!iaLabIsId(id))return null;
  if(id==='ia-lab-ice')return iaIceDesert();if(id==='ia-lab-chase')return iaChaseMap();
+ if(id==='ia-lab-garage'){const a=ARENAS.impact;return {id,name:'Полигон · свободная езда',builtin:'impact',iaLabGarage:true,iaLab:true,mode:'free',physics:'normal',zones:[],objects:iaGaragePortalObjects(a.w,a.h),spawn:{x:a.w*.30,y:a.h*.67}};}
  // The truck uses the same physical survival range, not the old dedicated loop.
  const m=survivalCreateMap(true);iaOrdinaryMap(m,{});m.id=id;m.name='Полигон выживания · свободная езда';m.iaLab=true;m.mode='free';m.zones=[];
  m.objects=m.objects.filter(o=>o.type!=='tunnel');m.objects.forEach(o=>{if(o.role!=='none')o.role='none';});
@@ -80,16 +81,30 @@ function iaLabNightMask(q,g,scale,dark,flash){
  for(const p of [player,player.trailer].filter(Boolean)){q.save();q.translate(p.x,p.y);q.rotate(p.a);q.scale(1,Math.max(.19,p.spec.width/p.spec.length));sv32Pool(q,0,0,p.spec.length*.67,.88);q.restore();}
  q.restore();g.drawImage(svDarkCanvas,0,0,view.w,view.h);
 }
-// Start via an explicit local-only launcher; selections do not replace the garage car.
-function iaLabLaunch(){
- if(state!=='menu'||onlineSession||coopActive())return;
- settings.iaLabVehicle=$('iaLabVehicle').value;persistSettings();
- if(settings.iaLabVehicle==='car'){startCustomTest(SURV_RANGE,true,false);return;}
- startCustomTest(IA_LAB_IDS[0],false,false);
+// Truck selection exists only in a local test range, never in the garage/main menu.
+function iaRangeCanSelect(){
+ if(onlineSession||coopActive()||!player?.alive)return false;
+ return customRun? [SURV_RANGE,'ia-lab-asphalt','ia-lab-garage'].includes(customRun.id):testMode;
 }
-$('iaLabVehicle').value=IA_LAB_VEHICLES[settings.iaLabVehicle]?settings.iaLabVehicle:'car';
-$('iaLabVehicle').onchange=()=>{settings.iaLabVehicle=$('iaLabVehicle').value;persistSettings();};
-$('iaLabStart').onclick=iaLabLaunch;
+function iaRangeVehicleOpen(){
+ if(!['playing','pause'].includes(state)||!iaRangeCanSelect())return;
+ const garage=!customRun||customRun.id==='ia-lab-garage';
+ if(state==='pause')$('overlay').hidden=true;
+ customServiceObject={role:'iaRangeVehicle'};customServiceOpen=true;customService.hidden=false;state='custom-service';
+ player.vx=player.vy=0;clearInput();gameAudioQuiet();
+ $('csTitle').textContent='Транспорт полигона';$('csStats').textContent='Выбор транспорта начинает новый тест. Гаражная машина не изменяется.';
+ $('csBody').replaceChildren();$('csClose').hidden=false;$('csBack').hidden=false;
+ for(const [kind,name] of Object.entries(IA_LAB_VEHICLES)){
+  csButton(((player.truckPlayer?customRun?.iaLabKind:'car')===kind?'✓ ':'')+name,()=>{
+   if(!customServiceOpen||customServiceObject?.role!=='iaRangeVehicle'||!iaRangeCanSelect())return;
+   if(kind==='car'&&garage){iaResetCustomUI();customRun=null;state='menu';begin(true,true);}
+   else if(kind==='car')startCustomTest(SURV_RANGE,true,false);
+   else startCustomTest(garage?'ia-lab-garage':'ia-lab-asphalt',false,false,{iaLabKind:kind});
+  });
+ }
+}
+$('iaRangeVehicle').onclick=iaRangeVehicleOpen;
+$('iaRangePause').onclick=iaRangeVehicleOpen;
 const iaTime=$('iaStartHour');
 for(const [v,n] of IA_LAB_HOURS){const o=document.createElement('option');o.value=v;o.textContent=n;iaTime.append(o);}
 iaTime.value=IA_LAB_HOURS.some(([v])=>v===String(settings.iaStartHour))?String(settings.iaStartHour):'auto';
@@ -157,10 +172,10 @@ function iaLabPortalTick(r,p){
  if(kind==='return'){
   if(r.map.iaTruckChase&&!r.iaChaseWon){if(!r.iaExitNotice){notify('ВЫЕЗД ЗАКРЫТ · УНИЧТОЖЬ ПРЕСЛЕДОВАТЕЛЕЙ');r.iaExitNotice=true;}return false;}
   const origin=r.iaLabOrigin||{id:SURV_RANGE,survival:true,kind:'car'};survShots=[];survFx=[];
-  if(origin.id==='ia-garage-test'){customRun=null;state='menu';begin(true,true);}else startCustomTest(origin.id,origin.survival,false,origin.survival?null:{iaLabKind:origin.kind});return true;
+  if(origin.id==='ia-garage-test'){iaResetCustomUI();customRun=null;state='menu';begin(true,true);}else startCustomTest(origin.id,origin.survival,false,origin.survival?null:{iaLabKind:origin.kind});return true;
  }
  if(kind==='chase'&&!r.iaChaseReady)return false;
- const origin={id:r.id,survival:r.survival,kind:p.truckPlayer?(r.iaLabKind||settings.iaLabVehicle||'box'):'car'};
+ const origin={id:r.id,survival:r.survival,kind:p.truckPlayer?(r.iaLabKind||'box'):'car'};
  const opt={iaLabOrigin:origin,iaLabKind:kind==='chase'?r.iaChaseKind:origin.kind,iaChaseBots:r.iaChaseBots||1};
  startCustomTest(kind==='ice'?'ia-lab-ice':'ia-lab-chase',false,false,opt);return true;
 }
@@ -183,12 +198,16 @@ function iaChaseTick(r,dt=1/60){
  if(!r.iaChaseWon&&!cars.some(c=>c.iaChaseBot&&c.alive)){r.iaChaseWon=true;notify('ПОБЕДА · ТОННЕЛЬ В КОНЦЕ ШОССЕ ОТКРЫТ',6500);}
 }
 
+function iaGaragePortalObjects(w,h){
+ const objects=[];
+ const add=(kind,y,name)=>objects.push({id:'garage-'+kind,type:'tunnel',x:w-M-130,y,rot:180,role:'none',name,target:'ia-lab-'+kind,iaLabPortal:kind});
+ add('ice',h*.24,'ЛЕДОВАЯ ПУСТЫНЯ');add('chase',h*.76,'ШОССЕ · ПОГОНЯ');
+ return objects;
+}
 let iaGaragePortalState=null;
 function iaGaragePortals(){
  if(!iaGaragePortalState||iaGaragePortalState.player!==player){
-  const m={id:'ia-garage-test',objects:[]};
-  const add=(kind,y,name)=>m.objects.push({id:'garage-'+kind,type:'tunnel',x:W-M-130,y,rot:180,role:'none',name,target:'ia-lab-'+kind,iaLabPortal:kind});
-  add('ice',H*.24,'ЛЕДОВАЯ ПУСТЫНЯ');add('chase',H*.76,'ШОССЕ · ПОГОНЯ');
+  const m={id:'ia-garage-test',objects:iaGaragePortalObjects(W,H)};
   iaGaragePortalState={id:m.id,player,map:m,survival:false,cool:0};
  }return iaGaragePortalState;
 }

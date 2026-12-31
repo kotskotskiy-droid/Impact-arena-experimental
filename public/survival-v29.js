@@ -233,7 +233,8 @@ function sv79BlizzardAir(g,now,dark){
 const SV79_WEATHER_NAMES={clear:'Ясно',rain:'Дождь',storm:'Гроза',snow:'Снег',fog:'Туман',heat:'Жара',blizzard:'Метель'};
 const SV79_WIND_NAMES=['Восток →','Юго-восток ↘','Юг ↓','Юго-запад ↙','Запад ←','Северо-запад ↖','Север ↑','Северо-восток ↗'];
 function sv79WeatherMenu(r){
- csText('Время на полигоне');for(const [label,h] of [['−1 час',r.hour-1],['+1 час',r.hour+1],['Предрассвет 05:00',5],['Рассвет 06:00',6],['Утро 09:00',9],['Полдень 12:00',12],['День 16:00',16],['Закат 19:15',19.25],['Сумерки 20:30',20.5],['Ночь 00:00',0]])csButton(label,()=>{sv820SetTime(r,h);showCustomService();});
+ csText('Время на полигоне');for(const [label,h] of [['−1 час',r.hour-1],['+1 час',r.hour+1],['Предрассвет 05:00',5],['Рассвет 06:00',6],['Утро 09:00',9],['Полдень 12:00',12],['День 16:00',16],['Закат 19:15',19.25],['Сумерки 20:30',20.5],['Ночь 00:00',0]])csButton((h===0&&r.hour<1&&!v33MoonNight(r)?'✓ ':'')+label,()=>{sv820SetTime(r,h);showCustomService();});
+ csButton((v33MoonNight(r)&&(r.hour>=SV_DUSK||r.hour<7)?'✓ ':'')+'Лунная ночь 00:00',()=>{sv820SetTime(r,0,true);showCustomService();});
  csButton('Цикл теней дня: '+(settings.solarCycle!==false?'ВКЛ':'ВЫКЛ'),()=>{settings.solarCycle=settings.solarCycle===false;persistSettings();showCustomService();});
 
  csText('Погода: '+SV79_WEATHER_NAMES[svWeather()]);for(const [w,label] of Object.entries(SV79_WEATHER_NAMES))csButton((r.svRangeWeather===w?'✓ ':'')+label,()=>{r.svRangeWeather=w;r.v33WeatherWeights={[w]:1};sv79SnowTick(r,0);showCustomService();});

@@ -94,7 +94,7 @@ function showMenuScreen(screen){$('sportNotice').hidden=true;
  const home=screen==='home',garage=screen==='garage',play=screen==='play';
  $('iaPerfBox').hidden=!home;
  $('overlay').dataset.screen=screen;$('carPicker').hidden=!garage;$('colorPicker').hidden=!garage;$('matchSetup').hidden=!play;$('survivalShortcuts').hidden=!play;if(play)updateMatchHint();$('resultTable').hidden=true;
- $('play').hidden=garage;$('chooseCar').hidden=!home;$('menuSettings').hidden=!home;$('onlinePlay').hidden=!play;$('testDrive').hidden=!garage;$('iaLabSetup').hidden=false;$('menuBack').hidden=home;
+ $('play').hidden=garage;$('chooseCar').hidden=!home;$('menuSettings').hidden=!home;$('onlinePlay').hidden=!play;$('testDrive').hidden=!garage;$('iaRangePause').hidden=true;$('menuBack').hidden=home;
  $('mainMenu').hidden=true;$('restart').hidden=true;$('pauseFull').hidden=true;
  $('heading').innerHTML=home?'IMPACT <em>ARENA</em>':garage?'ГАРАЖ':'ВЫБОР РЕЖИМА';
  $('eyebrow').hidden=!home;$('eyebrow').textContent='';$('descr').hidden=home||garage;$('descr').textContent='Настрой заезд или подключись к онлайн-комнате.';
@@ -112,7 +112,7 @@ function openMenu(kind){$('homePreview').hidden=true;$('sportNotice').hidden=tru
   $('overlay').hidden=false;$('resultTable').hidden=true;
   $('testInfo').hidden=true;
   if(kind==='menu'){menuFocus=0;showMenuScreen('home');clearInput();gameAudioQuiet();return;}
-  $('overlay').dataset.screen=kind;$('eyebrow').hidden=false;$('descr').hidden=false;$('matchSetup').hidden=true;$('survivalShortcuts').hidden=true;$('onlinePlay').hidden=true;$('testDrive').hidden=true;$('iaLabSetup').hidden=true;$('chooseCar').hidden=true;$('menuBack').hidden=true;
+  $('overlay').dataset.screen=kind;$('eyebrow').hidden=false;$('descr').hidden=false;$('matchSetup').hidden=true;$('survivalShortcuts').hidden=true;$('onlinePlay').hidden=true;$('testDrive').hidden=true;$('iaRangePause').hidden=kind!=='pause'||!iaRangeCanSelect();$('chooseCar').hidden=true;$('menuBack').hidden=true;
   $('pauseFull').hidden=kind!=='pause';$('restart').hidden=kind!=='pause';$('restart').textContent=testMode?'Сбросить тест':'Начать заново';$('mainMenu').hidden=false;$('mainMenu').textContent=matchMode==='custom'&&customRun?.editor?'В редактор':'В главное меню';$('colorPicker').hidden=true;$('carPicker').hidden=true;$('menuSettings').hidden=kind!=='pause';$('play').hidden=false;
   refreshMenuPad();
   $('eyebrow').textContent=kind==='pause'?'МАТЧ ПРИОСТАНОВЛЕН':'ИТОГ БОЯ';
@@ -125,7 +125,7 @@ function openMenu(kind){$('homePreview').hidden=true;$('sportNotice').hidden=tru
 }
 function goMainMenu(){if(typeof customRun!=='undefined'&&customRun){exitCustomTest();return;}if(onlineSession)leaveOnline();clearInput();openMenu('menu');}
  function begin(restart=false,practice=null){if(state==='menu'&&!practice&&!onlineSession&&settings.matchMode==='survival'){launchSurvivalMap($('arenaSelect').value||settings.survivalMap||'survival-town-01');return;}if(typeof customRun!=='undefined'&&customRun){if(restart||state!=='pause'){restartCustomTest();return;}state='playing';$('overlay').hidden=true;clearInput();prev=performance.now();accum=0;gameAudioStart();return;}const wasSpectating=state==='pause'&&!restart&&!player.alive&&matchMode==='annihilation';resetDeath();gameAudioStart();stopSkidPreview();if(onlineSession){if(restart||state!=='pause'){iaPerfStop("restart");resetOnlineCar();}}else if(restart||state!=='pause')newRound(practice??(state==='menu'?false:testMode));state=wasSpectating?'wreck':'playing';if(matchMode==='bomb'&&!player.alive){document.body.classList.add('spectating');$('spectateBanner').hidden=false;}document.body.classList.remove('in-front-menu');if(wasSpectating){deathElapsed=8;document.body.classList.add('spectating');$('spectateBanner').hidden=false;}$('overlay').hidden=true;$('testInfo').hidden=!testMode;clearInput();prev=performance.now();accum=0;if(rallyActive)notify('СБОР В ЦЕНТРЕ');else if(testMode)notify('ПОЛИГОН · СВОБОДНЫЙ ЗАЕЗД');}
- function beginTest(){if(state==='menu'&&settings.iaLabVehicle&&settings.iaLabVehicle!=='car'){iaLabLaunch();return;}begin(true,true);}
+ function beginTest(){begin(true,true);}
  function launchSurvivalMap(id){
  if(state!=='menu'||menuScreen!=='play')return;
  if(typeof svBegin!=='function'||typeof survivalOptions!=='function'){$('matchHint').textContent='Не удалось загрузить выживание. Обнови страницу.';return;}
@@ -133,7 +133,7 @@ function goMainMenu(){if(typeof customRun!=='undefined'&&customRun){exitCustomTe
  settings.matchMode='survival';settings.survivalMap=id;persistSettings();$('matchMode').value='survival';updateMatchHint();if(id===SURV_RANGE)svBegin(id,false);else svHeroChoose(id);
 }
 $('launchSurvival').onclick=()=>launchSurvivalMap('survival-town-01');
-$('launchSurvivalRange').onclick=()=>settings.iaLabVehicle&&settings.iaLabVehicle!=='car'?iaLabLaunch():launchSurvivalMap('survival-range-01');
+$('launchSurvivalRange').onclick=()=>launchSurvivalMap('survival-range-01');
 $('testDrive').onclick=beginTest;$('testReset').onclick=beginTest;
 $('play').onclick=()=>{if(state==='menu'&&menuScreen==='home')showMenuScreen('play');else if(state==='pause')begin(false);else begin(true);};$('chooseCar').onclick=()=>showMenuScreen('garage');$('menuBack').onclick=()=>showMenuScreen('home');$('restart').onclick=()=>begin(true);$('mainMenu').onclick=goMainMenu;
 $('pause').onclick=()=>{if(settingsOpen||typeof mapEditorActive!=='undefined'&&mapEditorActive||typeof customServiceOpen!=='undefined'&&customServiceOpen)return;if(state==='playing'||state==='wreck'&&deathElapsed>=8)openMenu('pause');else if(state==='pause')begin();};
