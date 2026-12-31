@@ -52,7 +52,7 @@ function svSearchMount(c,slot,d=sprungGeometry(c)){
 }
 function svMount(c,slot,d=sprungGeometry(c)){
  const {L,B,belt,roof,widthAt,rlo,rhi}=d;let x=0,y=0,z=belt,flip=1,sx=1,sy=1;
- if(slot==='left'||slot==='right'){x=L*.38;y=(slot==='left'?-1:1)*widthAt(x)*.77;z=d.heightAt(x)+1.4;sx=.58;sy=.58;}
+ if(slot==='left'||slot==='right'){const pickup=iaCarPack==='new'&&['hilux','f250','d21'].includes(c.spec.shape);x=L*(pickup?.72:.38);y=(slot==='left'?-1:1)*widthAt(x)*(pickup?.84:.77);z=d.heightAt(x)+1.4;sx=pickup?.43:.58;sy=pickup?.46:.58;}
  else if(slot==='window'){x=rhi-2;y=-B*.92;z=roof-3;sx=sy=.32;}
  else if(slot==='trunkWeapon'){x=-L*.72;y=0;z=belt+2;flip=-1;sx=sy=.45;}
  else if(slot==='roof'){x=(rlo+rhi)*.5;y=0;z=roof+1.4;sx=.70;sy=.70;if(['lightbar','fogBar','owlBar'].includes(c.equipment?.roof?.id)){x=c.spec.bodyClass==='pickup'?d.lo-4:rhi-4;sx=.58;sy=B/25;}else if(c.spec.bodyClass==='pickup'&&d&&survGet(c,'roof')?.cat==='super'){x=(-L+d.lo)*.5;z=belt+7;}}

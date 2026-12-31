@@ -14,6 +14,7 @@ function highwayEventsTick(h,dt){
 }
 function drawHighwayEmergency(g,t){
  if(!t.emergency&&!t.roadblock)return;
+ if(iaCarPack==="new"&&t.spec.shape==="ambulance")return;
  g.save();g.translate(t.x,t.y);g.rotate(t.a);const b=t.spec.width*.42,x=t.spec.length*.18,pulse=Math.floor(clock*8)%2===0;g.fillStyle='#26323b';g.fillRect(x-4,-b,8,b*2);for(const s of [-1,1]){g.fillStyle=(pulse===(s<0))?'#68c2ff':'#982d35';g.shadowColor=g.fillStyle;g.shadowBlur=8;g.fillRect(x-3,s<0?-b:2,6,b-2);}g.restore();
 }
 let sirenVoice=null;

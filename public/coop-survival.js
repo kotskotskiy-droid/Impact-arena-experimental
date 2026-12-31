@@ -48,7 +48,7 @@ function csvPaintMap(m){
  sv29PaintTerrain(g,m);svDrawRoadDetails(g,m);sv712PaintFuelCourts(g,m);g.strokeStyle='#a6a497';g.lineWidth=6;g.strokeRect(M,M,W-2*M,H-2*M);g.strokeStyle='#333b3d';g.lineWidth=2;g.strokeRect(M,M,W-2*M,H-2*M);
  obstacles=m.objects.filter(o=>!['tunnel','repair','boost','armor','ball','goal','spawn'].includes(o.type)).flatMap(sv25Obstacles);invalidateObstacleGrid();
 }
-function csvMakeRemote(p){const c=makeCar(p.id,p.x,p.y,p.a,p.spec?.key);Object.assign(c,p);c.marks=p.marks||[];c.equipment=p.equipment||{};c.cargo=p.cargo||[];c.weaponState=p.weaponState||{};return c;}
+function csvMakeRemote(p){p=iaAdaptCarSnapshot(p);const c=makeCar(p.id,p.x,p.y,p.a,p.spec?.key);Object.assign(c,p);c.marks=p.marks||[];c.equipment=p.equipment||{};c.cargo=p.cargo||[];c.weaponState=p.weaponState||{};return c;}
 function csvInstall(s,data){
  if(!data?.map||!Array.isArray(data.map.cells)||!Array.isArray(data.map.objects)||!Array.isArray(data.cars)||data.cars.length>64||!Array.isArray(data.accounts)||data.accounts.length!==2)throw Error('Неверная карта');
  const m=data.map;customRun={root:data.env.root||SURV_CITY,survival:true,editor:false,id:m.id,map:m,generated:{},zoneCache:{[m.id]:m},maps:{},collected:new Set(),seenCars:new Map(),discovered:{[m.id]:new Set()},history:{nodes:{},edges:[],completed:[]},inventory:[],parts:[],warehouse:[],arsenal:[],cool:2,sv717:{phase:'idle',blocked:true},sv711Dust:[],sv32Flares:[],heroTrail:[],tireType:'normal',...data.env};
@@ -98,7 +98,7 @@ function csvCarMeta(c){const p=csvCar(c);for(const k of [...CSV_MOTION_FIELDS,'r
 function csvApplyState(s,m){
  if(s.loading||m.epoch!==s.epoch||!Number.isInteger(m.seq)||m.seq<=s.lastSeq||!Array.isArray(m.cars)||!Array.isArray(m.ids)||!Array.isArray(m.accounts))return;
  s.lastSeq=m.seq;s.lastWorld=coopNow();if(s.motionCursor==null)clock=m.clock;const prevBy=new Map(cars.map(c=>[c.id,c]));
- for(const p of m.cars){const c=prevBy.get(p.id);if(!c||c.spec?.key!==p.spec?.key||!c.alive&&p.alive){prevBy.set(p.id,csvMakeRemote(p));for(const sample of s.motionHistory)sample.rows.delete(p.id);continue;}const old={};for(const k of CSV_MOTION_FIELDS)if(k in c)old[k]=c[k];Object.assign(c,p,old);}
+ for(const raw of m.cars){const p=iaAdaptCarSnapshot(raw);const c=prevBy.get(p.id);if(!c||c.spec?.key!==p.spec?.key||!c.alive&&p.alive){prevBy.set(p.id,csvMakeRemote(p));for(const sample of s.motionHistory)sample.rows.delete(p.id);continue;}const old={};for(const k of CSV_MOTION_FIELDS)if(k in c)old[k]=c[k];Object.assign(c,p,old);}
  cars=m.ids.map(id=>prevBy.get(id)).filter(Boolean);player=cars.find(c=>c.coopSlot===s.slot);s.accounts=m.accounts;Object.assign(customRun,m.env);s.netWeather=m.env.weather;csvSnow(m.env.snow);csvApplyLocal(s);csvApplyLoot(m.loot);survShots=(m.shots||[]).map(p=>({...p,c:cars.find(c=>c.id===p.car)}));survFx=m.fx||[];pickups=m.pickups||[];csvStatus(s);
 }
 function csvState(s){

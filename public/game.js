@@ -173,7 +173,7 @@ function tireSmoke(c,front,amount,dt){
  if(amount<.20||matchMode==='custom'&&customRun?.survival&&c.svGroundFx)return;
  const key=front?'frontPuffs':'rearPuffs';c[key]=(c[key]||0)+dt*(c.wheelSpin>.1?20:14)*amount;
  while(c[key]>=1){
-  c[key]--;const fx=Math.cos(c.a),fy=Math.sin(c.a),ax=(front?1:-1)*(c.spec.length*.5*c.spec.wheelbase);
+  c[key]--;const fx=Math.cos(c.a),fy=Math.sin(c.a),ax=iaAxleX(c.spec,front);
   for(let side of [-1,1]){
    const y=side*(c.spec.width*.36),life=.65+iaVfxRand()*.55;
    particles.push({x:c.x+fx*ax-fy*y,y:c.y+fy*ax+fx*y,vx:c.vx*.075-fy*side*-12+(iaVfxRand()-.5)*15,vy:c.vy*.075+fx*side*12+(iaVfxRand()-.5)*15,life,max:life,size:(c.wheelSpin>.1?5:8)+iaVfxRand()*5,tire:true,smoke:true});
@@ -182,7 +182,7 @@ function tireSmoke(c,front,amount,dt){
 }
 function damage(c,n,attacker,impact){
   if(c.sv714Stock||c.iaDesertChase)return;if(matchMode==='custom'&&customRun?.survival&&attacker===player&&c.heroTruceMap===customRun.id&&impact?.weapon)c.heroTruceUntil=0;
-  if(impact?.weapon&&!impact?.sv32Fang)n*=v33WeaponFactor(c,attacker);if(matchMode==='bomb'||(onlineSession&&c.remote)||!c.alive||c.spawnShield>0&&!impact?.iaDesertHit||n<.15)return;n=n*(impact?.tankBlast?1:zoneDamageFactor(c,impact)/c.spec.armor)*(Number(settings.damageScale)||1)*(c.bossTank?.8:1);if(matchMode==='custom'&&attacker?.encounterDamage)n*=attacker.encounterDamage;if(matchMode==='highway'&&attacker?.police)n*=c.truckPlayer?.32:.56;if(matchMode==='custom'&&typeof customRun!=='undefined'&&customRun?.parts.includes('Усиленный бампер')&&c===player&&impactZone(c,impact)==='front')n*=.80;if(c.armorUntil>clock&&impactZone(c,impact)==='front')n*=.5;if(attacker?.armorUntil>clock)n*=1.2;if(matchMode==='custom'&&typeof survArmorDamage==='function'&&c.equipment)n=survArmorDamage(c,n,attacker,impact,!!impact?.weapon);if(matchMode==='custom'&&customRun?.survival)n=sv32Damage(c,n,attacker,impact);if(impact?.sv717Zombie)n=2;if(impact?.iaDesertHit)n=(c.maxHp||100)*.27;if(n<=0)return;if(matchMode==='custom'&&customRun?.survival)svHeroKillInfo(c,attacker,impact);const lost=Math.min(c.hp,n);if(c===player&&testMode)lastTestHit=lost;c.hp=Math.max(0,c.hp-n);if(matchMode==='custom'&&customRun?.survival)sv32DamageAfter(c,lost,attacker,impact);awardImpact(c,attacker,lost,impact);impactMarks(c,n,impact,attacker);panelImpact(c,n,impact);c.flash=.10;if(attacker&&attacker!==c){c.lastHit=attacker.id;c.lastHitAt=clock;}
+  if(impact?.weapon&&!impact?.sv32Fang)n*=v33WeaponFactor(c,attacker);if(matchMode==='bomb'||(onlineSession&&c.remote)||!c.alive||c.spawnShield>0&&!impact?.iaDesertHit||n<.15)return;n=n*(impact?.tankBlast?1:zoneDamageFactor(c,impact)/c.spec.armor)*(Number(settings.damageScale)||1)*(c.bossTank?.8:1);if(matchMode==='custom'&&attacker?.encounterDamage)n*=attacker.encounterDamage;if(matchMode==='highway'&&attacker?.police)n*=c.truckPlayer?.32:.56;if(matchMode==='custom'&&typeof customRun!=='undefined'&&customRun?.parts.includes('Усиленный бампер')&&c===player&&impactZone(c,impact)==='front')n*=.80;if(c.armorUntil>clock&&impactZone(c,impact)==='front')n*=.5;if(attacker?.armorUntil>clock)n*=1.2;if(matchMode==='custom'&&typeof survArmorDamage==='function'&&c.equipment)n=survArmorDamage(c,n,attacker,impact,!!impact?.weapon);if(matchMode==='custom'&&customRun?.survival)n=sv32Damage(c,n,attacker,impact);if(impact?.sv717Zombie)n=2;if(impact?.iaDesertHit)n=(c.maxHp||100)*.27;if(n<=0)return;if(matchMode==='custom'&&customRun?.survival)svHeroKillInfo(c,attacker,impact);const lost=Math.min(c.hp,n);if(c===player&&testMode)lastTestHit=lost;c.hp=Math.max(0,c.hp-n);if(matchMode==='custom'&&customRun?.survival)sv32DamageAfter(c,lost,attacker,impact);awardImpact(c,attacker,lost,impact);const visualForce=iaCarPack==="new"?Math.min(n,45):n;impactMarks(c,visualForce,impact,attacker);panelImpact(c,visualForce,impact);c.flash=.10;if(attacker&&attacker!==c){c.lastHit=attacker.id;c.lastHitAt=clock;}
   if(c===player)shake=Math.min(9,shake+n*.23);
   if(c.hp<=0){if(matchMode==='custom'&&customRun?.survival&&!impact?.weapon&&iaGameRand()<.35){c.sv713FireUntil=clock+svRand(12,24);c.sv713FireAt=clock;}c.alive=false;c.boosting=false;spark(c.x,c.y,42,'#ff8650',260);for(let i=0;i<13;i++)smoke(c.x+(iaVfxRand()-.5)*35,c.y+(iaVfxRand()-.5)*20);noteElimination(c);sportElimination(c);}
 }
@@ -198,7 +198,7 @@ function drive(c,controls,dt){
   iaSpringPhysics(c,dt);
   if(c.sv32Burnout){c.vx*=Math.exp(-dt*25);c.vy*=Math.exp(-dt*25);c.frontSlip=Math.max(c.frontSlip,c.spec.drive==='RWD'?0:.8);c.rearSlip=Math.max(c.rearSlip,c.spec.drive==='FWD'?0:.8);}exhaustPuff(c,dt);tireSmoke(c,true,Math.max(c.frontSlip,c.sv32Burnout&&c.spec.drive!=='RWD'?.9:0),dt);tireSmoke(c,false,Math.max(c.rearSlip,c.sv32Burnout&&c.spec.drive!=='FWD'?.9:0),dt);
   if(res.speed>5&&(c.rearSlip>.36||c.frontSlip>.4||res.speed>100&&Math.abs(res.slip)>.095)&&iaVfxRand()<.74){
-    const axle=c.frontSlip>c.rearSlip?1:-1;if(!(matchMode==='custom'&&customRun?.survival&&['water','grass','ice'].includes(c.sv710Surface)))skids.push({x:c.x+fx*(c.spec.length*.5*c.spec.wheelbase)*axle,y:c.y+fy*(c.spec.length*.5*c.spec.wheelbase)*axle,a:c.a,life:8,track:c.spec.width*.36,ground:matchMode==='custom'&&customRun?.survival&&['mud','dirt'].includes(c.sv710Surface)?'mud':null});
+    const axle=c.frontSlip>c.rearSlip?1:-1;if(!(matchMode==='custom'&&customRun?.survival&&['water','grass','ice'].includes(c.sv710Surface)))skids.push({x:c.x+fx*iaAxleX(c.spec,axle===1),y:c.y+fy*iaAxleX(c.spec,axle===1),a:c.a,life:8,track:c.spec.width*.36,ground:matchMode==='custom'&&customRun?.survival&&['mud','dirt'].includes(c.sv710Surface)?'mud':null});
     if(skids.length>720)skids.shift();
   }
 
@@ -439,76 +439,6 @@ function drawObstacle(o){if(o.kind){drawArenaObject(o);return;}
   circle(o.x,o.y,7,'#b38a47','#d8bd77',2);
 }
 function drawPickup(p){let r=17+Math.sin(performance.now()/180)*2,col=p.kind==='repair'?'#51f4a2':p.kind==='armor'?'#a5b6d2':'#ffca62';ctx.save();ctx.translate(p.x,p.y);ctx.globalAlpha=.24;circle(0,0,r+10,col);ctx.globalAlpha=1;rect(-16,-16,32,32,6,'#122923',col,2);if(p.kind==='repair'){rect(-3,-10,6,20,1,col);rect(-10,-3,20,6,1,col);}else if(p.kind==='armor'){ctx.fillStyle=col;ctx.beginPath();ctx.moveTo(-10,-10);ctx.lineTo(10,-10);ctx.lineTo(8,5);ctx.lineTo(0,12);ctx.lineTo(-8,5);ctx.closePath();ctx.fill();}else{ctx.fillStyle=col;ctx.beginPath();ctx.moveTo(3,-12);ctx.lineTo(-7,1);ctx.lineTo(-1,1);ctx.lineTo(-4,12);ctx.lineTo(9,-3);ctx.lineTo(2,-3);ctx.closePath();ctx.fill();}ctx.restore();}
-function getCarSprite(c){
- const key=[c.spec.shape,c.spec.length,c.spec.width,c.color,c.alive,c.damageVersion,c.barDetached].join('|');
- if(c.sprite?.key===key&&c.sprite.image?.width>0&&!c.sprite.lost){
-  const sp=c.sprite,now=performance.now();
-  if(sp.bitmap)return {...sp,image:sp.bitmap};
-  if(now-(sp.checked||0)<1200||c!==player)return sp;
-  sp.checked=now;try{const g=sp.image.getContext('2d');if(!g.isContextLost?.()&&g.getImageData(sp.image.width>>1,sp.image.height>>1,1,1).data[3]>0)return sp;}catch{}
- }
- c.sprite?.bitmap?.close?.();
- const padding=9,w=c.spec.length+padding*2,h=c.spec.width+padding*2,scale=2.6;
- const image=document.createElement('canvas');image.width=Math.ceil(w*scale);image.height=Math.ceil(h*scale);
- const g=image.getContext('2d',{willReadFrequently:true});g.translate(image.width/2,image.height/2);g.scale(scale,scale);
- paintVehicle(g,c.spec,c.color,c.hp,c.alive,false,false,false,c.marks,true);
- const sp=c.sprite={key,image,w:image.width/scale,h:image.height/scale,checked:performance.now(),lost:false};
- image.addEventListener?.('contextlost',()=>{sp.lost=true;});image.addEventListener?.('contextrestored',()=>{sp.lost=true;});
- if(c===player&&typeof createImageBitmap==='function')createImageBitmap(image).then(b=>{if(c.sprite===sp&&!sp.lost)sp.bitmap=b;else b.close();}).catch(()=>{});
- return sp;
-}
-function iaWheelGeometry(c){
- const B=c.spec.width/2,L=c.spec.length/2,suv=c.spec.bodyClass==='suv',truck=c.spec.bodyClass==='pickup'&&c.spec.shape!=='granada',van=c.spec.bodyClass==='van',focus=c.spec.shape==='focus';
- let len=suv?21:truck?19:van?18:focus?17:16,w=suv?9:truck||van?8:7;
- const big=!!(c.sv32Bigfoot||c.equipment?.wheels?.id==='bigfootWheels');
- if(big){len*=1.6;w*=1.8;}
- return {B,L,len,w,big,rear:-L*c.spec.wheelbase,front:L*c.spec.wheelbase,track:B-w*.52+(big?w*.6:0)};
-}
-// Visible unsprung suspension connects the exact wheel centres to the sprung
-// chassis pivots. It is cosmetic: the tyre positions and simulation stay unchanged.
-function iaDrawSuspension(g,c,wh){
- const {B,w,big,rear,front,track}=wh,steer=c.steerAngle||0;
- if(!big&&Math.abs(c.roll||0)+Math.abs(c.pitch||0)<.025&&Math.abs(steer)<.04&&!c.marks?.length)return;
- const d=sprungGeometry(c),heavy=['pickup','suv','van','special'].includes(c.spec.bodyClass),pivot=(x,y)=>d.project(x,y,d.rocker+1.8),hub=(x,side,a=0)=>[x+Math.sin(a)*side*w*.28,side*(track-Math.cos(a)*w*.28)];
- const axle=(x,a,solid)=>{const h0=hub(x,-1,a),h1=hub(x,1,a),center=pivot(x,0);
-  g.beginPath();g.moveTo(...h0);if(!solid)g.lineTo(...center);g.lineTo(...h1);g.strokeStyle='#12191d';g.lineWidth=heavy?4.6:3.5;g.stroke();g.strokeStyle='#58626a';g.lineWidth=heavy?2.3:1.7;g.stroke();
-  if(solid||c.spec.drive==='AWD'||(x===front?c.spec.drive==='FWD':c.spec.drive==='RWD')){
-   const cx=solid?x:center[0],cy=solid?0:center[1];g.beginPath();g.ellipse(cx,cy,heavy?4.4:3.3,heavy?3.1:2.3,0,0,TAU);g.fillStyle='#363e44';g.fill();g.strokeStyle='#161e23';g.lineWidth=.8;g.stroke();
-  }
- };
- g.save();g.lineCap='round';g.lineJoin='round';
- axle(rear,0,heavy);axle(front,steer,false);
- // Rear locating links and front double wishbones / steering tie rods.
- g.beginPath();
- for(const side of [-1,1]){
-  const back=hub(rear,side),rearPivot=pivot(rear+wh.len*.55,side*B*.53);
-  g.moveTo(...rearPivot);g.lineTo(...back);
-  if(!heavy){g.moveTo(...pivot(rear-wh.len*.27,side*B*.43));g.lineTo(...back);}
-  const f=hub(front,side,steer),p0=pivot(front-wh.len*.35,side*B*.43),p1=pivot(front+wh.len*.32,side*B*.43);
-  g.moveTo(...p0);g.lineTo(...f);g.lineTo(...p1);
-  g.moveTo(...pivot(front-wh.len*.26,side*B*.20));g.lineTo(f[0]-wh.len*.13*Math.cos(steer),f[1]-wh.len*.13*Math.sin(steer));
- }
- g.strokeStyle='#151d22';g.lineWidth=heavy?3.4:2.8;g.stroke();g.strokeStyle='#69747a';g.lineWidth=heavy?1.6:1.25;g.stroke();g.restore();
-}
-function drawWheels(c,g=ctx){
- const wh=iaWheelGeometry(c),{len,w,rear,front,track}=wh;
- iaDrawSuspension(g,c,wh);
- for(let x of [rear,front])for(let side of [-1,1]){
-   g.save();const a=x===front?c.steerAngle||0:0;g.translate(x,side*track);g.rotate(a);
-   g.beginPath();g.roundRect(-len/2,-w/2,len,w,2);g.fillStyle='#080d11';g.fill();g.strokeStyle='#3c4b54';g.lineWidth=.8;g.stroke();g.beginPath();g.roundRect(-len*.29,-w/2+2,len*.58,Math.max(2,w-4),1.6);g.fillStyle='#303c44';g.fill();
-   for(let i=-2;i<=2;i++){g.beginPath();g.moveTo(i*2.3,-w/2+1);g.lineTo(i*2.3,w/2-1);g.strokeStyle='#53616a88';g.lineWidth=.7;g.stroke();}
-   g.restore();
- }
-}
-// A small transparent layer holds just the player's drawn vehicle (not its ground shadow).
-// The same rendered pixels cut the night mask; no guessed ellipse, no second body render.
-const iaPlayerLayer={canvas:document.createElement('canvas'),transform:null,w:0,h:0},iaMateLayer={canvas:document.createElement('canvas'),transform:null,w:0,h:0},iaStoryLayer={canvas:document.createElement('canvas'),transform:null,w:0,h:0};
-function iaDrawCarBody(g,c){
-  drawWheels(c,g);
-  const sprite=getCarSprite(c);
-  drawSprungCar(g,c,sprite,performance.now());if(c.alive&&c.vx*Math.cos(c.a)+c.vy*Math.sin(c.a)<-3){const d=sprungGeometry(c);g.fillStyle='#fff8db';for(const y of [-d.B*.53,d.B*.53]){const p=d.project(-d.L+1,y,d.belt);g.fillRect(p[0]-1.5,p[1]-2,3,4);}}drawVehicleExtras(g,c);
-  if(c.boosting){let L=c.spec.length/2;g.fillStyle='#72eaff';g.beginPath();g.moveTo(-L,-5);g.lineTo(-L-17-iaVfxRand()*12,0);g.lineTo(-L,5);g.fill();}
-}
 const iaSolarCarLayer={canvas:document.createElement('canvas'),transform:null,w:0,h:0};
 function iaDrawPlayerNightBody(c,l=iaPlayerLayer,reveal=true){
  const img=l.canvas,s=clamp(Math.ceil(view.s*view.dpr*2)/2,1,4);

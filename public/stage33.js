@@ -99,7 +99,7 @@ function v33Atmosphere(g,now){
 function v33WeaponFactor(c,attacker){return .9*.96*(c!==player&&attacker&&attacker!==player&&c.faction&&c.faction===attacker.faction? .5:1);}
 for(const d of Object.values(SURV_ITEMS))if(d.cat==='armor'&&d.dur){const old=d.dur;d.dur=Math.round(old*103)/100;d.desc=d.desc.replace(old+' прочности',String(d.dur).replace('.',',')+' прочности');}
 function v33LightNotice(v){const bar=svBarOn(v);return (bar||svSearchOn(v)?850:v.highBeam?680:440)*v33WeatherVision();}
-function v33PickupBar(g,c,d){if(c.spec.bodyClass!=='pickup'||c.barDetached||!!svBarItem(c))return;const p=d.project(d.lo-4,0,d.roof+2);g.save();g.transform(d.cp,-d.sp*d.sr,0,d.cr,p[0],p[1]);g.strokeStyle='#151a1d';g.lineWidth=3;g.strokeRect(-4,-d.B*.86,8,d.B*1.72);g.fillStyle='#414b50';g.fillRect(-1,-d.B*.85,5,d.B*1.7);for(let i=0;i<5;i++){g.fillStyle=svBarOn(c)?'#fff7d4':'#685d40';g.fillRect(1,-d.B*.75+i*d.B*.375-2,4,4);}g.restore();}
+function v33PickupBar(g,c,d){if(c.spec.bodyClass!=='pickup'||c.spec.shape==='d21'||c.barDetached||!!svBarItem(c))return;const p=d.project(d.lo-4,0,d.roof+2);g.save();g.transform(d.cp,-d.sp*d.sr,0,d.cr,p[0],p[1]);g.strokeStyle='#151a1d';g.lineWidth=3;g.strokeRect(-4,-d.B*.86,8,d.B*1.72);g.fillStyle='#414b50';g.fillRect(-1,-d.B*.85,5,d.B*1.7);for(let i=0;i<5;i++){g.fillStyle=svBarOn(c)?'#fff7d4':'#685d40';g.fillRect(1,-d.B*.75+i*d.B*.375-2,4,4);}g.restore();}
 function v33PickupFrame(g,c,d,x,z){const p=d.project(x,0,z);g.save();g.transform(d.cp,-d.sp*d.sr,0,d.cr,p[0],p[1]);g.strokeStyle='#263238';g.lineWidth=3;g.strokeRect(-11,-d.B*.63,22,d.B*1.26);g.beginPath();g.moveTo(-11,-d.B*.63);g.lineTo(11,d.B*.63);g.moveTo(-11,d.B*.63);g.lineTo(11,-d.B*.63);g.stroke();g.fillStyle='#515f62';g.fillRect(-7,-7,14,14);g.restore();}
 // Rasterise at the actual device-pixel density. Canvas shadowBlur is in device pixels,
  // not world units; the previous 1px/world-unit proposal changed blur at every zoom.
@@ -191,7 +191,7 @@ function iaSolarCarShadows(g,list,opaque=false){
   const rb=d.B*(iaBlueprintRoofWidth[s.shape]??(s.bodyClass==='van'?.86:s.bodyClass==='suv'||s.bodyClass==='wagon'?.73:.65));
   const gb=Math.min(d.B*.94,rb+2),cab=[[d.lo,-gb],[d.hi,-gb],[d.hi,gb],[d.lo,gb]],roof=[[d.rlo,-rb],[d.rhi,-rb],[d.rhi,rb],[d.rlo,rb]];
   iaSolarSweep(g,cab.map(([x,y])=>world(x,y,d.belt)),roof.map(([x,y])=>world(x,y,d.roof)));
-  const wh=iaWheelGeometry(c);for(const x of [wh.front,wh.rear])for(const side of [-1,1]){const y=side*wh.track;iaSolarPolygon(g,[[x-wh.len/2,y-wh.w/2],[x+wh.len/2,y-wh.w/2],[x+wh.len/2,y+wh.w/2],[x-wh.len/2,y+wh.w/2]].map(p=>world(...p,0)));}
+  const wh=iaWheelGeometry(c);for(const x of [wh.front,wh.rear])for(const side of [-1,1]){const y=side*(x===wh.front?(wh.frontTrack??wh.track):(wh.rearTrack??wh.track));iaSolarPolygon(g,[[x-wh.len/2,y-wh.w/2],[x+wh.len/2,y-wh.w/2],[x+wh.len/2,y+wh.w/2],[x-wh.len/2,y+wh.w/2]].map(p=>world(...p,0)));}
  }
  g.fillStyle=opaque?'#0f1721':'rgba(15,23,33,'+((.25+.04*q)*sun.strength)+')';g.fill();g.restore();
 }
@@ -464,6 +464,7 @@ v33SettingsUI();
 
 function iaSolarWreck(g,o,sun){
  const a=(o.rot||0)*Math.PI/180,co=Math.cos(a),si=Math.sin(a);
+ if(iaCarPack==='new'&&o.sv713Wreck==='ambulance'){const v=VEHICLES.ambulance,L=v.length*.5,B=v.width*.5,m=modelShapes.ambulance,cut=L*m.boxFront,center=(cut-L)/2;iaSolarBox(g,o.x+co*center,o.y+si*center,a,(cut+L)/2,B,m.roofHeight,sun);const cab=(cut+L)/2;iaSolarBox(g,o.x+co*cab,o.y+si*cab,a,(L-cut)/2,B*.86,m.cabRoof,sun);return;}
  if(o.sv713Wreck==='ambulance'){iaSolarBox(g,o.x,o.y,a,64,25,23,sun);return;}
  const i=iaWreckVariant(o),v=VEHICLES[IA_WRECK_MODELS[i>>1]],L=v.length/2,B=v.width/2,world=(x,y,z)=>[o.x+x*co-y*si+sun.dx*z,o.y+x*si+y*co+sun.dy*z],sweep=(p,h)=>iaSolarSweep(g,p.map(([x,y])=>world(x,y,0)),p.map(([x,y])=>world(x,y,h)));
  sweep(modelShapes[v.shape].outline.map(([x,y])=>[x*L,y*B]),12);
