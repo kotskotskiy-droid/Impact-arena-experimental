@@ -422,7 +422,7 @@ function line(x,y,x2,y2,color,width=1){ctx.beginPath();ctx.moveTo(x,y);ctx.lineT
 function circle(x,y,r,fill,stroke,width=1){ctx.beginPath();ctx.arc(x,y,r,0,TAU);ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=width;ctx.stroke();}}
 let background=document.createElement('canvas');background.width=W;background.height=H;const old=ctx;
 function generateGround(){
-  let g=background.getContext('2d');g.fillStyle='#202831';g.fillRect(0,0,W,H);g.fillStyle='#2d343d';g.fillRect(M,M,W-M*2,H-M*2);
+  let g=background.getContext('2d');g.fillStyle='#202831';g.fillRect(0,0,W,H);g.fillStyle=typeof iaExpAsphaltPattern==='function'?iaExpAsphaltPattern(g,'#2d343d'):'#2d343d';g.fillRect(M,M,W-M*2,H-M*2);
   for(let i=0;i<42000;i++){let v=iaVfxRand();g.fillStyle=v<.5?'#ffffff08':'#00000018';g.fillRect(M+iaVfxRand()*(W-M*2),M+iaVfxRand()*(H-M*2),iaVfxRand()*3+1,iaVfxRand()*2+1);}
   g.strokeStyle='#a7b4bc1a';g.lineWidth=1;for(let x=90;x<W-45;x+=104){g.beginPath();g.moveTo(x,M);g.lineTo(x,H-M);g.stroke();}for(let y=90;y<H-M;y+=104){g.beginPath();g.moveTo(M,y);g.lineTo(W-M,y);g.stroke();}
   g.strokeStyle='#d3d5ba43';g.lineWidth=3;g.setLineDash([28,16]);g.strokeRect(82,82,W-164,H-164);g.setLineDash([]);

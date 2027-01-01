@@ -89,7 +89,7 @@ function drawHighway(g){
  g.fillStyle='#485b3d';g.fillRect(x0,y0,x1-x0,y1-y0);
  // Road shoulders, asphalt and five lanes all share the same continuous curve.
  const path=(offset=0)=>{g.beginPath();for(let x=x0;x<=x1+35;x+=35){const y=roadCenter(x)+offset;x===x0?g.moveTo(x,y):g.lineTo(x,y);}};
- g.lineJoin='round';g.lineCap='round';path();g.strokeStyle='#9b9278';g.lineWidth=ROAD_HALF*2+45;g.stroke();path();g.strokeStyle='#64686a';g.lineWidth=ROAD_HALF*2+20;g.stroke();path();g.strokeStyle='#343940';g.lineWidth=ROAD_HALF*2;g.stroke();
+ g.lineJoin='round';g.lineCap='round';path();g.strokeStyle='#9b9278';g.lineWidth=ROAD_HALF*2+45;g.stroke();path();g.strokeStyle='#64686a';g.lineWidth=ROAD_HALF*2+20;g.stroke();path();g.strokeStyle=typeof iaExpAsphaltPattern==='function'?iaExpAsphaltPattern(g,'#343940'):'#343940';g.lineWidth=ROAD_HALF*2;g.stroke();
  // Fixed world-space dash geometry: independent of the moving viewport.
  g.strokeStyle='#e2e4d4bf';g.lineWidth=2.5;g.lineCap='butt';g.setLineDash([]);g.lineDashOffset=0;
  for(let l=1;l<5;l++){const offset=-ROAD_HALF+l*ROAD_LANE;g.beginPath();for(let x=Math.floor(x0/55)*55;x<x1+55;x+=55){g.moveTo(x,roadCenter(x)+offset);g.lineTo(x+14,roadCenter(x+14)+offset);g.lineTo(x+28,roadCenter(x+28)+offset);}g.stroke();}
